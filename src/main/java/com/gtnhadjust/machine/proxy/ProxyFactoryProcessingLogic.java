@@ -497,6 +497,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                         || !GTUtility.areStacksEqual(installed, astralArray))
                         return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_astral_array");
                 }
+                CheckRecipeResult ballLightning = ProxyBallLightning.check(source, current);
+                if (!ballLightning.wasSuccessful()) return ballLightning;
                 boolean debugController = source instanceof RecipePoolDebugger;
                 if (!debugController && ProxyDeepSeiko.isMap(current)) {
                     CheckRecipeResult admission = ProxyDeepSeiko.check(source, recipe);
