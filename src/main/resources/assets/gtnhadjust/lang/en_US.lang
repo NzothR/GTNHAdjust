@@ -229,3 +229,5 @@ GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_mold=Miracle Door requires 
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_missing_alignment_matrix=The linked Alloy Mixing Furnace needs a Transdimensional Alignment Matrix in its controller slot
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_missing_enqing=Not enough Enqing to pay for the entire thread
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_missing_astral_array=The linked ISA Forge needs an Astral Array Fabricator in its controller slot
+GT5U.gui.text.recipe_result.gtnhadjust_proxy_elevator_disconnected=The linked assembler module is disconnected from its space elevator
+GT5U.gui.text.recipe_result.gtnhadjust_proxy_space_assembler_upgrade=The linked Space Assembler needs its upgrade for Mk III and higher recipes
