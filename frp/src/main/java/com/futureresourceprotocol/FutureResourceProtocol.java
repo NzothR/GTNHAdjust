@@ -17,6 +17,9 @@ import com.futureresourceprotocol.device.TerminalControlMessage;
 import com.futureresourceprotocol.device.TerminalGuiHandler;
 import com.futureresourceprotocol.device.TerminalMessage;
 import com.futureresourceprotocol.device.TerminalModeMessage;
+import com.futureresourceprotocol.integration.ae2.AdvanceCell;
+import com.futureresourceprotocol.integration.ae2.AdvanceCellHandler;
+import com.futureresourceprotocol.integration.ae2.AdvanceCellRefresh;
 import com.futureresourceprotocol.protocol.ProtocolCommand;
 import com.futureresourceprotocol.recipe.ClientHullLocks;
 import com.futureresourceprotocol.recipe.HullLockEvents;
@@ -25,6 +28,7 @@ import com.futureresourceprotocol.recipe.HullLockToken;
 import com.futureresourceprotocol.recipe.HullRecipeLocks;
 import com.futureresourceprotocol.recipe.RecipeIndex;
 
+import appeng.api.AEApi;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -47,6 +51,8 @@ public class FutureResourceProtocol {
 
     public static final String MOD_ID = "futureresourceprotocol";
     public static final Logger LOG = LogManager.getLogger(MOD_ID);
+    private boolean aeCellEnabled;
+    private AdvanceCell advanceCell;
     public static boolean debug;
     public static boolean enabled;
     public static boolean portableRepaymentEnabled;
@@ -99,6 +105,9 @@ public class FutureResourceProtocol {
             "features",
             true,
             "Lock stargate-base recipes while either debt class is unpaid. The legacy hullRecipeLocks key is retained. Restart required.");
+        aeCellEnabled = config.getBoolean(
+            "aeAdvanceCell", "features", true,
+            "Enable the AE2 world advance and repayment cell. Restart required; client and server must match.");
         RecipeIndex.configure(config);
         if (config.hasChanged()) config.save();
         if (!enabled) {
@@ -110,6 +119,12 @@ public class FutureResourceProtocol {
         if (hullRecipeLocksEnabled) {
             hullLockToken = new HullLockToken();
             GameRegistry.registerItem(hullLockToken, "hull_lock_token");
+        }
+        if (aeCellEnabled) {
+            advanceCell = new AdvanceCell();
+            GameRegistry.registerItem(advanceCell, "advance_cell");
+            AEApi.instance().registries().cell().addCellHandler(new AdvanceCellHandler());
+            FMLCommonHandler.instance().bus().register(new AdvanceCellRefresh());
         }
         NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel("frp_terminal");
         NETWORK.registerMessage(TerminalMessage.Handler.class, TerminalMessage.class, 0, Side.SERVER);
@@ -136,6 +151,10 @@ public class FutureResourceProtocol {
     public void init(FMLInitializationEvent event) {
         if (!enabled) return;
         GameRegistry.addShapelessRecipe(new ItemStack(terminal), Blocks.stone, Blocks.dirt, Items.stick);
+        if (aeCellEnabled) {
+            ItemStack housing = AEApi.instance().definitions().materials().emptyStorageCell().maybeStack(1).get();
+            GameRegistry.addShapelessRecipe(new ItemStack(advanceCell), housing, new ItemStack(terminal));
+        }
         debug("registered portable terminal shapeless recipe: stone, dirt, stick");
     }
 
@@ -143,6 +162,7 @@ public class FutureResourceProtocol {
     public void serverStarted(FMLServerStartedEvent event) {
         // Other mods can register GT recipes during their own LoadComplete and ServerStarting events.
         if (enabled) RecipeIndex.rebuild();
+        if (enabled && aeCellEnabled) AdvanceCellRefresh.startServer();
         if (enabled && hullRecipeLocksEnabled)
             HullRecipeLocks.apply(com.futureresourceprotocol.protocol.WorldProtocol.get());
     }
@@ -150,6 +170,7 @@ public class FutureResourceProtocol {
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
         if (enabled && hullRecipeLocksEnabled) HullRecipeLocks.stop();
+        if (enabled && aeCellEnabled) AdvanceCellRefresh.stopServer();
     }
 
     @Mod.EventHandler

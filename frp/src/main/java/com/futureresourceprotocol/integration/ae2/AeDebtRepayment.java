@@ -181,7 +181,7 @@ public final class AeDebtRepayment {
                     player.getCommandSenderName(),
                     WorldProtocol.key(terminal),
                     player.dimension);
-                return new Access(host, monitor, new PlayerSource(player, host));
+                return new Access(host, monitor, new RepaymentSource(player, host));
             } catch (RuntimeException failure) {
                 FutureResourceProtocol.debug(
                     "AE terminal access failed player={} terminal={} error={}",
@@ -198,6 +198,14 @@ public final class AeDebtRepayment {
             .registries()
             .wireless()
             .isWirelessTerminal(item)) list.add(item);
+    }
+
+    /** Identifies repayment extraction so it cannot borrow the items it is paying back. */
+    static final class RepaymentSource extends PlayerSource {
+
+        RepaymentSource(EntityPlayerMP player, WirelessTerminalGuiObject host) {
+            super(player, host);
+        }
     }
 
     private static final class Access {
