@@ -3,6 +3,7 @@ package com.gtnhadjust.machine.proxy;
 
 import static gregtech.api.util.GTUtility.validMTEList;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -233,6 +234,8 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
         preparingThread = slot;
         SingleRecipeCheck previousRecipeCheck = getSingleRecipeCheck();
         boolean committed = false;
+        BigInteger reservedWirelessCost = BigInteger.ZERO;
+        ProxyFactoryProcessingLogic matrixLogic = logic instanceof ProxyFactoryProcessingLogic proxy ? proxy : null;
         try {
             setupProcessingLogic(logic);
             CheckRecipeResult result = postCheckRecipe(doCheckRecipe(), logic);
@@ -248,9 +251,10 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
             CheckRecipeResult inputResult = RecipeThreadInputPreflight.check(this, logic);
             if (!inputResult.wasSuccessful()) return inputResult;
             if (eut > availableThreadPower()) return CheckRecipeResultRegistry.insufficientPower(eut);
+            BigInteger upfrontCost = matrixLogic == null ? BigInteger.ZERO : matrixLogic.upfrontWirelessCost();
             ProxyThreadTask task = new ProxyThreadTask(
                 slot,
-                eut,
+                upfrontCost.signum() > 0 ? 0 : eut,
                 Math.max(1, logic.getDuration()),
                 Math.max(1, logic.getCurrentParallels()),
                 createThreadOutputs(logic));
@@ -264,6 +268,13 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
                 java.util.Arrays.toString(task.getOutputs().itemAmounts),
                 java.util.Arrays.toString(task.getOutputs().fluids),
                 java.util.Arrays.toString(task.getOutputs().fluidAmounts));
+            if (upfrontCost.signum() > 0) {
+                if (!matrixLogic.changeWirelessBalance(upfrontCost.negate()))
+                    return CheckRecipeResultRegistry.insufficientPower(
+                        upfrontCost.min(BigInteger.valueOf(Long.MAX_VALUE))
+                            .longValue());
+                reservedWirelessCost = upfrontCost;
+            }
             if (!logic.commitInputs()) return CheckRecipeResultRegistry.INTERNAL_ERROR;
             if (logic instanceof ProxyFactoryProcessingLogic proxyLogic) proxyLogic.commitBulkDebits();
             committed = true;
@@ -281,7 +292,10 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
             markDirty();
             return CheckRecipeResultRegistry.SUCCESSFUL;
         } finally {
-            if (!committed) setSingleRecipeCheck(previousRecipeCheck);
+            if (!committed) {
+                if (reservedWirelessCost.signum() > 0) matrixLogic.changeWirelessBalance(reservedWirelessCost);
+                setSingleRecipeCheck(previousRecipeCheck);
+            }
             if (logic instanceof ProxyFactoryProcessingLogic proxyLogic) proxyLogic.clearBulkDebits();
             logic.finishRecipe();
             useRemainingPower = false;

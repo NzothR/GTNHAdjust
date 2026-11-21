@@ -299,21 +299,26 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     @Override
     public boolean onRunningTick(ItemStack stack) {
         if (!isWirelessMode()) return super.onRunningTick(stack);
-        UUID owner = getBaseMetaTileEntity().getOwnerUuid();
-        if (owner != null && !owner.equals(wirelessOwner)) {
-            WirelessNetworkManager.strongCheckOrAddUser(owner);
-            wirelessOwner = owner;
-        }
         BigInteger cost = BigInteger.valueOf(-lEUt)
             .multiply(BigInteger.valueOf(10000))
             .divide(BigInteger.valueOf(Math.max(1000, mEfficiency)));
-        if (owner == null || !WirelessNetworkManager.addEUToGlobalEnergyMap(owner, cost.negate())) {
-            if (GTNHAdjust.debug)
-                GTNHAdjust.LOG.info("[proxy-wireless] insufficient energy owner={} requested={} EU/t", owner, cost);
+        if (!changeWirelessBalance(cost.negate())) {
+            if (GTNHAdjust.debug) GTNHAdjust.LOG
+                .info("[proxy-wireless] insufficient energy owner={} requested={} EU/t", wirelessOwner, cost);
             stopMachine(ShutDownReasonRegistry.POWER_LOSS);
             return false;
         }
         return true;
+    }
+
+    boolean changeWirelessBalance(BigInteger delta) {
+        UUID owner = getBaseMetaTileEntity().getOwnerUuid();
+        if (owner == null) return false;
+        if (!owner.equals(wirelessOwner)) {
+            WirelessNetworkManager.strongCheckOrAddUser(owner);
+            wirelessOwner = owner;
+        }
+        return WirelessNetworkManager.addEUToGlobalEnergyMap(owner, delta);
     }
 
     public int getWirelessMaxOverclocks() {

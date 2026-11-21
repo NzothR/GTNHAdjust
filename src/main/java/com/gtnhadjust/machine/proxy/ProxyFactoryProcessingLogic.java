@@ -59,6 +59,9 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     private int miracleDoorEnergyFactor = 1;
     private int wirelessOverclocks;
     private int sourceParallelLimit;
+    private int steelCoilTier = 1;
+    private long steelWirelessCircuitSquared;
+    private BigInteger upfrontWirelessCost = BigInteger.ZERO;
     private ProxyThreadOutputs wirelessOutputs;
 
     public ProxyFactoryProcessingLogic(ProxyFactory controller) {
@@ -160,6 +163,9 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         sourceFailureResult = null;
         condensate = null;
         miracleDoorEnergyFactor = 1;
+        steelCoilTier = 1;
+        steelWirelessCircuitSquared = 0;
+        upfrontWirelessCost = BigInteger.ZERO;
         startupPhoton = null;
         if (photonAttached) {
             startupPhoton = inputItems[inputItems.length - 1];
@@ -191,6 +197,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             startupPhoton = null;
             verifiedMold = null;
             wirelessOverclocks = 0;
+            steelCoilTier = 1;
+            steelWirelessCircuitSquared = 0;
             resetPatternInventory();
             controller.setProcessingRecipeMap(null);
         }
@@ -245,23 +253,38 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     @Override
     @Nonnull
     protected OverclockCalculator createOverclockCalculator(@Nonnull GTRecipe recipe) {
-        OverclockCalculator calculator = super.createOverclockCalculator(recipe).setDurationModifier(1)
+        int duration = Math.max(1, recipe.mDuration / steelCoilTier);
+        OverclockCalculator calculator = super.createOverclockCalculator(recipe).setDuration(duration)
+            .setDurationModifier(1)
             .setEUtDiscount(recipeEUtMultiplier());
         if (controller.isWirelessMode()) {
-            return calculator.setDuration(Math.max(1, recipe.mDuration >> wirelessOverclocks))
+            return calculator.setDuration(Math.max(1, duration >> wirelessOverclocks))
                 .setNoOverclock(true);
         }
         if (!allowsOverclock(recipe)) return calculator.setNoOverclock(true);
         return calculator.setDurationDecreasePerOC(2)
             .setEUtIncreasePerOC(2)
-            .setMaxOverclocks(31 - Integer.numberOfLeadingZeros(Math.max(1, recipe.mDuration)));
+            .setMaxOverclocks(31 - Integer.numberOfLeadingZeros(duration));
     }
 
     @Override
     protected double calculateDuration(@Nonnull GTRecipe recipe, @Nonnull ParallelHelper helper,
         @Nonnull OverclockCalculator calculator) {
-        return condensate == null ? super.calculateDuration(recipe, helper, calculator)
-            : condensate.duration(recipe, helper.getCurrentParallel());
+        if (condensate != null) return condensate.duration(recipe, helper.getCurrentParallel());
+        double duration = super.calculateDuration(recipe, helper, calculator);
+        if (steelWirelessCircuitSquared == 0) return duration;
+        upfrontWirelessCost = BigInteger.valueOf(calculator.getConsumption())
+            .multiply(BigInteger.valueOf((long) duration))
+            .multiply(BigInteger.valueOf(steelWirelessCircuitSquared));
+        return Math.max(1, 4800L / steelWirelessCircuitSquared);
+    }
+
+    BigInteger upfrontWirelessCost() {
+        return upfrontWirelessCost;
+    }
+
+    boolean changeWirelessBalance(BigInteger delta) {
+        return controller.changeWirelessBalance(delta);
     }
 
     ProxyDeepSeiko.Monitor getPreparedCondensate() {
@@ -274,7 +297,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     }
 
     private boolean allowsOverclock(GTRecipe recipe) {
-        return condensate == null && recipe.mEUt > 0;
+        return condensate == null && steelWirelessCircuitSquared == 0 && recipe.mEUt > 0;
     }
 
     /** Wireless overclocking reserves its per-recipe EU/t before selecting parallels. */
@@ -392,6 +415,13 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                     if (factor > 0 && verifiedMold == null)
                         return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_miracle_mold");
                     miracleDoorEnergyFactor = Math.max(1, factor);
+                }
+                if (ProxyTangshanSteel.MAP.equals(current.unlocalizedName) && ProxyTangshanSteel.isSource(source)) {
+                    if (ProxyTangshanSteel.heat(source) < recipe.mSpecialValue)
+                        return CheckRecipeResultRegistry.insufficientHeat(recipe.mSpecialValue);
+                    if (controller.isWirelessMode())
+                        steelWirelessCircuitSquared = ProxyTangshanSteel.circuitSquared(source);
+                    else steelCoilTier = ProxyTangshanSteel.coilTier(source);
                 }
                 boolean debugController = source instanceof RecipePoolDebugger;
                 if (!debugController && ProxyDeepSeiko.isMap(current)) {
