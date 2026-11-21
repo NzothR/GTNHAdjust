@@ -226,3 +226,4 @@ gtnhadjust.channel.structure_section=行星发动机逐块预览的分区编号�
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_ds_mode=请将来源大肥鱼切换到凝聚态模式
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_photon=奇迹之门需要物品输入总线中的临界光子
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_mold=奇迹之门需要白矮星模具（铸锭）
+GT5U.gui.text.recipe_result.gtnhadjust_proxy_missing_alignment_matrix=来源合金搅拌炉的主机槽需要超维校准矩阵

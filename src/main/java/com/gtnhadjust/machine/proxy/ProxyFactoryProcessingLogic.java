@@ -14,6 +14,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.machine.debug.RecipePoolDebugger;
+import com.science.gtnl.common.machine.multiblock.wireless.SmeltingMixingFurnace;
 import com.xyp.gtneverreset.api.me.RecipeMapPatternInventory;
 import com.xyp.gtneverreset.common.machine.hatch.SuperMTEHatchCraftingInputME;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadProcessingLogic;
@@ -23,7 +24,9 @@ import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
+import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.GTValues;
+import gregtech.api.enums.ItemList;
 import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.objects.ItemData;
 import gregtech.api.recipe.RecipeMap;
@@ -423,6 +426,11 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                         steelWirelessCircuitSquared = ProxyTangshanSteel.circuitSquared(source);
                     else steelCoilTier = ProxyTangshanSteel.coilTier(source);
                 }
+                if (current == RecipeMaps.plasmaForgeRecipes && Loader.isModLoaded("sciencenotleisure")
+                    && source instanceof SmeltingMixingFurnace
+                    && !GTUtility
+                        .areStacksEqual(ItemList.Transdimensional_Alignment_Matrix.get(1), source.getControllerSlot()))
+                    return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_alignment_matrix");
                 boolean debugController = source instanceof RecipePoolDebugger;
                 if (!debugController && ProxyDeepSeiko.isMap(current)) {
                     CheckRecipeResult admission = ProxyDeepSeiko.check(source, recipe);
