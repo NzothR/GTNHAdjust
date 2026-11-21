@@ -224,3 +224,5 @@ gtnhadjust.dismantle.removed=Dismantled %s structure blocks.
 gtnhadjust.channel.structure_preview=Planetary Engine preview mode. Use 1 for block-by-block section hints or 2 for the full outline.
 gtnhadjust.channel.structure_section=Planetary Engine section number for block-by-block previews. Remove this channel to preview the controller section.
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_ds_mode=Switch the linked DeepSeiko to Condensate mode
+GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_photon=Miracle Door requires a Critical Photon in an item input bus
+GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_mold=Miracle Door requires a White Dwarf Ingot Mold

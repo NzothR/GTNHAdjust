@@ -6,6 +6,7 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.common.blocks.ItemMachines;
 
 /** A detached location and controller identity; no live tile references or placement bindings are retained. */
 public final class MachineLocatorRecord {
@@ -36,6 +37,10 @@ public final class MachineLocatorRecord {
 
     public ItemStack controller() {
         return controller.copy();
+    }
+
+    boolean isMiracleDoor() {
+        return ProxyMiracleDoor.isSource(ItemMachines.getMetaTileEntity(controller));
     }
 
     boolean isDebugController() {

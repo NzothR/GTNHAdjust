@@ -224,3 +224,5 @@ gtnhadjust.dismantle.removed=已拆除 %s 个结构方块。
 gtnhadjust.channel.structure_preview=行星发动机预览模式。1 为分区逐块预览，2 为整机外框。
 gtnhadjust.channel.structure_section=行星发动机逐块预览的分区编号。删除此信道后预览主机分区。
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_ds_mode=请将来源大肥鱼切换到凝聚态模式
+GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_photon=奇迹之门需要物品输入总线中的临界光子
+GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_mold=奇迹之门需要白矮星模具（铸锭）

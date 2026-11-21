@@ -70,6 +70,9 @@ import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.common.misc.WirelessNetworkManager;
+import gregtech.common.tileentities.machines.IDualInputHatch;
+import gregtech.common.tileentities.machines.IDualInputInventoryWithPattern;
+import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 import mcp.mobius.waila.api.IWailaConfigHandler;
 import mcp.mobius.waila.api.IWailaDataAccessor;
 
@@ -449,6 +452,41 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     @Override
     protected boolean canUseControllerSlotForRecipe() {
         return !hasCreativeEssentiaCell() && super.canUseControllerSlotForRecipe();
+    }
+
+    /** Take only real item-bus views; ME views settle via the normal thread preflight. */
+    ItemStack findOrdinaryBusItem(ItemStack item) {
+        if (item == null) return null;
+        for (var bus : GTUtility.validMTEList(mInputBusses)) {
+            if (bus instanceof IDualInputHatch) continue;
+            var tile = bus.getBaseMetaTileEntity();
+            for (int i = 0; i < tile.getSizeInventory(); i++) {
+                ItemStack stack = tile.getStackInSlot(i);
+                if (stack != null && stack.stackSize > 0 && GTUtility.areStacksEqual(item, stack, false)) return stack;
+            }
+        }
+        return null;
+    }
+
+    boolean hasMiracleDoorMold(IDualInputInventoryWithPattern slot, ItemStack mold) {
+        if (mold == null) return false;
+        if (findOrdinaryBusItem(mold) != null || networkHasTool(getProxy(), mold)) return true;
+        for (var bus : GTUtility.validMTEList(mInputBusses))
+            if (bus instanceof MTEHatchInputBusME me && networkHasTool(me.getProxy(), mold)) return true;
+        for (var hatch : mDualInputHatches) {
+            for (var inventories = hatch.inventories(); inventories.hasNext();) {
+                if (inventories.next() != slot) continue;
+                for (ItemStack shared : hatch.getSharedItems())
+                    if (GTUtility.areStacksEqual(mold, shared, false)) return true;
+                return hatch instanceof IGridProxyable host && networkHasTool(host.getProxy(), mold);
+            }
+        }
+        return false;
+    }
+
+    private boolean networkHasTool(AENetworkProxy network, ItemStack tool) {
+        return com.gtnhadjust.compat.GtnrToolNetwork
+            .available(tool, GTValues.emptyItemStackArray, network, getBaseMetaTileEntity().getTimer());
     }
 
     boolean isRecipeMapUnlocked(RecipeMap<?> map) {

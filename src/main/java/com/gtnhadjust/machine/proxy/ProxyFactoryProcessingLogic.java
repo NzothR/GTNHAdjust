@@ -30,8 +30,10 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
+import gregtech.api.recipe.check.SimpleCheckRecipeResult;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTUtility;
 import gregtech.api.util.OverclockCalculator;
 import gregtech.api.util.ParallelHelper;
 import gregtech.common.tileentities.machines.IDualInputInventoryWithPattern;
@@ -50,6 +52,11 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     private String tracePattern;
     private ProxyDeepSeiko.Parameters condensate;
     private boolean debugSource;
+    private boolean miracleDoorSource;
+    private boolean photonAttached;
+    private ItemStack startupPhoton;
+    private ItemStack verifiedMold;
+    private int miracleDoorEnergyFactor = 1;
     private int wirelessOverclocks;
     private int sourceParallelLimit;
     private ProxyThreadOutputs wirelessOutputs;
@@ -70,17 +77,16 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         patternRecipeMap = null;
         patternFailure = null;
         debugSource = false;
+        miracleDoorSource = false;
         String requestedName = inventory instanceof RecipeMapPatternInventory mapped ? mapped.getRecipeMapName() : null;
         RecipeMap<?> requested = PatternRecipeMap.resolve(requestedName);
         if (requested == null) requested = ProxyExtremeCrafting.resolve(controller, requestedName, pattern);
         if (requested == null && (requestedName == null || requestedName.isEmpty())) {
-            patternFailure = gregtech.api.recipe.check.SimpleCheckRecipeResult
-                .ofFailure("gtnhadjust_proxy_missing_map");
+            patternFailure = SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_map");
             return true;
         }
         if (requested == null || !controller.isRecipeMapUnlocked(requested)) {
-            patternFailure = gregtech.api.recipe.check.SimpleCheckRecipeResult
-                .ofFailure("gtnhadjust_proxy_missing_locator");
+            patternFailure = SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_locator");
             return true;
         }
         debugSource = controller.getLocatorPool()
@@ -90,6 +96,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             return true;
         }
         patternRecipeMap = requested;
+        miracleDoorSource = controller.getLocatorPool()
+            .isMiracleDoorSource(requested);
         if (GTNHAdjust.debug && ProxyExtremeCrafting.isMap(requested)) GTNHAdjust.LOG.info(
             "[proxy-extreme] pattern map={} inferred={} outputs={}",
             requested.unlocalizedName,
@@ -103,10 +111,28 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
 
     @Override
     public ProcessingLogic setInputItems(ItemStack... items) {
-        if (!(activePatternInventory instanceof MatrixBulkPatternBuffer.BulkSlot slot))
+        photonAttached = false;
+        verifiedMold = null;
+        if (!(activePatternInventory instanceof MatrixBulkPatternBuffer.BulkSlot) && !miracleDoorSource)
             return super.setInputItems(items);
         List<ItemStack> expanded = new ArrayList<>(Arrays.asList(items));
-        slot.extendItems(expanded, bulkDebits, this);
+        if (activePatternInventory instanceof MatrixBulkPatternBuffer.BulkSlot slot)
+            slot.extendItems(expanded, bulkDebits, this);
+        if (miracleDoorSource) {
+            if (ProxyMiracleDoor.energyFactor(patternRecipeMap) > 0) {
+                ItemStack mold = ProxyMiracleDoor.mold();
+                if (controller.hasMiracleDoorMold(activePatternInventory, mold)) {
+                    verifiedMold = mold;
+                    expanded.add(GTUtility.copyAmountUnsafe(0, mold));
+                }
+            }
+            ItemStack photon = controller.findOrdinaryBusItem(ProxyMiracleDoor.photon());
+            if (photon != null) {
+                // The last view joins the normal transaction/preflight, then is hidden from recipe matching.
+                expanded.add(photon);
+                photonAttached = true;
+            }
+        }
         return super.setInputItems(expanded.toArray(GTValues.emptyItemStackArray));
     }
 
@@ -133,10 +159,19 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         CheckRecipeResult result = CheckRecipeResultRegistry.NO_RECIPE;
         sourceFailureResult = null;
         condensate = null;
+        miracleDoorEnergyFactor = 1;
+        startupPhoton = null;
+        if (photonAttached) {
+            startupPhoton = inputItems[inputItems.length - 1];
+            inputItems = Arrays.copyOf(inputItems, inputItems.length - 1);
+        }
         try {
+            if (miracleDoorSource && ProxyMiracleDoor.energyFactor(patternRecipeMap) > 0 && verifiedMold == null)
+                patternFailure = SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_miracle_mold");
             result = patternFailure != null ? patternFailure
                 : pattern == null || patternRecipeMap == null ? CheckRecipeResultRegistry.NO_RECIPE
                     : super.processRecipe();
+            if (result.wasSuccessful() && miracleDoorSource) startupPhoton.stackSize--;
             return result;
         } finally {
             if (!result.wasSuccessful()) bulkDebits.clear();
@@ -151,6 +186,10 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             patternRecipeMap = null;
             patternFailure = null;
             debugSource = false;
+            miracleDoorSource = false;
+            photonAttached = false;
+            startupPhoton = null;
+            verifiedMold = null;
             wirelessOverclocks = 0;
             resetPatternInventory();
             controller.setProcessingRecipeMap(null);
@@ -230,7 +269,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     }
 
     private double recipeEUtMultiplier() {
-        return condensate == null ? Math.scalb(1.0, wirelessOverclocks) : condensate.euFactor();
+        return condensate == null ? Math.scalb((double) miracleDoorEnergyFactor, wirelessOverclocks)
+            : condensate.euFactor();
     }
 
     private boolean allowsOverclock(GTRecipe recipe) {
@@ -241,7 +281,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     private int planWirelessOverclocks(GTRecipe recipe) {
         if (!controller.isWirelessMode() || !allowsOverclock(recipe)) return 0;
         long power = controller.availableThreadPower();
-        long eut = recipe.mEUt;
+        long eut = (long) recipe.mEUt * miracleDoorEnergyFactor;
         int duration = recipe.mDuration;
         int limit = controller.getWirelessMaxOverclocks();
         int overclocks = 0;
@@ -345,6 +385,14 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         condensate = null;
         CheckRecipeResult sourceResult = controller.getLocatorPool()
             .checkStart(controller, current, recipe, (record, source) -> {
+                if (ProxyMiracleDoor.isSource(source)) {
+                    if (startupPhoton == null || startupPhoton.stackSize <= 0)
+                        return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_miracle_photon");
+                    int factor = ProxyMiracleDoor.energyFactor(current);
+                    if (factor > 0 && verifiedMold == null)
+                        return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_miracle_mold");
+                    miracleDoorEnergyFactor = Math.max(1, factor);
+                }
                 boolean debugController = source instanceof RecipePoolDebugger;
                 if (!debugController && ProxyDeepSeiko.isMap(current)) {
                     CheckRecipeResult admission = ProxyDeepSeiko.check(source, recipe);
@@ -401,6 +449,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             if (input == null || input.getStackSize() <= 0) continue;
             if (input instanceof IAEItemStack item) {
                 ItemStack stack = item.getItemStack();
+                if (verifiedMold != null && GTUtility.areStacksEqual(verifiedMold, stack, false)) continue;
                 if (ProxyFactoryEssentia.requiresEssentiaCell(map) && ProxyFactoryEssentia.isAspectDisplay(stack))
                     continue;
                 ItemData association = GTOreDictUnificator.getAssociation(stack);
