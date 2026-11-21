@@ -155,7 +155,7 @@ gtnhadjust.threaded_proxy.tooltip.16=§a支持多安仓和激光仓！
 gtnhadjust.threaded_proxy.tooltip.18=底部：输入总线、输入仓与能源仓；样板总成可选
 gtnhadjust.threaded_proxy.tooltip.19=顶部：输出总线与输出仓
 gtnhadjust.threaded_proxy.tooltip.20=内置默认 §b1024§7 样板槽；中键编辑附加参数
-gtnhadjust.threaded_proxy.tooltip.21=输入模式：编辑主机定位器与内部样板
+gtnhadjust.threaded_proxy.tooltip.21=输入模式：编辑主机定位器；两种模式均可编辑样板和参数
 gtnhadjust.threaded_proxy.tooltip.22=运行模式：按样板槽位顺序启动；主机可接入 AE 查询 PH 工具
 
 gtnhadjust.pattern.external_tool=所需不消耗工具：%s（实物或同网 PH 编程器电路，不向 ME 索取）
@@ -174,7 +174,7 @@ gtnhadjust.threaded_proxy.expression=支持 + - * /、括号及 k/m/g/t；耗能
 gtnhadjust.threaded_proxy.over_limit=超过全局上限 %s；实际启动受全局上限约束。
 gtnhadjust.threaded_proxy.estimate=配方估算：%s /s
 gtnhadjust.threaded_proxy.parameter_help=-1：使用默认值／不限制。产量和耗能提交后一次计算；仅影响新线程。
-gtnhadjust.threaded_proxy.pattern_slot=样板槽 #%s；输入模式中键编辑线程参数
+gtnhadjust.threaded_proxy.pattern_slot=样板槽 #%s；中键编辑下一批参数
 gtnhadjust.collector.effective_parallel=当前每线程上限：%s
 gtnhadjust.collector.batch_operations=本批总次数 ×%d
 

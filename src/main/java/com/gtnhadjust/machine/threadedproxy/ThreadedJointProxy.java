@@ -952,14 +952,15 @@ public final class ThreadedJointProxy extends MTEExtendedPowerMultiBlockBase<Thr
         return definition == null ? null : definition.recipe;
     }
 
-    /** Only target and budget edits run the one-shot estimate calculator. */
+    /** Save settings for the next launch; target and budget edits also update the slot's estimate. */
     void editPattern(int slot, int field, String expression) {
-        if (!canEditLocators() || slot < 0 || slot >= patterns.getSlots()) return;
+        if (slot < 0 || slot >= patterns.getSlots()) return;
         ItemStack stack = patterns.getStackInSlot(slot);
         if (stack == null) return;
-        ThreadPatternSettings settings = ThreadPatternSettings.read(stack);
         double value = ThreadParameterExpression.parse(expression);
         if (!Double.isFinite(value) || value < -1 || (value != -1 && value <= 0 && field != 3)) return;
+        if (field == 0 || field == 1) refreshDefinitions();
+        ThreadPatternSettings settings = ThreadPatternSettings.read(stack);
         if (field == 0) settings.target = value;
         if (field == 1) settings.power = value == -1 ? -1 : (long) Math.min(Long.MAX_VALUE, value);
         if (field == 2) settings.parallel = value == -1 ? -1 : (int) Math.min(Integer.MAX_VALUE, value);

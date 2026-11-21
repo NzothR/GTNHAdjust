@@ -63,18 +63,8 @@ final class ThreadedProxyGui extends ProxyLocatorGui<ThreadedJointProxy> {
             var action = new com.cleanroommc.modularui.value.sync.InteractionSyncHandler().setOnMousePressed(
                 mouse -> { if (mouse.mouseButton == 2) editingSlot = canEditPattern(index) ? index : -1; });
             manager.syncValue("editPattern", i, action);
-            var slot = new com.cleanroommc.modularui.widgets.slot.ModularSlot(multiblock.patterns(), i) {
-
-                @Override
-                public boolean canTakeStack(net.minecraft.entity.player.EntityPlayer player) {
-                    return multiblock.canEditLocators() && super.canTakeStack(player);
-                }
-
-                @Override
-                public boolean canDragIntoSlot() {
-                    return multiblock.canEditLocators() && super.canDragIntoSlot();
-                }
-            }.slotGroup("threadPatterns");
+            var slot = new com.cleanroommc.modularui.widgets.slot.ModularSlot(multiblock.patterns(), i)
+                .slotGroup("threadPatterns");
             var sync = manager.getOrCreateSyncHandler(
                 "threadPatternSlot",
                 i,
@@ -119,7 +109,7 @@ final class ThreadedProxyGui extends ProxyLocatorGui<ThreadedJointProxy> {
     }
 
     private boolean canEditPattern(int slot) {
-        return multiblock.canEditLocators() && multiblock.patterns()
+        return multiblock.patterns()
             .getStackInSlot(slot) != null;
     }
 

@@ -25,19 +25,13 @@ final class ThreadPatternInventory extends ItemStackHandler {
 
     @Override
     public boolean isItemValid(int slot, ItemStack stack) {
-        return owner.canEditLocators() && slot < GTNHAdjust.threadedProxyPatternSlots
-            && stack != null
+        return slot < GTNHAdjust.threadedProxyPatternSlots && stack != null
             && stack.getItem() instanceof ICraftingPatternItem;
     }
 
     @Override
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
         return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
-    }
-
-    @Override
-    public ItemStack extractItem(int slot, int amount, boolean simulate) {
-        return owner.canEditLocators() ? super.extractItem(slot, amount, simulate) : null;
     }
 
     @Override

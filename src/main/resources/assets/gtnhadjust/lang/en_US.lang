@@ -155,7 +155,7 @@ gtnhadjust.threaded_proxy.tooltip.16=§aSupports Multi-Amp and Laser Energy Hatc
 gtnhadjust.threaded_proxy.tooltip.18=Bottom: input buses, input hatches and energy; pattern assemblies optional
 gtnhadjust.threaded_proxy.tooltip.19=Top: output buses and fluid output hatches
 gtnhadjust.threaded_proxy.tooltip.20=Built-in §b1024§7 pattern slots by default; middle-click to edit settings
-gtnhadjust.threaded_proxy.tooltip.21=Input mode: edit host locators and internal patterns
+gtnhadjust.threaded_proxy.tooltip.21=Input mode: edit host locators; edit patterns and settings in either mode
 gtnhadjust.threaded_proxy.tooltip.22=Run mode: launch in slot order; connect the controller to AE for PH tool presence
 
 gtnhadjust.pattern.external_tool=Required non-consumed tool: %s (physical or same-network PH programmer; not requested from ME)
@@ -174,7 +174,7 @@ gtnhadjust.threaded_proxy.expression=Supports + - * /, parentheses and k/m/g/t; 
 gtnhadjust.threaded_proxy.over_limit=Exceeds global limit %s; actual launches obey that limit.
 gtnhadjust.threaded_proxy.estimate=Recipe estimate: %s /s
 gtnhadjust.threaded_proxy.parameter_help=-1: default/unlimited. Target and budget edits calculate once; new launches only.
-gtnhadjust.threaded_proxy.pattern_slot=Pattern slot #%s; middle-click in input mode to edit thread parameters
+gtnhadjust.threaded_proxy.pattern_slot=Pattern slot #%s; middle-click to edit settings for the next batch
 gtnhadjust.collector.effective_parallel=Effective per-thread limit: %s
 gtnhadjust.collector.batch_operations=batch operations x%d
 
