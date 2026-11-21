@@ -473,6 +473,41 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
         return null;
     }
 
+    /** Collect physical stacks first and one stocked ME view per network to avoid counting it twice. */
+    List<ItemStack> enqingBusViews() {
+        List<ItemStack> physical = new ArrayList<>();
+        List<ItemStack> stocked = new ArrayList<>();
+        var networks = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        ItemStack enqing = ProxySunFactory.enqing();
+        for (var bus : GTUtility.validMTEList(mInputBusses)) {
+            if (bus instanceof IDualInputHatch) continue;
+            var tile = bus.getBaseMetaTileEntity();
+            int stockedSlots = bus instanceof com.xyp.gtneverreset.common.machine.hatch.SuperAdvancedMEInputBus
+                ? com.xyp.gtneverreset.common.machine.hatch.SuperAdvancedMEInputBus.SLOT_COUNT
+                : bus instanceof MTEHatchInputBusME ? MTEHatchInputBusME.SLOT_COUNT : 0;
+            boolean countedStock = false;
+            for (int i = 0; i < tile.getSizeInventory(); i++) {
+                ItemStack stack = tile.getStackInSlot(i);
+                if (stack == null || stack.stackSize <= 0 || !GTUtility.areStacksEqual(enqing, stack, false)) continue;
+                if (i >= stockedSlots) {
+                    physical.add(stack);
+                } else if (!countedStock && bus instanceof MTEHatchInputBusME me) {
+                    try {
+                        if (networks.add(
+                            me.getProxy()
+                                .getStorage()))
+                            stocked.add(stack);
+                        countedStock = true;
+                    } catch (appeng.me.GridAccessException disconnected) {
+                        break;
+                    }
+                }
+            }
+        }
+        physical.addAll(stocked);
+        return physical;
+    }
+
     boolean hasMiracleDoorMold(IDualInputInventoryWithPattern slot, ItemStack mold) {
         if (mold == null) return false;
         if (findOrdinaryBusItem(mold) != null || networkHasTool(getProxy(), mold)) return true;

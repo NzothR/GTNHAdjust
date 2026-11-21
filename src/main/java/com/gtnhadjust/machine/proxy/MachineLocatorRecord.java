@@ -39,6 +39,10 @@ public final class MachineLocatorRecord {
         return controller.copy();
     }
 
+    boolean isSunFactory() {
+        return ProxySunFactory.isSource(ItemMachines.getMetaTileEntity(controller));
+    }
+
     boolean isMiracleDoor() {
         return ProxyMiracleDoor.isSource(ItemMachines.getMetaTileEntity(controller));
     }

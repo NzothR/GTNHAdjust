@@ -235,6 +235,7 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
         SingleRecipeCheck previousRecipeCheck = getSingleRecipeCheck();
         boolean committed = false;
         BigInteger reservedWirelessCost = BigInteger.ZERO;
+        ProxySunFactory.NetworkPayment reservedEnqing = null;
         ProxyFactoryProcessingLogic matrixLogic = logic instanceof ProxyFactoryProcessingLogic proxy ? proxy : null;
         try {
             setupProcessingLogic(logic);
@@ -275,6 +276,11 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
                             .longValue());
                 reservedWirelessCost = upfrontCost;
             }
+            ProxySunFactory.NetworkPayment enqing = matrixLogic == null ? null : matrixLogic.enqingPayment();
+            if (enqing != null) {
+                if (!enqing.reserve()) return ProxySunFactory.missingEnqing();
+                reservedEnqing = enqing;
+            }
             if (!logic.commitInputs()) return CheckRecipeResultRegistry.INTERNAL_ERROR;
             if (logic instanceof ProxyFactoryProcessingLogic proxyLogic) proxyLogic.commitBulkDebits();
             committed = true;
@@ -293,6 +299,7 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
             return CheckRecipeResultRegistry.SUCCESSFUL;
         } finally {
             if (!committed) {
+                if (reservedEnqing != null) reservedEnqing.refund();
                 if (reservedWirelessCost.signum() > 0) matrixLogic.changeWirelessBalance(reservedWirelessCost);
                 setSingleRecipeCheck(previousRecipeCheck);
             }

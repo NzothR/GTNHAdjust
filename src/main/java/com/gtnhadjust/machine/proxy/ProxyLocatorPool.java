@@ -119,6 +119,11 @@ public final class ProxyLocatorPool {
         return sources.containsKey(map);
     }
 
+    boolean isSunFactorySource(RecipeMap<?> map) {
+        MachineLocatorRecord record = sources.get(map);
+        return record != null && record.isSunFactory();
+    }
+
     boolean isMiracleDoorSource(RecipeMap<?> map) {
         MachineLocatorRecord record = sources.get(map);
         return record != null && record.isMiracleDoor();

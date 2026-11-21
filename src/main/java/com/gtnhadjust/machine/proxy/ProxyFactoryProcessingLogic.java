@@ -58,6 +58,9 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     private ProxyDeepSeiko.Parameters condensate;
     private boolean debugSource;
     private boolean miracleDoorSource;
+    private boolean sunFactorySource;
+    private int enqingBusViewCount;
+    private ProxySunFactory.NetworkPayment enqingPayment;
     private boolean photonAttached;
     private ItemStack startupPhoton;
     private ItemStack verifiedMold;
@@ -87,6 +90,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         patternFailure = null;
         debugSource = false;
         miracleDoorSource = false;
+        sunFactorySource = false;
         String requestedName = inventory instanceof RecipeMapPatternInventory mapped ? mapped.getRecipeMapName() : null;
         RecipeMap<?> requested = PatternRecipeMap.resolve(requestedName);
         if (requested == null) requested = ProxyExtremeCrafting.resolve(controller, requestedName, pattern);
@@ -107,6 +111,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         patternRecipeMap = requested;
         miracleDoorSource = controller.getLocatorPool()
             .isMiracleDoorSource(requested);
+        sunFactorySource = controller.getLocatorPool()
+            .isSunFactorySource(requested);
         if (GTNHAdjust.debug && ProxyExtremeCrafting.isMap(requested)) GTNHAdjust.LOG.info(
             "[proxy-extreme] pattern map={} inferred={} outputs={}",
             requested.unlocalizedName,
@@ -121,9 +127,10 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     @Override
     public ProcessingLogic setInputItems(ItemStack... items) {
         photonAttached = false;
+        enqingBusViewCount = 0;
         verifiedMold = null;
-        if (!(activePatternInventory instanceof MatrixBulkPatternBuffer.BulkSlot) && !miracleDoorSource)
-            return super.setInputItems(items);
+        if (!(activePatternInventory instanceof MatrixBulkPatternBuffer.BulkSlot) && !miracleDoorSource
+            && !sunFactorySource) return super.setInputItems(items);
         List<ItemStack> expanded = new ArrayList<>(Arrays.asList(items));
         if (activePatternInventory instanceof MatrixBulkPatternBuffer.BulkSlot slot)
             slot.extendItems(expanded, bulkDebits, this);
@@ -141,6 +148,11 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                 expanded.add(photon);
                 photonAttached = true;
             }
+        }
+        if (sunFactorySource) {
+            List<ItemStack> busViews = controller.enqingBusViews();
+            enqingBusViewCount = busViews.size();
+            expanded.addAll(busViews);
         }
         return super.setInputItems(expanded.toArray(GTValues.emptyItemStackArray));
     }
@@ -174,6 +186,13 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         steelWirelessCircuitSquared = 0;
         upfrontWirelessCost = BigInteger.ZERO;
         startupPhoton = null;
+        enqingPayment = null;
+        ItemStack[] enqingViews = GTValues.emptyItemStackArray;
+        if (enqingBusViewCount > 0) {
+            int first = inputItems.length - enqingBusViewCount;
+            enqingViews = Arrays.copyOfRange(inputItems, first, inputItems.length);
+            inputItems = Arrays.copyOf(inputItems, first);
+        }
         if (photonAttached) {
             startupPhoton = inputItems[inputItems.length - 1];
             inputItems = Arrays.copyOf(inputItems, inputItems.length - 1);
@@ -185,6 +204,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                 : pattern == null || patternRecipeMap == null ? CheckRecipeResultRegistry.NO_RECIPE
                     : super.processRecipe();
             if (result.wasSuccessful() && miracleDoorSource) startupPhoton.stackSize--;
+            if (result.wasSuccessful() && sunFactorySource && !planEnqing(enqingViews))
+                result = ProxySunFactory.missingEnqing();
             return result;
         } finally {
             if (!result.wasSuccessful()) bulkDebits.clear();
@@ -200,6 +221,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             patternFailure = null;
             debugSource = false;
             miracleDoorSource = false;
+            sunFactorySource = false;
+            enqingBusViewCount = 0;
             photonAttached = false;
             startupPhoton = null;
             verifiedMold = null;
@@ -209,6 +232,28 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             resetPatternInventory();
             controller.setProcessingRecipeMap(null);
         }
+    }
+
+    /** Price the final batch duration after overclocking and batch calculation. */
+    private boolean planEnqing(ItemStack[] busViews) {
+        int required = Math.max(1, getDuration());
+        enqingPayment = ProxySunFactory.findNetworkPayment(controller, required);
+        if (enqingPayment != null) return true;
+        int remaining = required;
+        for (ItemStack view : busViews) remaining -= Math.min(remaining, view.stackSize);
+        if (remaining > 0) return false;
+        remaining = required;
+        for (ItemStack view : busViews) {
+            int used = Math.min(remaining, view.stackSize);
+            view.stackSize -= used;
+            remaining -= used;
+            if (remaining == 0) break;
+        }
+        return true;
+    }
+
+    ProxySunFactory.NetworkPayment enqingPayment() {
+        return enqingPayment;
     }
 
     @Override
@@ -417,6 +462,10 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         condensate = null;
         CheckRecipeResult sourceResult = controller.getLocatorPool()
             .checkStart(controller, current, recipe, (record, source) -> {
+                if (ProxySunFactory.isSource(source)) {
+                    CheckRecipeResult access = ProxySunFactory.check(source, current);
+                    if (!access.wasSuccessful()) return access;
+                }
                 if (ProxyMiracleDoor.isSource(source)) {
                     if (startupPhoton == null || startupPhoton.stackSize <= 0)
                         return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_miracle_photon");
