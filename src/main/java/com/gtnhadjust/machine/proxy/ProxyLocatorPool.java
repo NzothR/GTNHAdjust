@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 
 import com.gtnhadjust.GTNHAdjust;
+import com.gtnhadjust.machine.debug.RecipePoolDebugger;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -36,14 +37,14 @@ public final class ProxyLocatorPool {
     private Map<RecipeMap<?>, MachineLocatorRecord> intermediates = Collections.emptyMap();
     private List<RecipeMap<?>> availableMaps = Collections.emptyList();
     private boolean hasIndirect;
-    private final boolean supportsCondensate;
+    private final boolean integrationMatrix;
 
     public ProxyLocatorPool() {
         this(false);
     }
 
-    ProxyLocatorPool(boolean supportsCondensate) {
-        this.supportsCondensate = supportsCondensate;
+    ProxyLocatorPool(boolean integrationMatrix) {
+        this.integrationMatrix = integrationMatrix;
     }
 
     /** Backend entry point for the next input/UI stage. Duplicate records deliberately retain their order. */
@@ -70,7 +71,7 @@ public final class ProxyLocatorPool {
                 indexedRecords.put(record, Collections.emptyList());
             } else {
                 List<RecipeMap<?>> maps = ProxyFactoryControllerRegistry
-                    .unrestrictedMaps(controller, supportsCondensate);
+                    .unrestrictedMaps(controller, integrationMatrix);
                 if (!maps.isEmpty()) indexedRecords.put(record, maps);
                 for (RecipeMap<?> map : maps) directSources.putIfAbsent(map, record);
             }
@@ -97,8 +98,9 @@ public final class ProxyLocatorPool {
             IMetaTileEntity target = controllerAt(world, record);
             if (!(target instanceof ProxyLocatorHost host) || host == owner || !record.matches(target)) continue;
             host.getLocatorPool().directSources.forEach((map, source) -> {
-                if ((supportsCondensate || !ProxyDeepSeiko.isMap(map)) && resolved.putIfAbsent(map, source) == null)
-                    via.put(map, record);
+                if ((integrationMatrix
+                    || ProxyFactoryControllerRegistry.isExecutable(map) && !ProxyDeepSeiko.isMap(map))
+                    && resolved.putIfAbsent(map, source) == null) via.put(map, record);
             });
         }
         List<RecipeMap<?>> maps = new ArrayList<>(resolved.keySet());
@@ -111,6 +113,15 @@ public final class ProxyLocatorPool {
 
     public List<RecipeMap<?>> recipeMaps() {
         return availableMaps;
+    }
+
+    boolean hasMap(RecipeMap<?> map) {
+        return sources.containsKey(map);
+    }
+
+    boolean isDebugSource(RecipeMap<?> map) {
+        MachineLocatorRecord record = sources.get(map);
+        return integrationMatrix && record != null && record.isDebugController();
     }
 
     /** Display the same first locator source used for admission, without querying its world. */
@@ -158,16 +169,19 @@ public final class ProxyLocatorPool {
             if (current == null || !current.sameRecord(record)) return failure("missing_locator");
             step = record;
         }
-        CheckRecipeResult result = ProxyRecipeRequirements.check(proxy, source, map, recipe);
-        if (result.wasSuccessful()) result = checkSource.apply(record, source);
+        boolean debugSource = integrationMatrix && source instanceof RecipePoolDebugger;
+        CheckRecipeResult result = debugSource ? CheckRecipeResultRegistry.SUCCESSFUL
+            : ProxyRecipeRequirements.check(proxy, source, map, recipe);
+        if (!debugSource && result.wasSuccessful()) result = checkSource.apply(record, source);
         if (GTNHAdjust.debug) GTNHAdjust.LOG.info(
-            "[proxy-locator] map={} source={} dim={} pos=({}, {}, {}) result={}",
+            "[proxy-locator] map={} source={} dim={} pos=({}, {}, {}) debugSource={} result={}",
             map.unlocalizedName,
             record.controller(),
             record.dimension,
             record.x,
             record.y,
             record.z,
+            debugSource,
             result);
         return result;
     }

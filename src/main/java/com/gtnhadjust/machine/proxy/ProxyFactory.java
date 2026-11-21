@@ -107,6 +107,7 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     private final ProxyLocatorPool locatorPool = new ProxyLocatorPool(true);
     private final Map<ProxyDeepSeiko.Position, ProxyDeepSeiko.Reading> condensateReadings = new HashMap<>();
     private final ProxyPatternIssues patternIssues = new ProxyPatternIssues();
+    private int wirelessMaxOverclocks;
     private UUID wirelessOwner;
 
     public ProxyFactory(int id, String name, String regionalName) {
@@ -316,6 +317,16 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
         return true;
     }
 
+    public int getWirelessMaxOverclocks() {
+        return wirelessMaxOverclocks;
+    }
+
+    /** Changes apply to newly started wireless threads; running tasks retain their committed costs. */
+    public void setWirelessMaxOverclocks(int value) {
+        wirelessMaxOverclocks = Math.max(0, value);
+        markDirty();
+    }
+
     /** Sample each bound controller once in the server tick and cancel only its affected threads. */
     @Override
     protected boolean refreshThreadSources(Iterator<ProxyThreadTask> tasks) {
@@ -445,7 +456,7 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     }
 
     boolean isRecipeMapUnlocked(RecipeMap<?> map) {
-        return ProxyFactoryControllerRegistry.isExecutable(map) && getAvailableRecipeMaps().contains(map);
+        return map != null && locatorPool.hasMap(map);
     }
 
     @Override
@@ -455,6 +466,7 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
         if (proxy != null) proxy.writeToNBT(tag);
         tag.setTag("gtnhadjustLocatorInventory", locatorInventory.serializeNBT());
         tag.setInteger("gtnhadjustProxyOperation", operationMode);
+        tag.setInteger("gtnhadjustProxyWirelessOC", wirelessMaxOverclocks);
     }
 
     @Override
@@ -472,6 +484,7 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
         setSingleRecipeCheck(null);
         voidingMode = gregtech.api.enums.VoidingMode.VOID_NONE;
         onLocatorInventoryChanged();
+        wirelessMaxOverclocks = Math.max(0, tag.getInteger("gtnhadjustProxyWirelessOC"));
         clientRecipeNames = null;
     }
 
@@ -480,6 +493,7 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
         super.setItemNBT(tag);
         tag.setTag("gtnhadjustLocatorInventory", locatorInventory.serializeNBT());
         tag.setInteger("gtnhadjustProxyOperation", operationMode);
+        tag.setInteger("gtnhadjustProxyWirelessOC", wirelessMaxOverclocks);
     }
 
     @Override
@@ -512,7 +526,7 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
             List<RecipeMap<?>> maps = new ArrayList<>();
             for (String name : clientRecipeNames) {
                 RecipeMap<?> map = RecipeMap.ALL_RECIPE_MAPS.get(name);
-                if (ProxyFactoryControllerRegistry.isExecutable(map) && !maps.contains(map)) maps.add(map);
+                if (map != null && !maps.contains(map)) maps.add(map);
             }
             return maps;
         }
@@ -545,6 +559,7 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
         tooltip.addInfo(StatCollector.translateToLocal("gtnhadjust.proxy.tooltip.1"));
         tooltip.addInfo(StatCollector.translateToLocal("gtnhadjust.proxy.tooltip.2"));
         tooltip.addInfo(StatCollector.translateToLocal("gtnhadjust.proxy.tooltip.3"));
+        tooltip.addInfo(StatCollector.translateToLocal("gtnhadjust.proxy.tooltip.9"));
         tooltip.addSeparator();
         tooltip.addInfo(StatCollector.translateToLocal("gtnhadjust.proxy.tooltip.7"));
         tooltip.addInfo(StatCollector.translateToLocal("gtnhadjust.proxy.tooltip.8"));

@@ -38,6 +38,10 @@ public final class MachineLocatorRecord {
         return controller.copy();
     }
 
+    boolean isDebugController() {
+        return ProxyFactoryControllerRegistry.isDebugController(controller);
+    }
+
     /** Compare recorded facts, ignoring unrelated tags on the locator item itself. */
     public boolean sameRecord(MachineLocatorRecord other) {
         return dimension == other.dimension && x == other.x

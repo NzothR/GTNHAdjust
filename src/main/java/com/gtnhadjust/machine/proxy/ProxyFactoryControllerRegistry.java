@@ -10,6 +10,7 @@ import java.util.Set;
 import net.minecraft.item.ItemStack;
 
 import com.gtnhadjust.GTNHAdjust;
+import com.gtnhadjust.machine.debug.RecipePoolDebugger;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.RecipeMapWorkable;
@@ -34,21 +35,22 @@ public final class ProxyFactoryControllerRegistry {
     }
 
     /** Version 0.2 locator sources expose every registered processing map; the legacy whitelist stays separate. */
-    static List<RecipeMap<?>> unrestrictedMaps(ItemStack stack, boolean supportsCondensate) {
+    static List<RecipeMap<?>> unrestrictedMaps(ItemStack stack, boolean integrationMatrix) {
         if (stack == null || !(stack.getItem() instanceof ItemMachines)) return Collections.emptyList();
         IMetaTileEntity target = ItemMachines.getMetaTileEntity(stack);
         if (!(target instanceof MTEMultiBlockBase) || target instanceof ProxyLocatorHost)
             return Collections.emptyList();
         Collection<RecipeMap<?>> exposed = ((RecipeMapWorkable) target).getAvailableRecipeMaps();
+        if (integrationMatrix && target instanceof RecipePoolDebugger) return new ArrayList<>(exposed);
         List<RecipeMap<?>> result = new ArrayList<>();
         for (RecipeMap<?> map : exposed) {
-            if (isExecutable(map) && (supportsCondensate || !ProxyDeepSeiko.isMap(map))
+            if (isExecutable(map) && (integrationMatrix || !ProxyDeepSeiko.isMap(map))
                 && RecipeMap.ALL_RECIPE_MAPS.get(map.unlocalizedName) == map
                 && !result.contains(map)) result.add(map);
         }
         // The registered controller prototype only reports its default assembly-line mode.
         RecipeMap<?> condensate = RecipeMap.ALL_RECIPE_MAPS.get(ProxyDeepSeiko.MAP_NAME);
-        if (supportsCondensate && condensate != null
+        if (integrationMatrix && condensate != null
             && ProxyDeepSeiko.isController(target)
             && !result.contains(condensate)) result.add(condensate);
         return result;
@@ -59,7 +61,12 @@ public final class ProxyFactoryControllerRegistry {
             && ItemMachines.getMetaTileEntity(stack) instanceof ProxyLocatorHost;
     }
 
-    /** Eye of Harmony requires its own simulation and is never executable by a proxy. */
+    static boolean isDebugController(ItemStack stack) {
+        return stack.getItem() instanceof ItemMachines
+            && ItemMachines.getMetaTileEntity(stack) instanceof RecipePoolDebugger;
+    }
+
+    /** Ordinary locators leave Eye of Harmony to its original machine simulation. */
     public static boolean isExecutable(RecipeMap<?> map) {
         return map != null && !"gt.recipe.eyeofharmony".equals(map.unlocalizedName);
     }

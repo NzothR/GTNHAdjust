@@ -48,6 +48,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     private final List<Runnable> bulkDebits = new ArrayList<>();
     private String tracePattern;
     private ProxyDeepSeiko.Parameters condensate;
+    private boolean debugSource;
+    private int wirelessOverclocks;
     private ProxyThreadOutputs wirelessOutputs;
 
     public ProxyFactoryProcessingLogic(ProxyFactory controller) {
@@ -65,6 +67,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             : inventory instanceof MTEHatchCraftingInputME.PatternSlot<?>slot ? slot.getPatternDetails() : null;
         patternRecipeMap = null;
         patternFailure = null;
+        debugSource = false;
         String requestedName = inventory instanceof RecipeMapPatternInventory mapped ? mapped.getRecipeMapName() : null;
         RecipeMap<?> requested = PatternRecipeMap.resolve(requestedName);
         if (requested == null) requested = ProxyExtremeCrafting.resolve(controller, requestedName, pattern);
@@ -78,7 +81,9 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                 .ofFailure("gtnhadjust_proxy_missing_locator");
             return true;
         }
-        if (ProxyExtremeCrafting.isMap(requested) && !GTNHAdjust.proxyExtremeCrafting) {
+        debugSource = controller.getLocatorPool()
+            .isDebugSource(requested);
+        if (!debugSource && ProxyExtremeCrafting.isMap(requested) && !GTNHAdjust.proxyExtremeCrafting) {
             patternFailure = CheckRecipeResultRegistry.NO_RECIPE;
             return true;
         }
@@ -143,6 +148,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             pattern = null;
             patternRecipeMap = null;
             patternFailure = null;
+            debugSource = false;
+            wirelessOverclocks = 0;
             resetPatternInventory();
             controller.setProcessingRecipeMap(null);
         }
@@ -152,7 +159,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     @Nonnull
     protected Stream<GTRecipe> findRecipeMatches(@Nullable RecipeMap<?> selected) {
         RecipeMap<?> target = patternRecipeMap;
-        if (ProxyFactoryEssentia.requiresEssentiaCell(target) && !controller.hasCreativeEssentiaCell())
+        if (!debugSource && ProxyFactoryEssentia.requiresEssentiaCell(target) && !controller.hasCreativeEssentiaCell())
             return Stream.empty();
         ItemStack[] lookupItems = ProxyFactoryEssentia.requiresEssentiaCell(target) && inputItems != null
             ? Arrays.stream(inputItems)
@@ -172,6 +179,17 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                 .filter(this::matchesPatternOutputs)
                 .filter(recipe -> consumesPatternInputs(recipe, target));
         }
+        // Debug sources match the registered inputs directly, bypassing backend special-slot and metadata gates.
+        if (debugSource && !target.getAllRecipes()
+            .isEmpty()) {
+            return target.getAllRecipes()
+                .stream()
+                .filter(recipe -> recipe.mEnabled && !recipe.mFakeRecipe)
+                .filter(this::matchesPatternOutputs)
+                .filter(recipe -> consumesPatternInputs(recipe, target))
+                .filter(recipe -> recipe.isRecipeInputEqual(false, false, inputFluids, lookupItems))
+                .peek(recipe -> controller.setProcessingRecipeMap(target));
+        }
         return (target == null ? Stream.<RecipeMap<?>>empty() : Stream.of(target)).flatMap(
             map -> map.findRecipeQuery()
                 .items(lookupItems)
@@ -186,9 +204,16 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     @Override
     @Nonnull
     protected OverclockCalculator createOverclockCalculator(@Nonnull GTRecipe recipe) {
-        return super.createOverclockCalculator(recipe).setDurationModifier(1)
-            .setEUtDiscount(recipeEUtMultiplier())
-            .setNoOverclock(true);
+        OverclockCalculator calculator = super.createOverclockCalculator(recipe).setDurationModifier(1)
+            .setEUtDiscount(recipeEUtMultiplier());
+        if (controller.isWirelessMode()) {
+            return calculator.setDuration(Math.max(1, recipe.mDuration >> wirelessOverclocks))
+                .setNoOverclock(true);
+        }
+        if (!allowsOverclock(recipe)) return calculator.setNoOverclock(true);
+        return calculator.setDurationDecreasePerOC(2)
+            .setEUtIncreasePerOC(2)
+            .setMaxOverclocks(31 - Integer.numberOfLeadingZeros(Math.max(1, recipe.mDuration)));
     }
 
     @Override
@@ -203,14 +228,36 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     }
 
     private double recipeEUtMultiplier() {
-        return condensate == null ? 1 : condensate.euFactor();
+        return condensate == null ? Math.scalb(1.0, wirelessOverclocks) : condensate.euFactor();
+    }
+
+    private boolean allowsOverclock(GTRecipe recipe) {
+        return !debugSource && condensate == null && recipe.mEUt > 0;
+    }
+
+    /** Wireless overclocking reserves its per-recipe EU/t before selecting parallels. */
+    private int planWirelessOverclocks(GTRecipe recipe) {
+        if (!controller.isWirelessMode() || !allowsOverclock(recipe)) return 0;
+        long power = controller.availableThreadPower();
+        long eut = recipe.mEUt;
+        int duration = recipe.mDuration;
+        int limit = controller.getWirelessMaxOverclocks();
+        int overclocks = 0;
+        while (overclocks < limit && duration >= 2 && eut <= power / 2) {
+            eut *= 2;
+            duration /= 2;
+            overclocks++;
+        }
+        return overclocks;
     }
 
     /** Keep the same EU multiplier in power admission and in the final calculator. */
     @Override
     @Nonnull
     protected ParallelHelper createParallelHelper(@Nonnull GTRecipe recipe) {
+        wirelessOverclocks = planWirelessOverclocks(recipe);
         ParallelHelper helper = super.createParallelHelper(recipe).setEUtModifier(recipeEUtMultiplier());
+        if (debugSource) helper.enableBatchMode(1);
         GTRecipe parallelRecipe = combineFixedFluidInputs(recipe);
         if (parallelRecipe != recipe) helper.setMaxParallelCalculator(
             (current, limit, fluids, items) -> parallelRecipe.maxParallelCalculatedByInputs(limit, fluids, items));
@@ -288,8 +335,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     @Nonnull
     protected CheckRecipeResult validateRecipe(@Nonnull GTRecipe recipe) {
         RecipeMap<?> current = patternRecipeMap;
-        if (!ProxyFactoryControllerRegistry.isExecutable(current)) return CheckRecipeResultRegistry.NO_RECIPE;
-        if (ProxyFactoryEssentia.requiresEssentiaCell(current) && !controller.hasCreativeEssentiaCell())
+        if (current == null) return CheckRecipeResultRegistry.NO_RECIPE;
+        if (!debugSource && ProxyFactoryEssentia.requiresEssentiaCell(current) && !controller.hasCreativeEssentiaCell())
             return CheckRecipeResultRegistry.NO_RECIPE;
         if (!matchesPatternOutputs(recipe) || !consumesPatternInputs(recipe, current))
             return CheckRecipeResultRegistry.NO_RECIPE;
@@ -337,7 +384,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
 
     private boolean consumesPatternInputs(GTRecipe recipe, RecipeMap<?> map) {
         if (pattern == null) return true;
-        if (!com.gtnhadjust.compat.GtnrToolPatterns.supplied(recipe, pattern, inputItems)) return false;
+        if (!debugSource && !com.gtnhadjust.compat.GtnrToolPatterns.supplied(recipe, pattern, inputItems)) return false;
         IAEStack<?>[] inputs = pattern.getAEInputs();
         if (inputs == null || inputs.length == 0) return true;
         GTRecipe.RecipeItemInput[] itemInputs = recipe.getCachedCombinedItemInputs();
@@ -378,7 +425,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     }
 
     private boolean matchesPatternOutputs(GTRecipe recipe) {
-        if (ProxyExtremeCrafting.isMap(patternRecipeMap)) return ProxyExtremeCrafting.matches(recipe, pattern);
+        if (!debugSource && ProxyExtremeCrafting.isMap(patternRecipeMap))
+            return ProxyExtremeCrafting.matches(recipe, pattern);
         if (pattern == null) return true;
         IAEStack<?>[] outputs = pattern.getAEOutputs();
         if (outputs == null || outputs.length == 0) return false;
