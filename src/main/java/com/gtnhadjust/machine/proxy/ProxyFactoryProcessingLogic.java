@@ -62,6 +62,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     private int miracleDoorEnergyFactor = 1;
     private int wirelessOverclocks;
     private int sourceParallelLimit;
+    private int sourceOutputMultiplier = 1;
     private int steelCoilTier = 1;
     private long steelWirelessCircuitSquared;
     private BigInteger upfrontWirelessCost = BigInteger.ZERO;
@@ -164,6 +165,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     protected CheckRecipeResult processRecipe() {
         CheckRecipeResult result = CheckRecipeResultRegistry.NO_RECIPE;
         sourceFailureResult = null;
+        sourceOutputMultiplier = 1;
         condensate = null;
         miracleDoorEnergyFactor = 1;
         steelCoilTier = 1;
@@ -395,8 +397,10 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
 
     /** The compact ledger is committed with the same transaction as the consumed inputs. */
     ProxyThreadOutputs getPreparedOutputs() {
-        return controller.isWirelessMode() ? wirelessOutputs
+        ProxyThreadOutputs outputs = controller.isWirelessMode() ? wirelessOutputs
             : new ProxyThreadOutputs(getOutputItems(), getOutputFluids());
+        if (sourceOutputMultiplier > 1) outputs.multiply(sourceOutputMultiplier);
+        return outputs;
     }
 
     @Override
@@ -439,6 +443,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                 }
                 // Each thread uses the final controller's live cap, including its power-panel setting.
                 sourceParallelLimit = debugController ? Integer.MAX_VALUE : source.getTrueParallel();
+                sourceOutputMultiplier = ProxyDiracTide.outputMultiplier(source);
                 if (GTNHAdjust.debug) GTNHAdjust.LOG
                     .info("[proxy-parallel] map={} limit={}", current.unlocalizedName, sourceParallelLimit);
                 return CheckRecipeResultRegistry.SUCCESSFUL;

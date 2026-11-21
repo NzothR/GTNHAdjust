@@ -50,6 +50,13 @@ public final class ProxyThreadOutputs {
         }
     }
 
+    /** Scale the actual rolled outputs without changing input parallel or the recorded recipe. */
+    void multiply(int multiplier) {
+        BigInteger factor = BigInteger.valueOf(multiplier);
+        for (int i = 0; i < itemAmounts.length; i++) itemAmounts[i] = itemAmounts[i].multiply(factor);
+        for (int i = 0; i < fluidAmounts.length; i++) fluidAmounts[i] = fluidAmounts[i].multiply(factor);
+    }
+
     private BigInteger largest() {
         BigInteger largest = BigInteger.ZERO;
         for (BigInteger n : itemAmounts) largest = largest.max(n);
