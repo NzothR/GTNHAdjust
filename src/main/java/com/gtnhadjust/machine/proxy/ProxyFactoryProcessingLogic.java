@@ -1,7 +1,5 @@
 package com.gtnhadjust.machine.proxy;
 
-import static gregtech.api.util.GTRecipeConstants.COMPRESSION_TIER;
-
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,7 +43,6 @@ import gregtech.api.util.OverclockCalculator;
 import gregtech.api.util.ParallelHelper;
 import gregtech.common.tileentities.machines.IDualInputInventoryWithPattern;
 import gregtech.common.tileentities.machines.MTEHatchCraftingInputME;
-import gregtech.common.tileentities.machines.multi.compressor.MTEBlackHoleCompressor;
 
 public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLogic {
 
@@ -489,10 +486,6 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                     && !GTUtility
                         .areStacksEqual(ItemList.Transdimensional_Alignment_Matrix.get(1), source.getControllerSlot()))
                     return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_alignment_matrix");
-                if ((current == RecipeMaps.compressorRecipes || current == RecipeMaps.neutroniumCompressorRecipes)
-                    && recipe.getMetadataOrDefault(COMPRESSION_TIER, 0) == 2
-                    && !hasStableBlackHole(source)
-                    && !debugSource) return CheckRecipeResultRegistry.NO_BLACK_HOLE;
                 CheckRecipeResult spaceAssembly = ProxySpaceAssembler.check(source, current, recipe);
                 if (!spaceAssembly.wasSuccessful()) return spaceAssembly;
                 CheckRecipeResult ballLightning = ProxyBallLightning.check(source, current);
@@ -520,14 +513,6 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             });
         if (!sourceResult.wasSuccessful()) sourceFailureResult = sourceResult;
         return sourceResult.wasSuccessful() ? super.validateRecipe(recipe) : sourceResult;
-    }
-
-    /** GT reports active stable, superstable and supermassive black holes as states 2, 4 and 5. */
-    private static boolean hasStableBlackHole(gregtech.api.metatileentity.implementations.MTEMultiBlockBase source) {
-        return source instanceof MTEBlackHoleCompressor compressor && switch (compressor.getUpdateData()) {
-            case 2, 4, 5 -> true;
-            default -> false;
-        };
     }
 
     /** Describes the exact copies that will be committed, before their source amounts change. */
