@@ -28,7 +28,6 @@ import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.ToggleButton;
 import com.cleanroommc.modularui.widgets.layout.Flow;
-import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 
 import gregtech.api.modularui2.GTGuiTextures;
 import gregtech.api.recipe.check.CheckRecipeResult;
@@ -270,49 +269,12 @@ final class ProxyFactoryGui extends ProxyLocatorGui<ProxyFactory> {
 
     @Override
     protected Flow createRightPanelGapRow(ModularPanel parent, PanelSyncManager manager) {
-        IPanelHandler overclock = manager
-            .syncedPanel("proxyOverclock", true, (childManager, handler) -> createOverclockPanel(childManager, parent));
         return Flow.row()
             .coverChildrenWidth()
             .fullHeight()
             .rightRel(0)
             .verticalCenter()
-            .child(
-                new ButtonWidget<>().overlay(IKey.str("OC"))
-                    .tooltipBuilder(t -> t.addLine(IKey.lang("gtnhadjust.proxy.wireless.oc")))
-                    .onMousePressed(mouse -> {
-                        if (mouse != 0) return false;
-                        if (overclock.isPanelOpen()) overclock.closePanel();
-                        else {
-                            manager.findPanelHandlerNullable("powerPanel")
-                                .closePanel();
-                            overclock.openPanel();
-                        }
-                        return true;
-                    }))
-            .child(createPowerPanelButton(manager, parent).marginLeft(0));
-    }
-
-    /** Overclock settings keep their existing wireless-only semantics and open beside the upper terminal. */
-    private ModularPanel createOverclockPanel(PanelSyncManager manager, ModularPanel parent) {
-        IntSyncValue value = new IntSyncValue(
-            multiblock::getWirelessMaxOverclocks,
-            multiblock::setWirelessMaxOverclocks).allowC2S();
-        return new ModularPanel("proxyOverclock").relative(parent)
-            .leftRel(1)
-            .topRel(0)
-            .size(140, 64)
-            .child(
-                IKey.lang("gtnhadjust.proxy.wireless.oc")
-                    .asWidget()
-                    .pos(6, 8))
-            .child(
-                new TextFieldWidget().value(value)
-                    .numbersInt(0, Integer.MAX_VALUE)
-                    .setTextAlignment(Alignment.Center)
-                    .pos(6, 30)
-                    .size(128, 18)
-                    .tooltipBuilder(t -> t.addLine(IKey.lang("gtnhadjust.proxy.wireless.oc.tip"))));
+            .child(createPowerPanelButton(manager, parent));
     }
 
     @Override
@@ -323,11 +285,7 @@ final class ProxyFactoryGui extends ProxyLocatorGui<ProxyFactory> {
             .tooltipBuilder(t -> t.addLine(IKey.lang("GT5U.gui.button.power_panel")))
             .onMousePressed(mouse -> {
                 if (settings.isPanelOpen()) settings.closePanel();
-                else {
-                    manager.findPanelHandlerNullable("proxyOverclock")
-                        .closePanel();
-                    settings.openPanel();
-                }
+                else settings.openPanel();
                 return true;
             });
     }

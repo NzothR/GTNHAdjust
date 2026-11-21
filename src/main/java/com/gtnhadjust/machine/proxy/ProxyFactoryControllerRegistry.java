@@ -29,8 +29,12 @@ public final class ProxyFactoryControllerRegistry {
 
     private ProxyFactoryControllerRegistry() {}
 
-    /** Version 0.2 locator sources expose every registered processing map; the legacy whitelist stays separate. */
     public static List<RecipeMap<?>> unrestrictedMaps(ItemStack stack) {
+        return unrestrictedMaps(stack, false);
+    }
+
+    /** Version 0.2 locator sources expose every registered processing map; the legacy whitelist stays separate. */
+    static List<RecipeMap<?>> unrestrictedMaps(ItemStack stack, boolean supportsCondensate) {
         if (stack == null || !(stack.getItem() instanceof ItemMachines)) return Collections.emptyList();
         IMetaTileEntity target = ItemMachines.getMetaTileEntity(stack);
         if (!(target instanceof MTEMultiBlockBase) || target instanceof ProxyLocatorHost)
@@ -38,9 +42,15 @@ public final class ProxyFactoryControllerRegistry {
         Collection<RecipeMap<?>> exposed = ((RecipeMapWorkable) target).getAvailableRecipeMaps();
         List<RecipeMap<?>> result = new ArrayList<>();
         for (RecipeMap<?> map : exposed) {
-            if (isExecutable(map) && RecipeMap.ALL_RECIPE_MAPS.get(map.unlocalizedName) == map && !result.contains(map))
-                result.add(map);
+            if (isExecutable(map) && (supportsCondensate || !ProxyDeepSeiko.isMap(map))
+                && RecipeMap.ALL_RECIPE_MAPS.get(map.unlocalizedName) == map
+                && !result.contains(map)) result.add(map);
         }
+        // The registered controller prototype only reports its default assembly-line mode.
+        RecipeMap<?> condensate = RecipeMap.ALL_RECIPE_MAPS.get(ProxyDeepSeiko.MAP_NAME);
+        if (supportsCondensate && condensate != null
+            && ProxyDeepSeiko.isController(target)
+            && !result.contains(condensate)) result.add(condensate);
         return result;
     }
 

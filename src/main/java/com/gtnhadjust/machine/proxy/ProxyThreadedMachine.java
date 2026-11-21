@@ -100,7 +100,7 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
         int total = getTotalRecipeThreads();
         boolean advanced = false;
         for (ProxyThreadTask task : threadTasks.values()) {
-            if (task.getThread() < total && !task.isFinished()) {
+            if (task.getThread() < total && task.canAdvance() && task.getCondensate() == null) {
                 task.advance(extra);
                 advanced = true;
             }
@@ -254,6 +254,8 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
                 Math.max(1, logic.getDuration()),
                 Math.max(1, logic.getCurrentParallels()),
                 createThreadOutputs(logic));
+            if (logic instanceof ProxyFactoryProcessingLogic proxyLogic)
+                task.setCondensate(proxyLogic.getPreparedCondensate());
             if (GTNHAdjust.debug && logic instanceof ProxyFactoryProcessingLogic) GTNHAdjust.LOG.info(
                 "[proxy-flow] thread={} planned {} itemOutputs={} itemAmounts={} fluidOutputs={} fluidAmounts={}",
                 slot,
@@ -287,22 +289,31 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
         }
     }
 
+    /** Recipe-specific live monitors may remove cancelled tasks before the power draw. */
+    protected boolean refreshThreadSources(Iterator<ProxyThreadTask> tasks) {
+        return false;
+    }
+
     @Override
     protected final void runMachine(IGregTechTileEntity tile, long tick) {
+        boolean cancelled = refreshThreadSources(
+            threadTasks.values()
+                .iterator());
+        if (cancelled) markDirty();
         paused = !tile.isAllowedToWork();
         if (paused) {
             updateThreadDisplay();
             return;
         }
         int total = getTotalRecipeThreads();
-        long power = usedThreadPower();
+        long power = threadPower(true);
         if (power > Math.max(0, getMaxInputEu())) {
             stopMachine(ShutDownReasonRegistry.POWER_LOSS);
             return;
         }
         boolean hasRunning = threadTasks.values()
             .stream()
-            .anyMatch(task -> task.getThread() < total && !task.isFinished());
+            .anyMatch(task -> task.getThread() < total && task.canAdvance());
         if (!paused && hasRunning) {
             mEfficiency = Math.max(1000, 10000 - (getIdealStatus() - getRepairStatus()) * 1000);
             lEUt = -power;
@@ -333,7 +344,8 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
             }
         }
         if (!paused && tile.isAllowedToWork()
-            && (completed || tick % RECIPE_CHECK_INTERVAL == 0
+            && (completed || cancelled
+                || tick % RECIPE_CHECK_INTERVAL == 0
                 || tile.hasInventoryBeenModified()
                 || tile.hasWorkJustBeenEnabled()
                 || shouldCheckRecipeThisTick(tick))) {
@@ -402,11 +414,12 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
         return -1;
     }
 
-    private long usedThreadPower() {
+    /** Unavailable sources retain their reserved power, but are only billed while progressing. */
+    private long threadPower(boolean activeOnly) {
         int total = getTotalRecipeThreads();
         long used = 0;
         for (ProxyThreadTask task : threadTasks.values()) {
-            if (task.getThread() < total && !task.isFinished()) {
+            if (task.getThread() < total && (activeOnly ? task.canAdvance() : !task.isFinished())) {
                 used += Math.min(Long.MAX_VALUE - used, task.getEUt());
             }
         }
@@ -414,7 +427,7 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
     }
 
     private long remainingPower() {
-        return Math.max(0, getMaxInputEu() - usedThreadPower());
+        return Math.max(0, getMaxInputEu() - threadPower(false));
     }
 
     /** Allows the proxy's wireless path to retain large outputs without expanding them into int-sized stacks. */
@@ -693,13 +706,13 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
         mOutputItems = null;
         mOutputFluids = null;
         mEUt = 0;
-        lEUt = paused ? 0 : -usedThreadPower();
+        lEUt = paused ? 0 : -threadPower(true);
         mProgresstime = 0;
         mMaxProgresstime = 0;
         if (!paused) {
             int total = getTotalRecipeThreads();
             for (ProxyThreadTask task : threadTasks.values()) {
-                if (task.getThread() < total && !task.isFinished()) {
+                if (task.getThread() < total && task.canAdvance()) {
                     mProgresstime = task.getProgress();
                     mMaxProgresstime = task.getDuration();
                     break;
@@ -771,7 +784,7 @@ public abstract class ProxyThreadedMachine<T extends ProxyThreadedMachine<T>> ex
         int total = getTotalRecipeThreads();
         int running = 0;
         for (ProxyThreadTask task : threadTasks.values()) {
-            if (task.getThread() < total && !task.isFinished()) running++;
+            if (task.getThread() < total && task.canAdvance()) running++;
         }
         return running;
     }

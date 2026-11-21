@@ -11,6 +11,7 @@ public final class ProxyThreadTask {
     private final int parallels;
     private final ProxyThreadOutputs outputs;
     private int progress;
+    private ProxyDeepSeiko.Monitor condensate;
 
     public ProxyThreadTask(int thread, long eut, int duration, int parallels, ProxyThreadOutputs outputs) {
         if (thread < 0 || eut < 0 || duration < 1 || parallels < 1 || outputs == null) {
@@ -51,8 +52,20 @@ public final class ProxyThreadTask {
         return progress >= duration;
     }
 
+    void setCondensate(ProxyDeepSeiko.Monitor condensate) {
+        this.condensate = condensate;
+    }
+
+    ProxyDeepSeiko.Monitor getCondensate() {
+        return condensate;
+    }
+
+    boolean canAdvance() {
+        return !isFinished() && (condensate == null || condensate.canAdvance());
+    }
+
     public void advance() {
-        advance(1);
+        if (canAdvance()) advance(condensate == null ? 1 : condensate.advance());
     }
 
     public void advance(int ticks) {
@@ -67,6 +80,7 @@ public final class ProxyThreadTask {
         tag.setInteger("progress", progress);
         tag.setInteger("parallels", parallels);
         tag.setTag("outputs", outputs.save());
+        if (condensate != null) tag.setTag("condensate", condensate.save());
         return tag;
     }
 
@@ -78,6 +92,8 @@ public final class ProxyThreadTask {
             tag.getInteger("parallels"),
             ProxyThreadOutputs.load(tag.getCompoundTag("outputs")));
         task.progress = Math.max(0, Math.min(task.duration, tag.getInteger("progress")));
+        if (tag.hasKey("condensate", 10))
+            task.setCondensate(ProxyDeepSeiko.Monitor.load(tag.getCompoundTag("condensate")));
         return task;
     }
 }

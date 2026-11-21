@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagList;
@@ -20,6 +21,7 @@ import gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBas
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
+import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.recipe.check.SimpleCheckRecipeResult;
 import gregtech.api.util.GTRecipe;
 
@@ -34,6 +36,15 @@ public final class ProxyLocatorPool {
     private Map<RecipeMap<?>, MachineLocatorRecord> intermediates = Collections.emptyMap();
     private List<RecipeMap<?>> availableMaps = Collections.emptyList();
     private boolean hasIndirect;
+    private final boolean supportsCondensate;
+
+    public ProxyLocatorPool() {
+        this(false);
+    }
+
+    ProxyLocatorPool(boolean supportsCondensate) {
+        this.supportsCondensate = supportsCondensate;
+    }
 
     /** Backend entry point for the next input/UI stage. Duplicate records deliberately retain their order. */
     public void replace(List<ItemStack> locators) {
@@ -58,7 +69,8 @@ public final class ProxyLocatorPool {
                 hasIndirect = true;
                 indexedRecords.put(record, Collections.emptyList());
             } else {
-                List<RecipeMap<?>> maps = ProxyFactoryControllerRegistry.unrestrictedMaps(controller);
+                List<RecipeMap<?>> maps = ProxyFactoryControllerRegistry
+                    .unrestrictedMaps(controller, supportsCondensate);
                 if (!maps.isEmpty()) indexedRecords.put(record, maps);
                 for (RecipeMap<?> map : maps) directSources.putIfAbsent(map, record);
             }
@@ -84,8 +96,10 @@ public final class ProxyLocatorPool {
             if (world == null) continue;
             IMetaTileEntity target = controllerAt(world, record);
             if (!(target instanceof ProxyLocatorHost host) || host == owner || !record.matches(target)) continue;
-            host.getLocatorPool().directSources
-                .forEach((map, source) -> { if (resolved.putIfAbsent(map, source) == null) via.put(map, record); });
+            host.getLocatorPool().directSources.forEach((map, source) -> {
+                if ((supportsCondensate || !ProxyDeepSeiko.isMap(map)) && resolved.putIfAbsent(map, source) == null)
+                    via.put(map, record);
+            });
         }
         List<RecipeMap<?>> maps = new ArrayList<>(resolved.keySet());
         if (sources.equals(resolved) && intermediates.equals(via) && availableMaps.equals(maps)) return false;
@@ -107,6 +121,12 @@ public final class ProxyLocatorPool {
 
     /** Revalidate both recorded controllers and the intermediate's current direct locator before admission. */
     public CheckRecipeResult checkStart(MTEExtendedPowerMultiBlockBase<?> proxy, RecipeMap<?> map, GTRecipe recipe) {
+        return checkStart(proxy, map, recipe, (record, source) -> CheckRecipeResultRegistry.SUCCESSFUL);
+    }
+
+    /** Apply the matrix's pool-specific check to the same final source used for locator admission. */
+    CheckRecipeResult checkStart(MTEExtendedPowerMultiBlockBase<?> proxy, RecipeMap<?> map, GTRecipe recipe,
+        BiFunction<MachineLocatorRecord, MTEMultiBlockBase, CheckRecipeResult> checkSource) {
         MachineLocatorRecord record = sources.get(map);
         if (record == null) return failure("missing_locator");
         MachineLocatorRecord via = intermediates.get(map);
@@ -139,6 +159,7 @@ public final class ProxyLocatorPool {
             step = record;
         }
         CheckRecipeResult result = ProxyRecipeRequirements.check(proxy, source, map, recipe);
+        if (result.wasSuccessful()) result = checkSource.apply(record, source);
         if (GTNHAdjust.debug) GTNHAdjust.LOG.info(
             "[proxy-locator] map={} source={} dim={} pos=({}, {}, {}) result={}",
             map.unlocalizedName,
@@ -149,6 +170,15 @@ public final class ProxyLocatorPool {
             record.z,
             result);
         return result;
+    }
+
+    /** Resolve the source captured at thread start without loading its world or chunk. */
+    static MTEMultiBlockBase findFormedSource(MachineLocatorRecord record) {
+        World world = loadedWorld(record);
+        if (world == null) return null;
+        IMetaTileEntity controller = controllerAt(world, record);
+        return controller instanceof MTEMultiBlockBase machine && machine.mMachine && record.matches(machine) ? machine
+            : null;
     }
 
     private static World loadedWorld(MachineLocatorRecord record) {

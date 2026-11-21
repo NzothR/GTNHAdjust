@@ -47,9 +47,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     private IDualInputInventoryWithPattern activePatternInventory;
     private final List<Runnable> bulkDebits = new ArrayList<>();
     private String tracePattern;
-    private int wirelessDuration;
-    private double wirelessEUtModifier;
-    private int wirelessOverclocks;
+    private ProxyDeepSeiko.Parameters condensate;
     private ProxyThreadOutputs wirelessOutputs;
 
     public ProxyFactoryProcessingLogic(ProxyFactory controller) {
@@ -127,6 +125,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     protected CheckRecipeResult processRecipe() {
         CheckRecipeResult result = CheckRecipeResultRegistry.NO_RECIPE;
         sourceFailureResult = null;
+        condensate = null;
         try {
             result = patternFailure != null ? patternFailure
                 : pattern == null || patternRecipeMap == null ? CheckRecipeResultRegistry.NO_RECIPE
@@ -187,45 +186,35 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     @Override
     @Nonnull
     protected OverclockCalculator createOverclockCalculator(@Nonnull GTRecipe recipe) {
-        RecipeMap<?> map = controller.getRecipeMap();
-        double factor = ProxyRecipeDuration
-            .factor(map == null ? null : map.unlocalizedName, controller.getRecipeGlassTier());
-        // TST conversion recipes are zero-EU work: voltage must not create free electrical overclocks or undertick
-        // parallels.
-        if (ProxyExtremeCrafting.isMap(map) && recipe.mEUt == 0)
-            return super.createOverclockCalculator(recipe).setDurationModifier(speedBoost * factor)
-                .setNoOverclock(true);
-        if (!controller.isWirelessMode())
-            return super.createOverclockCalculator(recipe).setDurationModifier(speedBoost * factor);
-        planWirelessOverclocks(recipe, factor);
-        return super.createOverclockCalculator(recipe).setDuration(wirelessDuration)
-            .setDurationModifier(1)
-            .setEUtDiscount(wirelessEUtModifier)
+        return super.createOverclockCalculator(recipe).setDurationModifier(1)
+            .setEUtDiscount(recipeEUtMultiplier())
             .setNoOverclock(true);
     }
 
-    /**
-     * Reserve overclock power before choosing parallels, without converting surplus voltage into undertick parallels.
-     */
+    @Override
+    protected double calculateDuration(@Nonnull GTRecipe recipe, @Nonnull ParallelHelper helper,
+        @Nonnull OverclockCalculator calculator) {
+        return condensate == null ? super.calculateDuration(recipe, helper, calculator)
+            : condensate.duration(recipe, helper.getCurrentParallel());
+    }
+
+    ProxyDeepSeiko.Monitor getPreparedCondensate() {
+        return condensate == null ? null : condensate.monitor();
+    }
+
+    private double recipeEUtMultiplier() {
+        return condensate == null ? 1 : condensate.euFactor();
+    }
+
+    /** Keep the same EU multiplier in power admission and in the final calculator. */
     @Override
     @Nonnull
     protected ParallelHelper createParallelHelper(@Nonnull GTRecipe recipe) {
-        ParallelHelper helper = super.createParallelHelper(recipe);
+        ParallelHelper helper = super.createParallelHelper(recipe).setEUtModifier(recipeEUtMultiplier());
         GTRecipe parallelRecipe = combineFixedFluidInputs(recipe);
         if (parallelRecipe != recipe) helper.setMaxParallelCalculator(
             (current, limit, fluids, items) -> parallelRecipe.maxParallelCalculatedByInputs(limit, fluids, items));
         if (!controller.isWirelessMode()) return helper;
-        RecipeMap<?> map = controller.getRecipeMap();
-        planWirelessOverclocks(
-            recipe,
-            ProxyRecipeDuration.factor(map == null ? null : map.unlocalizedName, controller.getRecipeGlassTier()));
-        if (GTNHAdjust.debug) GTNHAdjust.LOG.info(
-            "[proxy-wireless] recipeEUt={} overclocks={} duration={} modifier={} budget={}",
-            recipe.mEUt,
-            wirelessOverclocks,
-            wirelessDuration,
-            wirelessEUtModifier,
-            controller.availableThreadPower());
         wirelessOutputs = new ProxyThreadOutputs(
             recipe.mOutputs == null ? null
                 : Arrays.copyOf(recipe.mOutputs, Math.min(recipe.mOutputs.length, controller.getItemOutputLimit())),
@@ -233,15 +222,14 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                 : Arrays.copyOf(
                     recipe.mFluidOutputs,
                     Math.min(recipe.mFluidOutputs.length, controller.getFluidOutputLimit())));
-        return helper.setEUtModifier(wirelessEUtModifier)
-            .setCustomItemOutputCalculation(parallels -> {
-                for (int i = 0; i < wirelessOutputs.items.length; i++) {
-                    if (recipe.mOutputs[i] != null)
-                        wirelessOutputs.itemAmounts[i] = BigInteger.valueOf(recipe.mOutputs[i].stackSize)
-                            .multiply(chancedMultiplier(recipe.getOutputChance(i), parallels));
-                }
-                return GTValues.emptyItemStackArray;
-            })
+        return helper.setCustomItemOutputCalculation(parallels -> {
+            for (int i = 0; i < wirelessOutputs.items.length; i++) {
+                if (recipe.mOutputs[i] != null)
+                    wirelessOutputs.itemAmounts[i] = BigInteger.valueOf(recipe.mOutputs[i].stackSize)
+                        .multiply(chancedMultiplier(recipe.getOutputChance(i), parallels));
+            }
+            return GTValues.emptyItemStackArray;
+        })
             .setCustomFluidOutputCalculation(parallels -> {
                 for (int i = 0; i < wirelessOutputs.fluids.length; i++) {
                     if (recipe.mFluidOutputs[i] != null)
@@ -296,27 +284,6 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             : new ProxyThreadOutputs(getOutputItems(), getOutputFluids());
     }
 
-    /** Stop at one tick, the configured limit, or the current thread's representable power budget. */
-    private void planWirelessOverclocks(GTRecipe recipe, double durationFactor) {
-        double time = recipe.mDuration * speedBoost * durationFactor;
-        double modifier = euModifier;
-        double reduction = controller.getOverclockTimeReduction();
-        double increase = controller.getOverclockPowerIncrease();
-        int overclocks = 0;
-        int limit = ProxyExtremeCrafting.isMap(patternRecipeMap) && recipe.mEUt == 0 ? 0
-            : controller.getWirelessMaxOverclocks();
-        while (overclocks < limit && time >= 2 && reduction > 1) {
-            double nextModifier = modifier * increase;
-            if (Math.ceil(recipe.mEUt * nextModifier) > controller.availableThreadPower()) break;
-            modifier = nextModifier;
-            time /= reduction;
-            overclocks++;
-        }
-        wirelessDuration = (int) Math.max(1, time);
-        wirelessEUtModifier = modifier;
-        wirelessOverclocks = overclocks;
-    }
-
     @Override
     @Nonnull
     protected CheckRecipeResult validateRecipe(@Nonnull GTRecipe recipe) {
@@ -326,7 +293,14 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
             return CheckRecipeResultRegistry.NO_RECIPE;
         if (!matchesPatternOutputs(recipe) || !consumesPatternInputs(recipe, current))
             return CheckRecipeResultRegistry.NO_RECIPE;
-        CheckRecipeResult sourceResult = controller.checkLocatorRequirements(current, recipe);
+        condensate = null;
+        CheckRecipeResult sourceResult = controller.getLocatorPool()
+            .checkStart(controller, current, recipe, (record, source) -> {
+                if (!ProxyDeepSeiko.isMap(current)) return CheckRecipeResultRegistry.SUCCESSFUL;
+                CheckRecipeResult admission = ProxyDeepSeiko.check(source, recipe);
+                if (admission.wasSuccessful()) condensate = ProxyDeepSeiko.parameters(record, source);
+                return admission;
+            });
         if (!sourceResult.wasSuccessful()) sourceFailureResult = sourceResult;
         return sourceResult.wasSuccessful() ? super.validateRecipe(recipe) : sourceResult;
     }
