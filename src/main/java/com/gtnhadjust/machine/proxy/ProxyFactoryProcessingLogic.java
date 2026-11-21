@@ -36,6 +36,7 @@ import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.recipe.check.SimpleCheckRecipeResult;
+import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
@@ -486,6 +487,16 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                     && !GTUtility
                         .areStacksEqual(ItemList.Transdimensional_Alignment_Matrix.get(1), source.getControllerSlot()))
                     return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_alignment_matrix");
+                if ("gt.recipe.spaceAssembler".equals(current.unlocalizedName)
+                    && "com.newmaa.othtech.machine.OTEMegaIsaForge".equals(
+                        source.getClass()
+                            .getName())) {
+                    ItemStack astralArray = GTModHandler.getModItem("tectech", "item.tm.itemAstralArrayFabricator", 1);
+                    ItemStack installed = source.getControllerSlot();
+                    if (installed == null || installed.stackSize <= 0
+                        || !GTUtility.areStacksEqual(installed, astralArray))
+                        return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_astral_array");
+                }
                 boolean debugController = source instanceof RecipePoolDebugger;
                 if (!debugController && ProxyDeepSeiko.isMap(current)) {
                     CheckRecipeResult admission = ProxyDeepSeiko.check(source, recipe);

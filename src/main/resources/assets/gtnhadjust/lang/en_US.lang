@@ -228,3 +228,4 @@ GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_photon=Miracle Door require
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_miracle_mold=Miracle Door requires a White Dwarf Ingot Mold
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_missing_alignment_matrix=The linked Alloy Mixing Furnace needs a Transdimensional Alignment Matrix in its controller slot
 GT5U.gui.text.recipe_result.gtnhadjust_proxy_missing_enqing=Not enough Enqing to pay for the entire thread
+GT5U.gui.text.recipe_result.gtnhadjust_proxy_missing_astral_array=The linked ISA Forge needs an Astral Array Fabricator in its controller slot
