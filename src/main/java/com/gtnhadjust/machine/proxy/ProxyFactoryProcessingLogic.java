@@ -497,7 +497,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                     condensate = ProxyDeepSeiko.parameters(record, source);
                 }
                 // Each thread uses the final controller's live cap, including its power-panel setting.
-                sourceParallelLimit = debugController ? Integer.MAX_VALUE : source.getTrueParallel();
+                sourceParallelLimit = debugController ? Integer.MAX_VALUE
+                    : ProxyBallLightning.parallelLimit(source, current);
                 sourceOutputMultiplier = ProxyDiracTide.outputMultiplier(source);
                 if (Loader.isModLoaded("sciencenotleisure") && source instanceof PetrochemicalPlant plant
                     && current == plant.getRecipeMap()) {
