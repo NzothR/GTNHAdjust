@@ -13,6 +13,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnhadjust.GTNHAdjust;
+import com.gtnhadjust.machine.debug.RecipePoolDebugger;
 import com.xyp.gtneverreset.api.me.RecipeMapPatternInventory;
 import com.xyp.gtneverreset.common.machine.hatch.SuperMTEHatchCraftingInputME;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadProcessingLogic;
@@ -50,6 +51,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     private ProxyDeepSeiko.Parameters condensate;
     private boolean debugSource;
     private int wirelessOverclocks;
+    private int sourceParallelLimit;
     private ProxyThreadOutputs wirelessOutputs;
 
     public ProxyFactoryProcessingLogic(ProxyFactory controller) {
@@ -256,7 +258,8 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     @Nonnull
     protected ParallelHelper createParallelHelper(@Nonnull GTRecipe recipe) {
         wirelessOverclocks = planWirelessOverclocks(recipe);
-        ParallelHelper helper = super.createParallelHelper(recipe).setEUtModifier(recipeEUtMultiplier());
+        ParallelHelper helper = super.createParallelHelper(recipe).setMaxParallel(sourceParallelLimit)
+            .setEUtModifier(recipeEUtMultiplier());
         GTRecipe parallelRecipe = combineFixedFluidInputs(recipe);
         if (parallelRecipe != recipe) helper.setMaxParallelCalculator(
             (current, limit, fluids, items) -> parallelRecipe.maxParallelCalculatedByInputs(limit, fluids, items));
@@ -342,10 +345,17 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         condensate = null;
         CheckRecipeResult sourceResult = controller.getLocatorPool()
             .checkStart(controller, current, recipe, (record, source) -> {
-                if (!ProxyDeepSeiko.isMap(current)) return CheckRecipeResultRegistry.SUCCESSFUL;
-                CheckRecipeResult admission = ProxyDeepSeiko.check(source, recipe);
-                if (admission.wasSuccessful()) condensate = ProxyDeepSeiko.parameters(record, source);
-                return admission;
+                boolean debugController = source instanceof RecipePoolDebugger;
+                if (!debugController && ProxyDeepSeiko.isMap(current)) {
+                    CheckRecipeResult admission = ProxyDeepSeiko.check(source, recipe);
+                    if (!admission.wasSuccessful()) return admission;
+                    condensate = ProxyDeepSeiko.parameters(record, source);
+                }
+                // Each thread uses the final controller's live cap, including its power-panel setting.
+                sourceParallelLimit = debugController ? Integer.MAX_VALUE : source.getTrueParallel();
+                if (GTNHAdjust.debug) GTNHAdjust.LOG
+                    .info("[proxy-parallel] map={} limit={}", current.unlocalizedName, sourceParallelLimit);
+                return CheckRecipeResultRegistry.SUCCESSFUL;
             });
         if (!sourceResult.wasSuccessful()) sourceFailureResult = sourceResult;
         return sourceResult.wasSuccessful() ? super.validateRecipe(recipe) : sourceResult;

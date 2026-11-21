@@ -10,7 +10,6 @@ import net.minecraftforge.fluids.FluidStack;
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.drawable.DynamicDrawable;
 import com.cleanroommc.modularui.network.NetworkUtils;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.utils.Alignment;
@@ -333,47 +332,18 @@ final class ProxyFactoryGui extends ProxyLocatorGui<ProxyFactory> {
     }
 
     private ModularPanel createPowerSettingsPanel(PanelSyncManager manager, ModularPanel parent) {
-        IntSyncValue maximum = new IntSyncValue(() -> Math.max(1, multiblock.getMaxParallelRecipes()));
-        BooleanSyncValue alwaysMax = new BooleanSyncValue(
-            multiblock::isAlwaysMaxParallel,
-            multiblock::setAlwaysMaxParallel).allowC2S();
-        IntSyncValue selected = new IntSyncValue(multiblock::getTrueParallel, multiblock::setPowerPanelMaxParallel)
-            .allowC2S();
         BooleanSyncValue powerfail = new BooleanSyncValue(
             multiblock::makesPowerfailEvents,
             multiblock::setPowerfailEventCreationStatus).allowC2S();
-        manager.syncValue("maxParallel", maximum);
-        manager.syncValue("alwaysMaxParallel", alwaysMax);
         return new ModularPanel("powerPanel").relative(parent)
             .leftRel(1)
             .topRel(0)
-            .size(140, 112)
+            .size(140, 54)
             .child(
                 Flow.column()
                     .full()
                     .padding(3)
                     .child(makeTitleTextWidget())
-                    .child(
-                        IKey.lang("GTPP.CC.parallel")
-                            .asWidget()
-                            .marginBottom(4))
-                    .child(
-                        Flow.row()
-                            .fullWidth()
-                            .height(22)
-                            .child(makeParallelConfiguratorTextFieldWidget(maximum, alwaysMax, selected))
-                            .child(
-                                new ButtonWidget<>()
-                                    .overlay(
-                                        new DynamicDrawable(
-                                            () -> alwaysMax.getValue() ? GTGuiTextures.OVERLAY_BUTTON_CHECKMARK
-                                                : GTGuiTextures.OVERLAY_BUTTON_CROSS))
-                                    .tooltipBuilder(t -> t.addLine(IKey.lang("GT5U.gui.button.max_parallel")))
-                                    .onMousePressed(mouse -> {
-                                        alwaysMax.setValue(!alwaysMax.getValue());
-                                        selected.setValue(maximum.getValue());
-                                        return true;
-                                    })))
                     .child(
                         Flow.row()
                             .fullWidth()

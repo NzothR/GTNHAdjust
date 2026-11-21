@@ -126,11 +126,11 @@ gtnhadjust.threaded_proxy.reason.no_locator=没有定位器提供可代理的配
 
 gtnhadjust.proxy.tooltip.type=通用加工 / 跨配方线程
 gtnhadjust.proxy.tooltip.0=通过定位器共享已成型多方块的配方池
-gtnhadjust.proxy.tooltip.1=LV 基础并行：§b64§7；每升一级电压，基础并行 §b×4
+gtnhadjust.proxy.tooltip.1=每线程采用来源主机的并行上限和手动设置
 gtnhadjust.proxy.tooltip.2=LV 基础线程数：§b32§7；每升一级电压增加 §b8
 gtnhadjust.proxy.tooltip.3=普通配方每次超频耗电 §b×2§7、耗时 §b÷2§7
 gtnhadjust.proxy.tooltip.7=UEV 及以上玻璃且未安装能源仓时，自动使用无线电网
-gtnhadjust.proxy.tooltip.8=无线模式按 MAX 电压计算线程数与并行上限
+gtnhadjust.proxy.tooltip.8=无线模式按 MAX 电压计算线程数
 gtnhadjust.proxy.tooltip.9=无线超频上限默认 0，可在 OC 面板调整
 gtnhadjust.proxy.tooltip.10=安装能源仓后，使用能源仓供电
 gtnhadjust.proxy.tooltip.11=§a支持多安仓和激光仓！

@@ -78,7 +78,6 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     implements ISurvivalConstructable, IGridProxyable, ProxyLocatorHost {
 
     private static final IIconContainer MARK = Textures.BlockIcons.custom(GTNHAdjust.MOD_ID, "proxy/overlay_mark");
-    private static final int BASE_PARALLELS = 64;
     private static final int BASE_THREADS = 32;
     private static final int THREADS_PER_TIER = 8;
     private static final int CASING_TEXTURE_ID = 16;
@@ -86,12 +85,6 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     private static final String AE_CONNECTED_NBT = "gtnhadjustProxyAeConnected";
     private static final int OFFSET_X = 24, OFFSET_Y = 15, OFFSET_Z = 0;
     private static final int RUN = 0, INPUT = 1;
-
-    /** Each voltage tier above LV quadruples the parallel limit, saturating at the GT integer limit. */
-    public static int parallelsForTier(int tier) {
-        int upgrades = (int) Math.min(13, Math.max(0L, (long) tier - VoltageIndex.LV));
-        return (int) Math.min(Integer.MAX_VALUE, (long) BASE_PARALLELS << (2 * upgrades));
-    }
 
     public static int threadsForTier(int tier) {
         long upgrades = Math.max(0L, (long) tier - VoltageIndex.LV);
@@ -154,6 +147,8 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     public void getWailaNBTData(EntityPlayerMP player, TileEntity tile, NBTTagCompound tag, World world, int x, int y,
         int z) {
         super.getWailaNBTData(player, tile, tag, world, x, y, z);
+        tag.removeTag("maxParallelRecipes");
+        tag.removeTag("powerPanelMaxParallel");
         tag.setBoolean(AE_CONNECTED_NBT, isAeNetworkConnected());
     }
 
@@ -292,6 +287,7 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     @Override
     protected void setupProcessingLogic(ProcessingLogic logic) {
         super.setupProcessingLogic(logic);
+        logic.setMaxParallelSupplier(null);
         if (isWirelessMode()) logic.setAvailableVoltage(GTValues.V[VoltageIndex.MAX])
             .setAvailableAmperage(1);
     }
@@ -643,11 +639,6 @@ public final class ProxyFactory extends ProxyThreadedMachine<ProxyFactory>
     @Override
     public int getMaxRecipeThreads() {
         return threadsForTier(GTUtility.getTier(getMaxInputVoltage()));
-    }
-
-    @Override
-    protected int getBaseParallelRecipes() {
-        return parallelsForTier(GTUtility.getTier(getMaxInputVoltage()));
     }
 
 }

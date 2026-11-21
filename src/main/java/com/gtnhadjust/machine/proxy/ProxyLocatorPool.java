@@ -172,7 +172,7 @@ public final class ProxyLocatorPool {
         boolean debugSource = integrationMatrix && source instanceof RecipePoolDebugger;
         CheckRecipeResult result = debugSource ? CheckRecipeResultRegistry.SUCCESSFUL
             : ProxyRecipeRequirements.check(proxy, source, map, recipe);
-        if (!debugSource && result.wasSuccessful()) result = checkSource.apply(record, source);
+        if (result.wasSuccessful()) result = checkSource.apply(record, source);
         if (GTNHAdjust.debug) GTNHAdjust.LOG.info(
             "[proxy-locator] map={} source={} dim={} pos=({}, {}, {}) debugSource={} result={}",
             map.unlocalizedName,
