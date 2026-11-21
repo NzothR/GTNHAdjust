@@ -14,6 +14,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.machine.debug.RecipePoolDebugger;
+import com.science.gtnl.common.machine.multiblock.PetrochemicalPlant;
 import com.science.gtnl.common.machine.multiblock.wireless.SmeltingMixingFurnace;
 import com.xyp.gtneverreset.api.me.RecipeMapPatternInventory;
 import com.xyp.gtneverreset.common.machine.hatch.SuperMTEHatchCraftingInputME;
@@ -27,6 +28,7 @@ import appeng.api.storage.data.IAEStack;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.VoltageIndex;
 import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.objects.ItemData;
 import gregtech.api.recipe.RecipeMap;
@@ -399,7 +401,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     ProxyThreadOutputs getPreparedOutputs() {
         ProxyThreadOutputs outputs = controller.isWirelessMode() ? wirelessOutputs
             : new ProxyThreadOutputs(getOutputItems(), getOutputFluids());
-        if (sourceOutputMultiplier > 1) outputs.multiply(sourceOutputMultiplier);
+        if (sourceOutputMultiplier != 1) outputs.multiply(sourceOutputMultiplier);
         return outputs;
     }
 
@@ -444,6 +446,13 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                 // Each thread uses the final controller's live cap, including its power-panel setting.
                 sourceParallelLimit = debugController ? Integer.MAX_VALUE : source.getTrueParallel();
                 sourceOutputMultiplier = ProxyDiracTide.outputMultiplier(source);
+                if (Loader.isModLoaded("sciencenotleisure") && source instanceof PetrochemicalPlant plant
+                    && current == plant.getRecipeMap()) {
+                    int voltageTier = controller.isWirelessMode() ? VoltageIndex.MAX
+                        : GTUtility.getTier(controller.getMaxInputVoltage());
+                    sourceOutputMultiplier = (plant.getMCoilLevel()
+                        .getTier() + 1) * voltageTier * 6;
+                }
                 if (GTNHAdjust.debug) GTNHAdjust.LOG
                     .info("[proxy-parallel] map={} limit={}", current.unlocalizedName, sourceParallelLimit);
                 return CheckRecipeResultRegistry.SUCCESSFUL;
