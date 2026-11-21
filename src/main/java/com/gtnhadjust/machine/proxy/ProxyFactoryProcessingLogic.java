@@ -15,7 +15,6 @@ import net.minecraftforge.fluids.FluidStack;
 import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.machine.debug.RecipePoolDebugger;
 import com.science.gtnl.common.machine.multiblock.PetrochemicalPlant;
-import com.science.gtnl.common.machine.multiblock.wireless.SmeltingMixingFurnace;
 import com.xyp.gtneverreset.api.me.RecipeMapPatternInventory;
 import com.xyp.gtneverreset.common.machine.hatch.SuperMTEHatchCraftingInputME;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadProcessingLogic;
@@ -27,7 +26,6 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.GTValues;
-import gregtech.api.enums.ItemList;
 import gregtech.api.enums.VoltageIndex;
 import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.objects.ItemData;
@@ -462,10 +460,6 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
         condensate = null;
         CheckRecipeResult sourceResult = controller.getLocatorPool()
             .checkStart(controller, current, recipe, (record, source) -> {
-                if (ProxySunFactory.isSource(source)) {
-                    CheckRecipeResult access = ProxySunFactory.check(source, current);
-                    if (!access.wasSuccessful()) return access;
-                }
                 if (ProxyMiracleDoor.isSource(source)) {
                     if (startupPhoton == null || startupPhoton.stackSize <= 0)
                         return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_miracle_photon");
@@ -475,27 +469,13 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
                     miracleDoorEnergyFactor = Math.max(1, factor);
                 }
                 if (ProxyTangshanSteel.MAP.equals(current.unlocalizedName) && ProxyTangshanSteel.isSource(source)) {
-                    if (ProxyTangshanSteel.heat(source) < recipe.mSpecialValue)
-                        return CheckRecipeResultRegistry.insufficientHeat(recipe.mSpecialValue);
                     if (controller.isWirelessMode())
                         steelWirelessCircuitSquared = ProxyTangshanSteel.circuitSquared(source);
                     else steelCoilTier = ProxyTangshanSteel.coilTier(source);
                 }
-                if (current == RecipeMaps.plasmaForgeRecipes && Loader.isModLoaded("sciencenotleisure")
-                    && source instanceof SmeltingMixingFurnace
-                    && !GTUtility
-                        .areStacksEqual(ItemList.Transdimensional_Alignment_Matrix.get(1), source.getControllerSlot()))
-                    return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_alignment_matrix");
-                CheckRecipeResult spaceAssembly = ProxySpaceAssembler.check(source, current, recipe);
-                if (!spaceAssembly.wasSuccessful()) return spaceAssembly;
-                CheckRecipeResult ballLightning = ProxyBallLightning.check(source, current);
-                if (!ballLightning.wasSuccessful()) return ballLightning;
                 boolean debugController = source instanceof RecipePoolDebugger;
-                if (!debugController && ProxyDeepSeiko.isMap(current)) {
-                    CheckRecipeResult admission = ProxyDeepSeiko.check(source, recipe);
-                    if (!admission.wasSuccessful()) return admission;
+                if (!debugController && ProxyDeepSeiko.isMap(current))
                     condensate = ProxyDeepSeiko.parameters(record, source);
-                }
                 // Each thread uses the final controller's live cap, including its power-panel setting.
                 sourceParallelLimit = debugController ? Integer.MAX_VALUE
                     : ProxyBallLightning.parallelLimit(source, current);

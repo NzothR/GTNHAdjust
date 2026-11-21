@@ -26,12 +26,15 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.compat.GtnrToolNetwork;
+import com.gtnhadjust.machine.proxy.ProxyFactoryEssentia;
 import com.gtnhadjust.machine.proxy.ProxyLocatorHost;
 import com.gtnhadjust.machine.proxy.ProxyLocatorInventory;
 import com.gtnhadjust.machine.proxy.ProxyLocatorPool;
 import com.gtnhadjust.machine.proxy.ProxyThreadOutputs;
+import com.gtnhadjust.machine.proxy.ProxyThreadStartup;
 import com.gtnhadjust.mixins.gtnr.ThreadedProxyOutputAccessor;
 import com.xyp.gtneverreset.common.machine.hatch.CrossRecipeMEPatternBuffer;
+import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadInputPreflight;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadOutputs;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadTask;
 import com.xyp.gtneverreset.common.me.CircuitPatternCodec;
@@ -411,10 +414,23 @@ public final class ThreadedJointProxy extends MTEExtendedPowerMultiBlockBase<Thr
         try {
             long remaining = Math.max(0, getMaxInputEu() - runningPower());
             long voltage = getMaxInputVoltage();
-            List<AENetworkProxy> toolNetworks = GTNHAdjust.gtnrVirtualTools ? toolNetworks() : Collections.emptyList();
+            List<AENetworkProxy> networks = toolNetworks();
+            List<AENetworkProxy> toolNetworks = GTNHAdjust.gtnrVirtualTools ? networks : Collections.emptyList();
             for (Definition definition : definitions) {
                 if (tasks.containsKey(definition.key)) continue;
-                CheckRecipeResult source = locatorPool.checkStart(this, definition.map, definition.recipe.recipe);
+                boolean debugSource = locatorPool.isDebugSource(definition.map);
+                if (!debugSource && ProxyFactoryEssentia.requiresEssentiaCell(definition.map)
+                    && !ProxyFactoryEssentia.hasCreativeCell(getControllerSlot())) {
+                    failures.put(definition.key, new Failure(CheckRecipeResultRegistry.NO_RECIPE));
+                    continue;
+                }
+                ProxyThreadStartup[] startup = new ProxyThreadStartup[1];
+                CheckRecipeResult source = locatorPool
+                    .checkStart(this, definition.map, definition.recipe.recipe, (record, machine) -> {
+                        startup[0] = ProxyThreadStartup.create(this, getProxy(), machine);
+                        return startup[0] == null ? CheckRecipeResultRegistry.SUCCESSFUL
+                            : startup[0].checkTool(definition.map, patternHatches, networks);
+                    });
                 if (!source.wasSuccessful()) {
                     failures.put(definition.key, new Failure(source));
                     continue;
@@ -443,8 +459,8 @@ public final class ThreadedJointProxy extends MTEExtendedPowerMultiBlockBase<Thr
                     .min(getTrueParallel(), settings.parallel < 0 ? Integer.MAX_VALUE : settings.parallel);
                 if (plan.eut > 0) parallel = (int) Math.min(parallel, budget / plan.eut);
                 if (parallel <= 0) continue;
-                ThreadedProxyMaterials.divide(Collections.singletonList(input));
-                remaining -= startThread(input, budget, parallel, plan);
+                if (startup[0] == null) ThreadedProxyMaterials.divide(Collections.singletonList(input));
+                remaining -= startThread(input, budget, parallel, plan, startup[0]);
             }
             updateSlots();
         } finally {
@@ -525,7 +541,8 @@ public final class ThreadedJointProxy extends MTEExtendedPowerMultiBlockBase<Thr
     }
 
     /** Commits ordinary material consumption only after power, duration and the output ledger have been accepted. */
-    private long startThread(ThreadInputs input, long budget, int parallel, ThreadedProxyAllocation.Plan plan) {
+    private long startThread(ThreadInputs input, long budget, int parallel, ThreadedProxyAllocation.Plan plan,
+        ProxyThreadStartup startup) {
         Definition definition = input.definition;
         ProxyPatternRecipe match = definition.recipe;
         // Another admitted recipe may consume an item that this recipe uses as a non-consumed catalyst.
@@ -533,13 +550,13 @@ public final class ThreadedJointProxy extends MTEExtendedPowerMultiBlockBase<Thr
         if (budget < definition.execution.mEUt) return 0;
         ThreadedProxyProcessingLogic logic = (ThreadedProxyProcessingLogic) processingLogic;
         setupProcessingLogic(logic);
-        logic.configure(definition, budget, getMaxInputVoltage(), parallel, plan);
+        logic.configure(definition, budget, getMaxInputVoltage(), parallel, plan, startup, input.items.length);
         logic.setRecipeMap(definition.map)
             .setMachine(this)
             .setRecipeLocking(this, false)
             .setVoidProtection(false, false)
             .setBatchSize(isBatchModeEnabled() ? getMaxBatchSize() : 1)
-            .setInputItems(input.items)
+            .setInputItems(startup == null ? input.items : startup.appendViews(input.items))
             .setInputFluids(input.fluids);
         try {
             CheckRecipeResult result = logic.process();
@@ -563,11 +580,21 @@ public final class ThreadedJointProxy extends MTEExtendedPowerMultiBlockBase<Thr
                 Math.max(1, logic.getDuration()),
                 logic.getCurrentParallels(),
                 logic.pendingOutputs());
+            if (startup != null) {
+                CheckRecipeResult preflight = RecipeThreadInputPreflight.check(this, logic);
+                if (!preflight.wasSuccessful() || !startup.reserve()) {
+                    failures.put(
+                        definition.key,
+                        new Failure(preflight.wasSuccessful() ? startup.insufficient() : preflight));
+                    return 0;
+                }
+            }
             if (!logic.commitInputs()) {
+                if (startup != null) startup.refund();
                 failures.put(definition.key, new Failure("inputs_changed"));
                 return 0;
             }
-            input.share.commit();
+            if (input.share != null) input.share.commit();
             tasks.put(definition.key, task);
             runInfo.put(
                 definition.key,
@@ -674,7 +701,8 @@ public final class ThreadedJointProxy extends MTEExtendedPowerMultiBlockBase<Thr
                 continue;
             }
             RecipeMap<?> map = PatternRecipeMap.resolve(name);
-            if (!com.gtnhadjust.machine.proxy.ProxyFactoryControllerRegistry.isExecutable(map)) {
+            if (!com.gtnhadjust.machine.proxy.ProxyFactoryControllerRegistry.isExecutable(map)
+                && !locatorPool.isDebugSource(map)) {
                 failures.put(slot.key, new Failure("blocked_map"));
                 continue;
             }

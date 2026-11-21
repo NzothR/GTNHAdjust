@@ -5,7 +5,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import com.science.gtnl.common.machine.multiblock.wireless.SmeltingMixingFurnace;
+
+import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.HeatingCoilLevel;
+import gregtech.api.enums.ItemList;
 import gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.recipe.RecipeMap;
@@ -63,6 +67,25 @@ public final class ProxyRecipeRequirements {
         RecipeMap<?> map, GTRecipe recipe) {
         Requirement rule = RULES.get(map);
         return rule == null ? CheckRecipeResultRegistry.SUCCESSFUL : rule.check(proxy, source, recipe);
+    }
+
+    /** Source-specific start rules shared by both matrices after validating the physical locator. */
+    static CheckRecipeResult checkSpecialSource(MTEMultiBlockBase source, RecipeMap<?> map, GTRecipe recipe) {
+        if (ProxyExtremeCrafting.isMap(map) && !com.gtnhadjust.GTNHAdjust.proxyExtremeCrafting)
+            return CheckRecipeResultRegistry.NO_RECIPE;
+        if (ProxySunFactory.isSource(source)) return ProxySunFactory.check(source, map);
+        if (ProxyTangshanSteel.MAP.equals(map.unlocalizedName) && ProxyTangshanSteel.isSource(source)
+            && ProxyTangshanSteel.heat(source) < recipe.mSpecialValue)
+            return CheckRecipeResultRegistry.insufficientHeat(recipe.mSpecialValue);
+        if (map == RecipeMaps.plasmaForgeRecipes && Loader.isModLoaded("sciencenotleisure")
+            && source instanceof SmeltingMixingFurnace
+            && !GTUtility.areStacksEqual(ItemList.Transdimensional_Alignment_Matrix.get(1), source.getControllerSlot()))
+            return SimpleCheckRecipeResult.ofFailure("gtnhadjust_proxy_missing_alignment_matrix");
+        CheckRecipeResult result = ProxySpaceAssembler.check(source, map, recipe);
+        if (!result.wasSuccessful()) return result;
+        result = ProxyBallLightning.check(source, map);
+        if (!result.wasSuccessful()) return result;
+        return ProxyDeepSeiko.isMap(map) ? ProxyDeepSeiko.check(source, recipe) : CheckRecipeResultRegistry.SUCCESSFUL;
     }
 
     /** Godforge uses its computed process heat; coil furnaces use physical coil heat plus proxy voltage heat. */

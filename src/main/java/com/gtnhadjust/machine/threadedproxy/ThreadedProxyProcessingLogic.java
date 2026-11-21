@@ -1,6 +1,7 @@
 package com.gtnhadjust.machine.threadedproxy;
 
 import java.math.BigInteger;
+import java.util.Arrays;
 import java.util.stream.Stream;
 
 import javax.annotation.Nonnull;
@@ -10,6 +11,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.gtnhadjust.machine.proxy.ProxyThreadStartup;
 import com.gtnhadjust.machine.threadedproxy.ThreadedJointProxy.Definition;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadOutputs;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadProcessingLogic;
@@ -25,14 +27,19 @@ import gregtech.api.util.ParallelHelper;
 final class ThreadedProxyProcessingLogic extends RecipeThreadProcessingLogic {
 
     private Definition selected;
+    private ProxyThreadStartup startup;
+    private int recipeItemCount;
     private int overclockDuration;
     private RecipeThreadOutputs pendingOutputs;
     private int concurrentParallel;
 
     /** Applies this slot's bounded OC and parallel; native batching runs after the launch parameters are fixed. */
-    void configure(Definition definition, long budget, long voltage, int parallel, ThreadedProxyAllocation.Plan plan) {
+    void configure(Definition definition, long budget, long voltage, int parallel, ThreadedProxyAllocation.Plan plan,
+        ProxyThreadStartup startup, int recipeItemCount) {
         clear();
         selected = definition;
+        this.startup = startup;
+        this.recipeItemCount = recipeItemCount;
         pendingOutputs = null;
         concurrentParallel = 0;
         overclockDuration = plan.duration;
@@ -45,6 +52,16 @@ final class ThreadedProxyProcessingLogic extends RecipeThreadProcessingLogic {
         setAmperageOC(false);
         setMaxParallel(parallel);
         prepareRecipe(budget);
+    }
+
+    @Override
+    @Nonnull
+    protected CheckRecipeResult processRecipe() {
+        if (startup == null) return super.processRecipe();
+        ItemStack[] allInputs = inputItems;
+        inputItems = Arrays.copyOf(allInputs, recipeItemCount);
+        CheckRecipeResult result = super.processRecipe();
+        return result.wasSuccessful() ? startup.plan(allInputs, recipeItemCount, getDuration()) : result;
     }
 
     @Override

@@ -52,7 +52,11 @@ final class ProxySunFactory {
     }
 
     static NetworkPayment findNetworkPayment(ProxyFactory controller, int amount) {
-        AENetworkProxy proxy = controller.getProxy();
+        return findNetworkPayment(controller, controller.getProxy(), amount);
+    }
+
+    static NetworkPayment findNetworkPayment(gregtech.api.metatileentity.implementations.MTEMultiBlockBase controller,
+        AENetworkProxy proxy, int amount) {
         if (proxy == null || !proxy.isActive()) return null;
         try {
             var inventory = proxy.getStorage()

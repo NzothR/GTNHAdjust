@@ -4,6 +4,7 @@ import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.recipe.RecipeMap;
+import gregtech.api.util.GTModHandler;
 
 public final class ProxyFactoryEssentia {
 
@@ -23,6 +24,11 @@ public final class ProxyFactoryEssentia {
             default:
                 return false;
         }
+    }
+
+    public static boolean hasCreativeCell(ItemStack stack) {
+        ItemStack cell = GTModHandler.getModItem("thaumicenergistics", "storage.essentia", 1, 4);
+        return stack != null && stack.stackSize > 0 && cell != null && stack.isItemEqual(cell);
     }
 
     public static boolean isAspectDisplay(ItemStack stack) {

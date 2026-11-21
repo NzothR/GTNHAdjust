@@ -62,8 +62,7 @@ final class ProxyLocatorSlot extends ItemSlot {
             names.add(
                 record.controller()
                     .getDisplayName());
-            for (RecipeMap<?> map : ProxyFactoryControllerRegistry
-                .unrestrictedMaps(record.controller(), owner instanceof ProxyFactory))
+            for (RecipeMap<?> map : ProxyFactoryControllerRegistry.unrestrictedMaps(record.controller(), true))
                 names.add(StatCollector.translateToLocal(map.unlocalizedName));
         }
     }

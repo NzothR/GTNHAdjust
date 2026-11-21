@@ -40,7 +40,7 @@ public final class ProxyLocatorPool {
     private final boolean integrationMatrix;
 
     public ProxyLocatorPool() {
-        this(false);
+        this(true);
     }
 
     ProxyLocatorPool(boolean integrationMatrix) {
@@ -129,7 +129,7 @@ public final class ProxyLocatorPool {
         return record != null && record.isMiracleDoor();
     }
 
-    boolean isDebugSource(RecipeMap<?> map) {
+    public boolean isDebugSource(RecipeMap<?> map) {
         MachineLocatorRecord record = sources.get(map);
         return integrationMatrix && record != null && record.isDebugController();
     }
@@ -146,7 +146,7 @@ public final class ProxyLocatorPool {
     }
 
     /** Apply the matrix's pool-specific check to the same final source used for locator admission. */
-    CheckRecipeResult checkStart(MTEExtendedPowerMultiBlockBase<?> proxy, RecipeMap<?> map, GTRecipe recipe,
+    public CheckRecipeResult checkStart(MTEExtendedPowerMultiBlockBase<?> proxy, RecipeMap<?> map, GTRecipe recipe,
         BiFunction<MachineLocatorRecord, MTEMultiBlockBase, CheckRecipeResult> checkSource) {
         MachineLocatorRecord record = sources.get(map);
         if (record == null) return failure("missing_locator");
@@ -182,6 +182,8 @@ public final class ProxyLocatorPool {
         boolean debugSource = integrationMatrix && source instanceof RecipePoolDebugger;
         CheckRecipeResult result = debugSource ? CheckRecipeResultRegistry.SUCCESSFUL
             : ProxyRecipeRequirements.check(proxy, source, map, recipe);
+        if (!debugSource && result.wasSuccessful())
+            result = ProxyRecipeRequirements.checkSpecialSource(source, map, recipe);
         if (result.wasSuccessful()) result = checkSource.apply(record, source);
         if (GTNHAdjust.debug) GTNHAdjust.LOG.info(
             "[proxy-locator] map={} source={} dim={} pos=({}, {}, {}) debugSource={} result={}",
