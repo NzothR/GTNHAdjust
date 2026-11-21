@@ -232,7 +232,7 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     }
 
     private boolean allowsOverclock(GTRecipe recipe) {
-        return !debugSource && condensate == null && recipe.mEUt > 0;
+        return condensate == null && recipe.mEUt > 0;
     }
 
     /** Wireless overclocking reserves its per-recipe EU/t before selecting parallels. */
@@ -257,7 +257,6 @@ public final class ProxyFactoryProcessingLogic extends RecipeThreadProcessingLog
     protected ParallelHelper createParallelHelper(@Nonnull GTRecipe recipe) {
         wirelessOverclocks = planWirelessOverclocks(recipe);
         ParallelHelper helper = super.createParallelHelper(recipe).setEUtModifier(recipeEUtMultiplier());
-        if (debugSource) helper.enableBatchMode(1);
         GTRecipe parallelRecipe = combineFixedFluidInputs(recipe);
         if (parallelRecipe != recipe) helper.setMaxParallelCalculator(
             (current, limit, fluids, items) -> parallelRecipe.maxParallelCalculatedByInputs(limit, fluids, items));
