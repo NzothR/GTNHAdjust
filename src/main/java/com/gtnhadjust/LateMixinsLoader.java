@@ -23,6 +23,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
         boolean client = FMLLaunchHandler.side()
             .isClient();
         List<String> mixins = features.selectMixins(loadedMods, client);
+        if (TerminalPickBlockCompat.applies()) {
+            mixins.add("gtnr.Ae2ThingTerminalPickBlockMixin");
+            if (loadedMods.contains("wtct")) mixins.add("gtnr.WtctTerminalPickBlockMixin");
+        }
         if (features.offhandPickupFix && loadedMods.contains("backhand")
             && loadedMods.contains("gtneverreset")
             && "1.8.18".equals(

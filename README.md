@@ -363,6 +363,7 @@
 | 物质解压器 | `collector.matterCompression` | 物质压缩模式与元件配方 | 开启 |
 | 兼容修复 | `ae2thingTerminalRecipeFix` | AE2Thing × GTNR 终端配方冲突 | 开启 |
 | 兼容修复 | `ae2thingInfinityCellUsageFix` | AE2Thing NEI 无限元件用途查询修复 | 开启 |
+| 兼容修复 | `gtnrTerminalPickBlockFix` | GTNR 0.1.53 与 AE2Thing 中键取物临时兼容 | 开启 |
 
 ### 运行参数
 
@@ -402,3 +403,6 @@
 - [第三方说明](THIRD_PARTY_NOTICES.md)：移植来源与许可信息。
 - [开发与构建](docs/development.md)：Java 25、依赖及构建方式。
 - [Future Resource Protocol](frp/README.md)：仓库内**单独构建及安装**的独立子模组，**不包含**在 GTNH Adjust 主模组中。
+### GTNR 中键取物临时兼容
+
+在 GTNH 2.9.0 客户端同时使用 GTNR 0.1.53 和 AE2Thing 1.3.5／1.3.7 时，GTNH Adjust 会替换 GTNR 原有的中键取物注入，按 AE2Thing 的实际方法签名保留 GTNR 二合一终端优先处理。已安装 WTCT 时单独保留其兼容注入。找不到对应签名时跳过该注入。启动开关 `gtnrTerminalPickBlockFix` 默认开启，改动后重启客户端。

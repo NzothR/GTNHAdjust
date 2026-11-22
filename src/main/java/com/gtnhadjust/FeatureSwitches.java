@@ -50,6 +50,7 @@ final class FeatureSwitches {
     private static final String STRUCTURELIB_AE_AUTOPLACE = "structureLibAeAutoPlace";
     private static final String AE2THING_TERMINAL_RECIPE_FIX = "ae2thingTerminalRecipeFix";
     private static final String AE2THING_INFINITY_CELL_USAGE_FIX = "ae2thingInfinityCellUsageFix";
+    private static final String GTNR_TERMINAL_PICK_BLOCK_FIX = "gtnrTerminalPickBlockFix";
     private static final String PLANETARY_ENGINE_PROJECTOR = "planetaryEngineProjector";
     private static final String ANTIMATTER_CYCLE_INTERVAL = "antimatterCycleInterval";
     private static final String ANTIMATTER_WIRELESS = "antimatterWireless";
@@ -96,6 +97,7 @@ final class FeatureSwitches {
     final boolean structureLibAeAutoPlace;
     final boolean ae2thingTerminalRecipeFix;
     final boolean ae2thingInfinityCellUsageFix;
+    final boolean gtnrTerminalPickBlockFix;
     final boolean planetaryEngineProjector;
     final boolean projectorDismantle;
     final boolean soulPrisonBusMarker;
@@ -114,10 +116,12 @@ final class FeatureSwitches {
         boolean questAeRetrieval, boolean gtnlQuickTerminalCraftFix, boolean grandAssemblyAutoMaintenance,
         boolean threadedJointProxy, boolean hideGtnlShimmerRecipes, boolean hideGtnrDisassemblerRecipes,
         boolean ae2thingTerminalRecipeFix, boolean planetaryEngineProjector, boolean projectorDismantle,
-        boolean ae2thingInfinityCellUsageFix, boolean antimatterWireless, boolean antimatterCycleInterval,
-        boolean soulPrisonBusMarker, boolean manaConversionRecipes, boolean offhandPickupFix,
-        boolean threadedProxyAeOutput, boolean othComputerCryotheum, boolean messTechSuperElevator) {
+        boolean ae2thingInfinityCellUsageFix, boolean gtnrTerminalPickBlockFix, boolean antimatterWireless,
+        boolean antimatterCycleInterval, boolean soulPrisonBusMarker, boolean manaConversionRecipes,
+        boolean offhandPickupFix, boolean threadedProxyAeOutput, boolean othComputerCryotheum,
+        boolean messTechSuperElevator) {
         this.ae2thingInfinityCellUsageFix = ae2thingInfinityCellUsageFix;
+        this.gtnrTerminalPickBlockFix = gtnrTerminalPickBlockFix;
         this.projectorDismantle = projectorDismantle;
         this.soulPrisonBusMarker = soulPrisonBusMarker;
         this.othComputerCryotheum = othComputerCryotheum;
@@ -200,6 +204,7 @@ final class FeatureSwitches {
         defaults.setProperty(STRUCTURELIB_AE_AUTOPLACE, "true");
         defaults.setProperty(AE2THING_TERMINAL_RECIPE_FIX, "true");
         defaults.setProperty(AE2THING_INFINITY_CELL_USAGE_FIX, "true");
+        defaults.setProperty(GTNR_TERMINAL_PICK_BLOCK_FIX, "true");
         defaults.setProperty(PLANETARY_ENGINE_PROJECTOR, "true");
         defaults.setProperty(ANTIMATTER_CYCLE_INTERVAL, "true");
         defaults.setProperty(ANTIMATTER_WIRELESS, "true");
@@ -256,6 +261,7 @@ final class FeatureSwitches {
                 read(values, PLANETARY_ENGINE_PROJECTOR),
                 read(values, PROJECTOR_DISMANTLE),
                 read(values, AE2THING_INFINITY_CELL_USAGE_FIX),
+                read(values, GTNR_TERMINAL_PICK_BLOCK_FIX),
                 read(values, ANTIMATTER_WIRELESS),
                 read(values, ANTIMATTER_CYCLE_INTERVAL),
                 read(values, SOUL_PRISON_BUS_MARKER),
@@ -334,6 +340,7 @@ final class FeatureSwitches {
         } catch (IOException | RuntimeException failure) {
             LOG.warning("Cannot read feature switches from " + file + "; all features are disabled: " + failure);
             return new FeatureSwitches(
+                false,
                 false,
                 false,
                 false,
