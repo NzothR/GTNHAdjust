@@ -1,0 +1,197 @@
+package com.gtnhadjust.projector;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.EnumAction;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
+import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
+
+import com.gtnewhorizon.structurelib.StructureLibAPI;
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
+import com.gtnewhorizon.structurelib.alignment.constructable.ConstructableUtility;
+import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
+import com.gtnewhorizon.structurelib.alignment.constructable.IConstructableProvider;
+import com.gtnewhorizon.structurelib.item.ItemConstructableTrigger;
+import com.gtnhadjust.GTNHAdjust;
+
+public final class ProjectorItem extends ItemConstructableTrigger {
+
+    public static final String BUILD_SIZE = "nhu_build_size";
+    public static final String LAYERS = "nhu_build_layers";
+    public static final String BLOCKS = "nhu_build_blocks";
+    public static final String INTERVAL = "nhu_build_interval";
+    private static final ThreadLocal<Boolean> NATIVE = new ThreadLocal<>();
+
+    public ProjectorItem() {
+        setUnlocalizedName("gtnhadjust.betterProjector");
+        setMaxStackSize(1);
+    }
+
+    public static NBTTagCompound data(ItemStack stack) {
+        if (!stack.hasTagCompound()) stack.setTagCompound(new NBTTagCompound());
+        return stack.getTagCompound();
+    }
+
+    static ItemStack selected(ItemStack projector, EntityPlayer player) {
+        NBTTagCompound tag = projector.getTagCompound();
+        if (tag == null || !tag.hasKey("projectorController", 3)) return null;
+        return controller(player, tag.getInteger("projectorController"));
+    }
+
+    static boolean hasSelection(ItemStack projector) {
+        return projector.hasTagCompound() && projector.getTagCompound()
+            .hasKey("projectorController", 3);
+    }
+
+    static ItemStack controller(EntityPlayer player, int id) {
+        for (ItemStack stack : player.inventory.mainInventory) {
+            if (stack != null && stack.getItemDamage() == id && ProjectorBlueprint.isController(stack)) {
+                ItemStack copy = stack.copy();
+                copy.stackSize = 1;
+                return copy;
+            }
+        }
+        return null;
+    }
+
+    static int count(EntityPlayer player, ItemStack controller) {
+        int count = 0;
+        for (ItemStack stack : player.inventory.mainInventory)
+            if (stack != null && stack.isItemEqual(controller)) count += stack.stackSize;
+        return count;
+    }
+
+    static boolean mode(ItemStack stack, String key) {
+        return stack.hasTagCompound() && stack.getTagCompound()
+            .getBoolean(key);
+    }
+
+    public static boolean replaceTiers(ItemStack stack) {
+        return !stack.hasTagCompound() || !stack.getTagCompound()
+            .hasKey("projectorReplace")
+            || stack.getTagCompound()
+                .getBoolean("projectorReplace");
+    }
+
+    static NBTTagList pins(ItemStack stack) {
+        return data(stack).getTagList("projectorPins", 10);
+    }
+
+    public static int setting(ItemStack stack, String channel, int fallback, int maximum) {
+        if (!ChannelDataAccessor.hasSubChannel(stack, channel)) return fallback;
+        return Math.max(1, Math.min(maximum, ChannelDataAccessor.getChannelData(stack, channel)));
+    }
+
+    public static ItemStack trigger(ItemStack stack) {
+        ItemStack copy = stack.copy();
+        copy.stackSize = setting(stack, BUILD_SIZE, 1, 64);
+        NBTTagCompound tag = data(copy);
+        tag.removeTag("projectorPins");
+        return copy;
+    }
+
+    static boolean dismantling(ItemStack stack) {
+        return mode(stack, "projectorDismantle") || ChannelDataAccessor.hasSubChannel(stack, "dismantle")
+            && ChannelDataAccessor.getChannelData(stack, "dismantle") == 1;
+    }
+
+    public static boolean nativeActive() {
+        return Boolean.TRUE.equals(NATIVE.get());
+    }
+
+    static MovingObjectPosition aim(EntityPlayer player) {
+        Vec3 look = player.getLookVec();
+        double eyeY = player.posY + player.getEyeHeight()
+            - (player.worldObj.isRemote ? player.getDefaultEyeHeight() : 0);
+        Vec3 from = Vec3.createVectorHelper(player.posX, eyeY, player.posZ);
+        return player.worldObj.func_147447_a(
+            from,
+            from.addVector(look.xCoord * 32, look.yCoord * 32, look.zCoord * 32),
+            false,
+            true,
+            false);
+    }
+
+    static ChunkCoordinates anchor(MovingObjectPosition hit) {
+        ForgeDirection face = ForgeDirection.getOrientation(hit.sideHit);
+        return new ChunkCoordinates(hit.blockX + face.offsetX, hit.blockY + face.offsetY, hit.blockZ + face.offsetZ);
+    }
+
+    static IConstructable at(World world, int x, int y, int z) {
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (tile instanceof IConstructableProvider provider) return provider.getConstructable();
+        return tile instanceof IConstructable constructable ? constructable : null;
+    }
+
+    @Override
+    public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        IConstructable target = at(world, x, y, z);
+        boolean errors = ChannelDataAccessor.hasSubChannel(stack, StructureLibAPI.CHANNEL_SHOW_ERROR);
+        if (target != null && (!player.isSneaking() && (errors || !hasSelection(stack))
+            || player.isSneaking() && (dismantling(stack) || !hasSelection(stack)))) {
+            if (player.isSneaking()) {
+                if (player instanceof EntityPlayerMP server) {
+                    if (ProjectorBuild.startExisting(server, stack, target, x, y, z)) return true;
+                    if (dismantling(stack) || mode(stack, "projectorContinuous")) {
+                        ProjectorBuild.message(server, "unsupported");
+                        return true;
+                    }
+                } else if (target instanceof gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase<?>
+                    || dismantling(stack)) return false;
+            }
+            NATIVE.set(true);
+            try {
+                return ConstructableUtility.handle(trigger(stack), player, world, x, y, z, side);
+            } finally {
+                NATIVE.remove();
+            }
+        }
+        if (!dismantling(stack) && selected(stack, player) != null) {
+            if (player instanceof EntityPlayerMP server) {
+                ForgeDirection face = ForgeDirection.getOrientation(side);
+                ProjectorBuild
+                    .pin(server, stack, new ChunkCoordinates(x + face.offsetX, y + face.offsetY, z + face.offsetZ));
+            }
+            return !world.isRemote;
+        }
+        if (!hasSelection(stack) && !dismantling(stack)) {
+            NATIVE.set(true);
+            try {
+                return ConstructableUtility.handle(trigger(stack), player, world, x, y, z, side);
+            } finally {
+                NATIVE.remove();
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (getMovingObjectPositionFromPlayer(world, player, false) != null) return stack;
+        if (!player.isSneaking()) {
+            if (!world.isRemote) player.openGui(GTNHAdjust.instance, 0, world, player.inventory.currentItem, 0, 0);
+        } else if (!dismantling(stack) && aim(player) == null && pins(stack).tagCount() > 0) {
+            player.setItemInUse(stack, getMaxItemUseDuration(stack));
+            if (player instanceof EntityPlayerMP server) ProjectorBuild.startPins(server, stack);
+        }
+        return stack;
+    }
+
+    @Override
+    public int getMaxItemUseDuration(ItemStack stack) {
+        return 72000;
+    }
+
+    @Override
+    public EnumAction getItemUseAction(ItemStack stack) {
+        return EnumAction.block;
+    }
+}

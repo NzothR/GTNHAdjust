@@ -1,0 +1,284 @@
+package com.gtnhadjust.projector;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.IIcon;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraftforge.client.event.MouseEvent;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.common.MinecraftForge;
+
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
+
+import com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment;
+import com.gtnhadjust.GTNHAdjust;
+
+import cpw.mods.fml.client.registry.ClientRegistry;
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.InputEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+@SideOnly(Side.CLIENT)
+public final class ProjectorClient {
+
+    private static final KeyBinding ROTATE = new KeyBinding(
+        "gtnhadjust.projector.rotate",
+        Keyboard.KEY_R,
+        "item.gtnhadjust.betterProjector.name");
+    private final Map<String, Preview> previews = new LinkedHashMap<>();
+    private net.minecraft.world.World previewWorld;
+
+    static void register() {
+        ProjectorClient client = new ProjectorClient();
+        MinecraftForge.EVENT_BUS.register(client);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(client);
+        ClientRegistry.registerKeyBinding(ROTATE);
+    }
+
+    static GuiScreen screen(EntityPlayer player, ItemStack stack) {
+        return new ProjectorScreen(player, stack);
+    }
+
+    @SubscribeEvent
+    public void onKey(InputEvent.KeyInputEvent event) {
+        while (ROTATE.isPressed()) {
+            Minecraft mc = Minecraft.getMinecraft();
+            ItemStack stack = held(mc);
+            if (stack != null && mc.currentScreen == null && !ProjectorItem.dismantling(stack))
+                ProjectorRegistration.send(ProjectorRegistration.ROTATE, GuiScreen.isCtrlKeyDown() ? 1 : 0);
+        }
+    }
+
+    @SubscribeEvent
+    public void onMouse(MouseEvent event) {
+        if (event.button != 1 || !event.buttonstate) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        ItemStack stack = held(mc);
+        if (stack == null || mc.currentScreen != null
+            || ProjectorItem.dismantling(stack)
+            || ProjectorItem.selected(stack, mc.thePlayer) == null) return;
+        if (mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK)
+            return;
+        MovingObjectPosition hit = ProjectorItem.aim(mc.thePlayer);
+        if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return;
+        ProjectorRegistration.send(ProjectorRegistration.PIN, 0);
+        event.setCanceled(true);
+    }
+
+    private static ItemStack held(Minecraft mc) {
+        if (mc.thePlayer == null) return null;
+        ItemStack held = mc.thePlayer.getHeldItem();
+        return held != null && held.getItem() instanceof ProjectorItem ? held : null;
+    }
+
+    @SubscribeEvent
+    public void render(RenderWorldLastEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        ItemStack stack = held(mc);
+        if (stack == null || ProjectorItem.dismantling(stack)) {
+            previews.clear();
+            return;
+        }
+        if (previewWorld != mc.theWorld) {
+            previews.clear();
+            previewWorld = mc.theWorld;
+        }
+        try {
+            renderPreviews(mc, stack, event.partialTicks);
+        } catch (RuntimeException failure) {
+            if (GTNHAdjust.debug) GTNHAdjust.LOG.debug("Projector preview unavailable", failure);
+        }
+    }
+
+    private void renderPreviews(Minecraft mc, ItemStack stack, float partial) {
+        EntityPlayer player = mc.thePlayer;
+        Map<String, Preview> visible = new LinkedHashMap<>();
+        NBTTagList pins = ProjectorItem.pins(stack);
+        for (int i = 0; i < pins.tagCount(); i++) {
+            NBTTagCompound pin = pins.getCompoundTagAt(i);
+            if (pin.getInteger("dim") != player.dimension) continue;
+            ItemStack controller = ProjectorRegistration.controllerStack(pin.getInteger("id"));
+            preview(
+                visible,
+                player,
+                controller,
+                ProjectorBuild.pinTrigger(stack, pin),
+                new ChunkCoordinates(pin.getInteger("x"), pin.getInteger("y"), pin.getInteger("z")),
+                pin.getInteger("rotation"),
+                pin.getBoolean("mirror"),
+                true);
+        }
+        ItemStack selected = ProjectorItem.selected(stack, player);
+        MovingObjectPosition hit = selected == null ? null : ProjectorItem.aim(player);
+        if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+            preview(
+                visible,
+                player,
+                selected,
+                ProjectorItem.trigger(stack),
+                ProjectorItem.anchor(hit),
+                ProjectorItem.data(stack)
+                    .getInteger("projectorRotation"),
+                ProjectorItem.mode(stack, "projectorMirror"),
+                false);
+        }
+        previews.clear();
+        previews.putAll(visible);
+        if (visible.isEmpty()) return;
+        net.minecraft.entity.Entity camera = mc.renderViewEntity;
+        double x = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * partial;
+        double y = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * partial;
+        double z = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * partial;
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_LINE_BIT
+                | GL11.GL_TEXTURE_BIT);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(-x, -y, -z);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDepthMask(false);
+            mc.getTextureManager()
+                .bindTexture(TextureMap.locationBlocksTexture);
+            Tessellator tess = Tessellator.instance;
+            tess.startDrawingQuads();
+            for (Preview preview : visible.values()) {
+                tess.setColorRGBA_F(preview.fixed ? 0.68F : 1F, 1F, 1F, preview.fixed ? 0.34F : 0.48F);
+                for (Ghost ghost : preview.blocks) ghost.draw(tess);
+            }
+            tess.draw();
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glLineWidth(2F);
+            for (Preview preview : visible.values()) {
+                GL11.glColor4f(0.28F, 0.9F, 1F, preview.fixed ? 0.65F : 1F);
+                var min = preview.layout.min();
+                var max = preview.layout.max();
+                RenderGlobal.drawOutlinedBoundingBox(
+                    AxisAlignedBB
+                        .getBoundingBox(min.posX, min.posY, min.posZ, max.posX + 1, max.posY + 1, max.posZ + 1),
+                    -1);
+            }
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
+    }
+
+    private void preview(Map<String, Preview> visible, EntityPlayer player, ItemStack controller, ItemStack trigger,
+        ChunkCoordinates anchor, int rotation, boolean mirror, boolean fixed) {
+        if (controller == null) return;
+        String key = controller.getItemDamage() + ":"
+            + trigger.getTagCompound()
+            + ":"
+            + anchor
+            + ":"
+            + rotation
+            + ":"
+            + mirror
+            + ":"
+            + fixed;
+        Preview preview = previews.get(key);
+        if (preview == null) {
+            ProjectorBlueprint blueprint = ProjectorBlueprint.read(controller, trigger);
+            if (blueprint == null) return;
+            var layout = blueprint.layout(anchor.posX, anchor.posY, anchor.posZ, rotation, mirror);
+            List<Ghost> blocks = new ArrayList<>();
+            AutoPlaceEnvironment env = AutoPlaceEnvironment
+                .fromLegacy((p, simulate, count) -> java.util.Collections.emptyMap(), player, c -> {});
+            for (var cell : layout.cells()) {
+                ItemStack choice = ProjectorBlueprint.first(blueprint.choices(cell, player.worldObj, trigger, env));
+                if (choice == null) {
+                    if (cell.element() != null) {
+                        var hint = blueprint.hint(cell, player.worldObj, trigger);
+                        if (hint.block != null
+                            && hint.block != com.gtnewhorizon.structurelib.StructureLibAPI.getBlockHint())
+                            blocks.add(new Ghost(cell.offset(), hint.block, hint.meta));
+                    }
+                } else {
+                    Block block = Block.getBlockFromItem(choice.getItem());
+                    if (block != net.minecraft.init.Blocks.air) blocks.add(
+                        new Ghost(
+                            cell.offset(),
+                            block,
+                            choice.getItem()
+                                .getMetadata(choice.getItemDamage())));
+                }
+            }
+            preview = new Preview(layout, blocks, fixed);
+        }
+        visible.put(key, preview);
+    }
+
+    private static final class Preview {
+
+        final ProjectorBlueprint.Layout layout;
+        final List<Ghost> blocks;
+        final boolean fixed;
+
+        Preview(ProjectorBlueprint.Layout layout, List<Ghost> blocks, boolean fixed) {
+            this.layout = layout;
+            this.blocks = blocks;
+            this.fixed = fixed;
+        }
+    }
+
+    private static final class Ghost {
+
+        final ChunkCoordinates p;
+        final Block block;
+        final int meta;
+
+        Ghost(ChunkCoordinates p, Block block, int meta) {
+            this.p = p;
+            this.block = block;
+            this.meta = meta;
+        }
+
+        void draw(Tessellator t) {
+            double x = p.posX + .002, y = p.posY + .002, z = p.posZ + .002;
+            double a = x + .996, b = y + .996, c = z + .996;
+            face(t, 0, x, y, c, x, y, z, a, y, z, a, y, c);
+            face(t, 1, x, b, z, x, b, c, a, b, c, a, b, z);
+            face(t, 2, a, y, z, x, y, z, x, b, z, a, b, z);
+            face(t, 3, x, y, c, a, y, c, a, b, c, x, b, c);
+            face(t, 4, x, y, z, x, y, c, x, b, c, x, b, z);
+            face(t, 5, a, y, c, a, y, z, a, b, z, a, b, c);
+        }
+
+        private void face(Tessellator t, int side, double x, double y, double z, double a, double b, double c, double d,
+            double e, double f, double g, double h, double i) {
+            IIcon icon = block.getIcon(side, meta);
+            if (icon == null) return;
+            t.addVertexWithUV(x, y, z, icon.getMinU(), icon.getMaxV());
+            t.addVertexWithUV(a, b, c, icon.getMaxU(), icon.getMaxV());
+            t.addVertexWithUV(d, e, f, icon.getMaxU(), icon.getMinV());
+            t.addVertexWithUV(g, h, i, icon.getMinU(), icon.getMinV());
+        }
+    }
+}

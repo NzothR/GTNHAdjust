@@ -1,0 +1,611 @@
+package com.gtnhadjust.projector;
+
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.function.Predicate;
+
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidStack;
+
+import com.gtnewhorizon.structurelib.StructureLibAPI;
+import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
+import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
+import com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment;
+import com.gtnewhorizon.structurelib.structure.IItemSource;
+import com.gtnewhorizon.structurelib.structure.IStructureElement.BlocksToPlace;
+import com.gtnewhorizon.structurelib.structure.IStructureElement.PlaceResult;
+import com.gtnewhorizon.structurelib.structure.StructureUtility;
+import com.gtnewhorizon.structurelib.util.ItemStackPredicate.NBTMode;
+import com.gtnhadjust.GTNHAdjust;
+import com.gtnhadjust.projector.ProjectorBlueprint.Cell;
+import com.gtnhadjust.structurelib.AeAutoPlaceItemSource;
+import com.gtnhadjust.structurelib.HologramFluidPlacement;
+import com.gtnhadjust.structurelib.HologramReplacement;
+import com.gtnhadjust.structurelib.HologramReplacementContext;
+import com.gtnhadjust.structurelib.ProjectorDismantle;
+
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
+import gregtech.api.util.GTUtility;
+
+public final class ProjectorBuild {
+
+    private static final Map<EntityPlayerMP, Job> JOBS = new WeakHashMap<>();
+    private static final Map<EntityPlayerMP, Long> NEXT_BATCH = new WeakHashMap<>();
+
+    static void pin(EntityPlayerMP player, ItemStack stack, ChunkCoordinates anchor) {
+        if (JOBS.containsKey(player) || ProjectorItem.dismantling(stack)) return;
+        ItemStack controller = ProjectorItem.selected(stack, player);
+        if (controller == null || anchor.posY < 0 || anchor.posY >= player.worldObj.getHeight()) return;
+        ItemStack trigger = ProjectorItem.trigger(stack);
+        ProjectorBlueprint blueprint = ProjectorBlueprint.read(controller, trigger);
+        if (blueprint == null) {
+            message(player, "unsupported");
+            return;
+        }
+        NBTTagList pins = ProjectorItem.pins(stack);
+        int count = 0;
+        for (int i = 0; i < pins.tagCount(); i++) {
+            NBTTagCompound pin = pins.getCompoundTagAt(i);
+            if (pin.getInteger("dim") == player.dimension && pin.getInteger("x") == anchor.posX
+                && pin.getInteger("y") == anchor.posY
+                && pin.getInteger("z") == anchor.posZ) {
+                if (player.isSneaking()) {
+                    pins.removeTag(i);
+                    sync(player);
+                }
+                return;
+            }
+            if (pin.getInteger("id") == controller.getItemDamage()) count++;
+        }
+        if (player.isSneaking()) return;
+        if (count >= ProjectorItem.count(player, controller)) {
+            message(player, "controllers");
+            return;
+        }
+        NBTTagCompound pin = new NBTTagCompound();
+        pin.setInteger("x", anchor.posX);
+        pin.setInteger("y", anchor.posY);
+        pin.setInteger("z", anchor.posZ);
+        pin.setInteger("dim", player.dimension);
+        pin.setInteger("id", controller.getItemDamage());
+        pin.setInteger(
+            "rotation",
+            ProjectorItem.data(stack)
+                .getInteger("projectorRotation"));
+        pin.setBoolean("mirror", ProjectorItem.mode(stack, "projectorMirror"));
+        pin.setTag("trigger", trigger.getTagCompound());
+        pins.appendTag(pin);
+        ProjectorItem.data(stack)
+            .setTag("projectorPins", pins);
+        sync(player);
+    }
+
+    static void startPins(EntityPlayerMP player, ItemStack stack) {
+        if (JOBS.containsKey(player)) return;
+        List<Plan> plans = new ArrayList<>();
+        NBTTagList pins = ProjectorItem.pins(stack);
+        for (int i = 0; i < pins.tagCount(); i++) {
+            NBTTagCompound pin = pins.getCompoundTagAt(i);
+            if (pin.getInteger("dim") != player.dimension) continue;
+            ItemStack controller = ProjectorItem.controller(player, pin.getInteger("id"));
+            if (controller == null) {
+                // A paused build may already have installed its controller.
+                controller = ProjectorRegistration.controllerStack(pin.getInteger("id"));
+            }
+            ItemStack trigger = pinTrigger(stack, pin);
+            ProjectorBlueprint blueprint = ProjectorBlueprint.read(controller, trigger);
+            if (blueprint == null) {
+                message(player, "unsupported");
+                return;
+            }
+            var layout = blueprint.layout(
+                pin.getInteger("x"),
+                pin.getInteger("y"),
+                pin.getInteger("z"),
+                pin.getInteger("rotation"),
+                pin.getBoolean("mirror"));
+            plans.add(new Plan(blueprint, layout.cells(), trigger, layout.controller(), layout.facing(), pin, false));
+        }
+        if (!plans.isEmpty()) start(player, stack, plans, false);
+    }
+
+    static ItemStack pinTrigger(ItemStack stack, NBTTagCompound pin) {
+        ItemStack copy = new ItemStack(stack.getItem());
+        copy.setTagCompound(
+            (NBTTagCompound) pin.getCompoundTag("trigger")
+                .copy());
+        return ProjectorItem.trigger(copy);
+    }
+
+    static boolean startExisting(EntityPlayerMP player, ItemStack stack, IConstructable target, int x, int y, int z) {
+        if (!(target instanceof MTEEnhancedMultiBlockBase<?>machine)) {
+            return false;
+        }
+        if (JOBS.containsKey(player) || !ready(player)) return true;
+        if (machine.getBaseMetaTileEntity()
+            .isActive()) {
+            message(player, "active");
+            return true;
+        }
+        ItemStack trigger = ProjectorItem.trigger(stack);
+        try {
+            ProjectorBlueprint blueprint = ProjectorBlueprint.readPlaced(machine, trigger);
+            if (blueprint == null) {
+                return false;
+            }
+            ExtendedFacing facing = machine.getExtendedFacing();
+            boolean dismantle = ProjectorItem.dismantling(stack);
+            start(
+                player,
+                stack,
+                java.util.Collections.singletonList(
+                    new Plan(
+                        blueprint,
+                        blueprint.placedCells(x, y, z, facing),
+                        trigger,
+                        new ChunkCoordinates(x, y, z),
+                        facing,
+                        null,
+                        dismantle)),
+                true);
+        } catch (RuntimeException error) {
+            fail(player, error);
+        }
+        return true;
+    }
+
+    private static void start(EntityPlayerMP player, ItemStack stack, List<Plan> plans, boolean existing) {
+        boolean continuous = ProjectorItem.mode(stack, "projectorContinuous");
+        Job job = new Job(stack, player.dimension, plans, continuous, existing);
+        try {
+            if (continuous && !player.capabilities.isCreativeMode && !plans.get(0).dismantle) {
+                String result = preflight(player, plans);
+                if (result != null) {
+                    message(player, result);
+                    return;
+                }
+            }
+            JOBS.put(player, job);
+            if (ready(player)) tick(player, job);
+        } catch (RuntimeException error) {
+            JOBS.remove(player);
+            fail(player, error);
+        }
+    }
+
+    private static String preflight(EntityPlayerMP player, List<Plan> plans) {
+        IItemSource source = source(player);
+        AutoPlaceEnvironment env = environment(player, source);
+        Map<GTUtility.ItemId, Integer> itemCounts = new HashMap<>();
+        Map<Fluid, Integer> fluidCounts = new HashMap<>();
+        Set<ChunkCoordinates> occupied = new HashSet<>();
+        for (Plan plan : plans) {
+            for (Cell cell : plan.cells) {
+                ChunkCoordinates p = cell.offset();
+                if (!player.worldObj.blockExists(p.posX, p.posY, p.posZ)) return "blocked";
+                if (plan.accepts(cell, player.worldObj)) continue;
+                if (!occupied.add(p)) return "overlap";
+                if (!canEdit(player, p, plan.trigger)) return "blocked";
+                BlocksToPlace choices = plan.blueprint.choices(cell, player.worldObj, plan.trigger, env);
+                Fluid fluid = cell.element() == null ? null
+                    : HologramFluidPlacement.fluid(
+                        cell.element(),
+                        plan.blueprint.probe(),
+                        player.worldObj,
+                        p.posX,
+                        p.posY,
+                        p.posZ,
+                        plan.trigger,
+                        cell.environment(env));
+                if (choices == null && fluid == null) return "unsupported";
+                if (!replaceable(player, cell.offset(), fluid) && !plan.canReplaceTier(cell, player, env))
+                    return "blocked";
+                if (fluid != null) {
+                    if (fluid == net.minecraftforge.fluids.FluidRegistry.WATER && player.worldObj.provider.isHellWorld)
+                        return "blocked";
+                    int remaining = fluidCounts.computeIfAbsent(
+                        fluid,
+                        f -> ProjectorFluids.available(player, new FluidStack(f, 1000), Integer.MAX_VALUE));
+                    if (remaining < 1000) return "materials";
+                    fluidCounts.put(fluid, remaining - 1000);
+                    continue;
+                }
+                IItemSource cellSource = cell.element() == null ? IItemSource.fromPlayer(player) : source;
+                Iterable<ItemStack> variants = choices.getStacks();
+                if (variants == null) variants = cellSource.take(choices.getPredicate(), true, Integer.MAX_VALUE)
+                    .keySet();
+                boolean reserved = false;
+                for (ItemStack variant : variants) {
+                    if (variant == null || !(variant.getItem() instanceof ItemBlock)) continue;
+                    GTUtility.ItemId key = GTUtility.ItemId.create(variant);
+                    int remaining = itemCounts
+                        .computeIfAbsent(key, ignored -> count(cellSource, candidate -> same(candidate, variant)));
+                    if (remaining <= 0) continue;
+                    itemCounts.put(key, remaining - 1);
+                    plan.reserved.put(cell, variant);
+                    reserved = true;
+                    break;
+                }
+                if (!reserved) return "materials";
+            }
+        }
+        return null;
+    }
+
+    private static int count(IItemSource source, Predicate<ItemStack> predicate) {
+        return source.take(predicate, true, Integer.MAX_VALUE)
+            .values()
+            .stream()
+            .mapToInt(Integer::intValue)
+            .sum();
+    }
+
+    static IItemSource source(EntityPlayerMP player) {
+        IItemSource inventory = IItemSource.fromPlayer(player);
+        return Loader.isModLoaded("appliedenergistics2") ? AeAutoPlaceItemSource.wrap(inventory, player) : inventory;
+    }
+
+    private static AutoPlaceEnvironment environment(EntityPlayerMP player, IItemSource source) {
+        return AutoPlaceEnvironment
+            .fromLegacy(source, player, message -> { if (GTNHAdjust.debug) player.addChatMessage(message); });
+    }
+
+    private static boolean same(ItemStack first, ItemStack second) {
+        return first.isItemEqual(second) && ItemStack.areItemStackTagsEqual(first, second);
+    }
+
+    private static boolean canEdit(EntityPlayerMP player, ChunkCoordinates p, ItemStack trigger) {
+        World world = player.worldObj;
+        return world.blockExists(p.posX, p.posY, p.posZ) && world.canMineBlock(player, p.posX, p.posY, p.posZ)
+            && player.canPlayerEdit(p.posX, p.posY, p.posZ, ForgeDirection.UP.ordinal(), trigger);
+    }
+
+    private static boolean replaceable(EntityPlayerMP player, ChunkCoordinates p, Fluid wanted) {
+        World world = player.worldObj;
+        if (world.getTileEntity(p.posX, p.posY, p.posZ) != null) return false;
+        return StructureLibAPI.isBlockTriviallyReplaceable(world, p.posX, p.posY, p.posZ, player)
+            || wanted != null && ProjectorFluids.of(world.getBlock(p.posX, p.posY, p.posZ)) == wanted;
+    }
+
+    @SubscribeEvent
+    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP player)) return;
+        Job job = JOBS.get(player);
+        if (job == null) return;
+        if (player.isDead || player.dimension != job.dimension
+            || !hasProjector(player, job.stack)
+            || !job.continuous && !job.existing && (!player.isUsingItem() || !player.isSneaking())) {
+            JOBS.remove(player);
+            return;
+        }
+        if (!ready(player)) return;
+        try {
+            tick(player, job);
+        } catch (RuntimeException error) {
+            JOBS.remove(player);
+            fail(player, error);
+        }
+    }
+
+    private static boolean hasProjector(EntityPlayerMP player, ItemStack projector) {
+        for (ItemStack stack : player.inventory.mainInventory) if (stack == projector) return true;
+        return false;
+    }
+
+    private static boolean ready(EntityPlayerMP player) {
+        return player.ticksExisted >= NEXT_BATCH.getOrDefault(player, 0L);
+    }
+
+    private static void tick(EntityPlayerMP player, Job job) {
+        int blocks = ProjectorItem.setting(job.stack, ProjectorItem.BLOCKS, GTNHAdjust.projectorBlocks, 65536);
+        int layers = ProjectorItem.setting(job.stack, ProjectorItem.LAYERS, GTNHAdjust.projectorLayers, 256);
+        int interval = ProjectorItem.setting(job.stack, ProjectorItem.INTERVAL, GTNHAdjust.projectorInterval, 1200);
+        NEXT_BATCH.put(player, (long) player.ticksExisted + interval);
+        IItemSource source = source(player);
+        AutoPlaceEnvironment env = environment(player, source);
+        boolean advanced = false;
+        for (Plan plan : job.plans) {
+            if (plan.done()) continue;
+            int before = plan.finished.cardinality();
+            if (plan.dismantle) plan.dismantle(player, env, blocks, layers);
+            else if (player.capabilities.isCreativeMode) plan.creative(player);
+            else plan.build(player, env, blocks, layers);
+            advanced |= plan.finished.cardinality() != before;
+            if (!player.capabilities.isCreativeMode || plan.dismantle || !plan.done()) break;
+        }
+        for (Plan plan : job.plans) if (plan.done() && plan.pin != null) {
+            NBTTagList pins = ProjectorItem.pins(job.stack);
+            for (int i = pins.tagCount() - 1; i >= 0; i--) if (pins.getCompoundTagAt(i) == plan.pin) pins.removeTag(i);
+        }
+        sync(player);
+        if (job.plans.stream()
+            .allMatch(Plan::done)) {
+            JOBS.remove(player);
+            message(player, job.plans.get(0).dismantle ? "removed" : "complete");
+        } else if (!advanced || job.existing && !job.continuous) {
+            JOBS.remove(player);
+            if (!advanced) message(player, "paused");
+        }
+    }
+
+    static void sync(EntityPlayerMP player) {
+        player.inventory.markDirty();
+        player.inventoryContainer.detectAndSendChanges();
+    }
+
+    static void message(EntityPlayerMP player, String key) {
+        player.addChatMessage(new ChatComponentTranslation("gtnhadjust.projector." + key));
+    }
+
+    private static void fail(EntityPlayerMP player, RuntimeException error) {
+        GTNHAdjust.LOG.warn("Projector operation interrupted", error);
+        message(player, "paused");
+    }
+
+    private static final class Job {
+
+        final ItemStack stack;
+        final int dimension;
+        final List<Plan> plans;
+        final boolean continuous, existing;
+
+        Job(ItemStack stack, int dimension, List<Plan> plans, boolean continuous, boolean existing) {
+            this.stack = stack;
+            this.dimension = dimension;
+            this.plans = plans;
+            this.continuous = continuous;
+            this.existing = existing;
+        }
+    }
+
+    private static final class Plan {
+
+        final ProjectorBlueprint blueprint;
+        final List<Cell> cells;
+        final ItemStack trigger;
+        final ChunkCoordinates controller;
+        final ExtendedFacing facing;
+        final NBTTagCompound pin;
+        final boolean dismantle;
+        final Map<Cell, ItemStack> reserved = new HashMap<>();
+        final BitSet finished = new BitSet();
+        int cursor;
+
+        Plan(ProjectorBlueprint blueprint, List<Cell> cells, ItemStack trigger, ChunkCoordinates controller,
+            ExtendedFacing facing, NBTTagCompound pin, boolean dismantle) {
+            this.blueprint = blueprint;
+            this.cells = cells;
+            this.trigger = trigger;
+            this.controller = controller;
+            this.facing = facing;
+            this.pin = pin;
+            this.dismantle = dismantle;
+            Comparator<Cell> byHeight = Comparator.comparingInt(cell -> cell.offset().posY);
+            cells.sort(dismantle ? byHeight.reversed() : byHeight);
+        }
+
+        boolean done() {
+            return cursor >= cells.size();
+        }
+
+        boolean accepts(Cell cell, World world) {
+            if (!blueprint.accepts(cell, world, trigger)) return false;
+            if (cell.element() != null) return true;
+            return world
+                .getTileEntity(controller.posX, controller.posY, controller.posZ) instanceof IGregTechTileEntity tile
+                && tile.getMetaTileEntity() instanceof MTEEnhancedMultiBlockBase<?>machine
+                && machine.getExtendedFacing() == facing;
+        }
+
+        /** Selects a contiguous window of unfinished layers, then places every solid before any source liquid. */
+        void build(EntityPlayerMP player, AutoPlaceEnvironment env, int maximum, int layers) {
+            World world = player.worldObj;
+            if (world
+                .getTileEntity(controller.posX, controller.posY, controller.posZ) instanceof IGregTechTileEntity tile
+                && tile.isActive()) return;
+            List<Integer> solids = new ArrayList<>(), fluids = new ArrayList<>();
+            int level = Integer.MIN_VALUE;
+            for (int i = cursor; i < cells.size(); i = finished.nextClearBit(i + 1)) {
+                Cell cell = cells.get(i);
+                ChunkCoordinates p = cell.offset();
+                if (p.posY != level && layers == 0) break;
+                if (!world.blockExists(p.posX, p.posY, p.posZ)) break;
+                if (accepts(cell, world)) {
+                    finished.set(i);
+                    continue;
+                }
+                if (p.posY != level) {
+                    if (layers-- == 0) break;
+                    level = p.posY;
+                }
+                Fluid fluid = cell.element() == null ? null
+                    : HologramFluidPlacement.fluid(
+                        cell.element(),
+                        blueprint.probe(),
+                        world,
+                        p.posX,
+                        p.posY,
+                        p.posZ,
+                        trigger,
+                        cell.environment(env));
+                (fluid == null ? solids : fluids).add(i);
+            }
+            solids.addAll(fluids);
+            int changed = 0;
+            for (int i : solids) {
+                if (changed >= maximum) break;
+                Cell cell = cells.get(i);
+                if (!canEdit(player, cell.offset(), trigger)) break;
+                PlaceResult result = place(player, env, cell);
+                if (result != PlaceResult.ACCEPT && result != PlaceResult.ACCEPT_STOP && result != PlaceResult.SKIP)
+                    break;
+                if (result == PlaceResult.SKIP && !accepts(cell, world)) break;
+                if (result != PlaceResult.SKIP) changed++;
+                finished.set(i);
+            }
+            cursor = finished.nextClearBit(cursor);
+            if (changed > 0 && pin == null && blueprint.probe() instanceof MTEEnhancedMultiBlockBase<?>machine)
+                machine.checkStructure(true, machine.getBaseMetaTileEntity());
+        }
+
+        boolean canReplaceTier(Cell cell, EntityPlayerMP player, AutoPlaceEnvironment env) {
+            ChunkCoordinates p = cell.offset();
+            return cell.element() != null && ProjectorItem.replaceTiers(trigger)
+                && HologramReplacement.canReplace(
+                    cell.element(),
+                    blueprint.probe(),
+                    player.worldObj,
+                    p.posX,
+                    p.posY,
+                    p.posZ,
+                    trigger,
+                    cell.environment(env));
+        }
+
+        private PlaceResult place(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {
+            ChunkCoordinates p = cell.offset();
+            World world = player.worldObj;
+            if (cell.element() == null) {
+                ItemStack stack = ProjectorBlueprint.first(blueprint.choices(cell, world, trigger, env));
+                PlaceResult result = StructureUtility.survivalPlaceBlock(
+                    stack,
+                    NBTMode.EXACT,
+                    stack.getTagCompound(),
+                    false,
+                    world,
+                    p.posX,
+                    p.posY,
+                    p.posZ,
+                    IItemSource.fromPlayer(player),
+                    player);
+                orient(world);
+                return result;
+            }
+            AutoPlaceEnvironment placement = cell.environment(env);
+            PlaceResult fluid = HologramFluidPlacement
+                .tryPlace(cell.element(), blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, placement);
+            if (fluid != null) return fluid;
+            if (canReplaceTier(cell, player, env)) return HologramReplacementContext.withReplacement(
+                () -> HologramReplacement
+                    .tryReplace(cell.element(), blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, placement));
+            if (!replaceable(player, p, null)) return PlaceResult.REJECT;
+            BlocksToPlace choices = blueprint.choices(cell, world, trigger, env);
+            if (choices == null) return PlaceResult.REJECT;
+            ItemStack allocation = reserved.get(cell);
+            AutoPlaceEnvironment actual = allocation == null ? placement
+                : placement.withSource(
+                    (predicate, simulate, count) -> env.getSource()
+                        .take(item -> same(item, allocation) && predicate.test(item), simulate, count));
+            return cell.element()
+                .survivalPlaceBlock(blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, actual);
+        }
+
+        void creative(EntityPlayerMP player) {
+            World world = player.worldObj;
+            if (cells.stream()
+                .anyMatch(cell -> !canEdit(player, cell.offset(), trigger))) return;
+            if (pin != null) {
+                Cell origin = cells.stream()
+                    .filter(cell -> cell.element() == null)
+                    .findFirst()
+                    .orElseThrow(IllegalStateException::new);
+                if (!accepts(origin, world)) {
+                    ItemStack stack = ProjectorBlueprint.first(
+                        blueprint.choices(origin, world, trigger, environment(player, IItemSource.fromPlayer(player))));
+                    if (!canEdit(player, controller, trigger) || !replaceable(player, controller, null)
+                        || !stack.copy()
+                            .tryPlaceItemIntoWorld(
+                                player,
+                                world,
+                                controller.posX,
+                                controller.posY,
+                                controller.posZ,
+                                ForgeDirection.UP.ordinal(),
+                                0.5f,
+                                0.5f,
+                                0.5f))
+                        return;
+                    orient(world);
+                }
+            }
+            IConstructable target = ProjectorItem.at(world, controller.posX, controller.posY, controller.posZ);
+            if (target == null) return;
+            target.construct(trigger, false);
+            cursor = cells.size();
+            finished.set(0, cursor);
+        }
+
+        private void orient(World world) {
+            if (world
+                .getTileEntity(controller.posX, controller.posY, controller.posZ) instanceof IGregTechTileEntity tile) {
+                tile.setFrontFacing(facing.getDirection());
+                if (tile.getMetaTileEntity() instanceof MTEEnhancedMultiBlockBase<?>machine)
+                    machine.setExtendedFacing(facing);
+            }
+        }
+
+        /** Selects layers from the top and empties their fluids before removing the surrounding shell. */
+        void dismantle(EntityPlayerMP player, AutoPlaceEnvironment env, int maximum, int layers) {
+            World world = player.worldObj;
+            ProjectorDismantle.layered(player, trigger, controller, maximum, scope -> {
+                List<Integer> fluids = new ArrayList<>(), solids = new ArrayList<>();
+                int level = Integer.MAX_VALUE, remaining = layers;
+                for (int i = cursor; i < cells.size(); i = finished.nextClearBit(i + 1)) {
+                    Cell cell = cells.get(i);
+                    ChunkCoordinates p = cell.offset();
+                    if (!world.blockExists(p.posX, p.posY, p.posZ)) return;
+                    if (!scope.matchesAt(
+                        cell.element(),
+                        blueprint.probe(),
+                        world,
+                        p.posX,
+                        p.posY,
+                        p.posZ,
+                        trigger,
+                        cell.environment(env))) {
+                        finished.set(i);
+                        continue;
+                    }
+                    if (p.posY != level) {
+                        if (remaining-- == 0) break;
+                        level = p.posY;
+                    }
+                    (ProjectorFluids.of(world.getBlock(p.posX, p.posY, p.posZ)) == null ? solids : fluids).add(i);
+                }
+                fluids.addAll(solids);
+                int changed = 0;
+                for (int i : fluids) {
+                    if (changed >= maximum) break;
+                    Cell cell = cells.get(i);
+                    ChunkCoordinates p = cell.offset();
+                    PlaceResult result = scope
+                        .visit(cell.element(), blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, env);
+                    if (result == PlaceResult.STOP || result == PlaceResult.REJECT) break;
+                    if (result == PlaceResult.ACCEPT || result == PlaceResult.ACCEPT_STOP) changed++;
+                    finished.set(i);
+                }
+                cursor = finished.nextClearBit(cursor);
+            });
+        }
+    }
+}

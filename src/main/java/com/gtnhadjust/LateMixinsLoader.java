@@ -106,6 +106,16 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("gtnl.SteamGreenhouseCapacityMixin");
             if (client) mixins.add("gtnl.SteamGreenhouseGuiMixin");
         }
+        if (projectorEnabled()) {
+            mixins.add("projector.ProjectorStructureCaptureMixin");
+            mixins.add("projector.ProjectorHintCaptureMixin");
+            mixins.add("projector.ProjectorPlacementEnvironment");
+            mixins.add("structurelib.HologramConstructMixin");
+            mixins.add("structurelib.HologramWalkerMixin");
+            mixins.add("structurelib.ProjectorHatchDropsMixin");
+            if (Loader.isModLoaded("appliedenergistics2")) mixins.add("structurelib.StructureLibAeAutoPlaceMixin");
+            if (client) mixins.add("projector.ProjectorChannelFields");
+        }
         return mixins;
     }
 
@@ -123,6 +133,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
 
     static boolean quickTerminalEnabled() {
         return terminalDependencies() && FeatureConfig.enabled("quickTerminal", true);
+    }
+
+    static boolean projectorEnabled() {
+        return hasVersion("structurelib", "1.4.47") && hasVersion("gregtech", "5.09.54.277")
+            && FeatureConfig.enabled("betterProjector", true);
     }
 
     static boolean steamGreenhouseEnabled() {

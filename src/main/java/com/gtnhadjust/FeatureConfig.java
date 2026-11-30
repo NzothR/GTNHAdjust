@@ -16,7 +16,7 @@ final class FeatureConfig {
     private static final String[] DEFAULT_ON = { "ysmuAnimatedArms", "questAeRetrieval", "gtnrVirtualTools",
         "quickTerminal", "patternDeduplication", "terminalSmartIngredients", "terminalNeiAlwaysShowPresence",
         "bookmarkMachineGroups", "hideGtnlShimmerRecipes", "hideGtnrDisassemblerRecipes", "cropBreeder",
-        "steamGreenhouse" };
+        "steamGreenhouse", "betterProjector" };
     private static Properties switches;
 
     private FeatureConfig() {}

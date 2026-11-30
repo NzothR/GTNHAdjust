@@ -7,20 +7,32 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.gtnhadjust.compat.GtnrToolPatterns;
+import com.gtnhadjust.projector.ProjectorRegistration;
 import com.gtnhadjust.quest.QuestAeNetwork;
 import com.gtnhadjust.terminal.TerminalNotifications;
 
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 
-@Mod(modid = "gtnhadjust", name = "GTNH Adjust", version = Tags.VERSION, acceptableRemoteVersions = "*")
+@Mod(
+    modid = "gtnhadjust",
+    name = "GTNH Adjust",
+    version = Tags.VERSION,
+    acceptableRemoteVersions = "*",
+    dependencies = "after:structurelib;after:gregtech")
 public class GTNHAdjust {
+
+    @Mod.Instance("gtnhadjust")
+    public static GTNHAdjust instance;
 
     public static final Logger LOG = LogManager.getLogger("GTNHAdjust");
     public static boolean gtnrVirtualTools;
     public static boolean patternDeduplication;
     public static boolean terminalDebug;
     public static boolean debug;
+    public static int projectorInterval = 20;
+    public static int projectorLayers = 1;
+    public static int projectorBlocks = 1024;
     public static int steamGreenhouseMaxSeeds = 64;
 
     /** Initializes the features selected by the startup switches. */
@@ -31,6 +43,14 @@ public class GTNHAdjust {
             && FeatureConfig.enabled("patternDeduplication", true);
         terminalDebug = FeatureConfig.enabled("terminalDebug", false);
         debug = FeatureConfig.enabled("debug", false);
+        if (LateMixinsLoader.projectorEnabled()) {
+            Configuration config = new Configuration(event.getSuggestedConfigurationFile());
+            projectorInterval = config.getInt("intervalTicks", "projector", 20, 1, 1200, "Ticks between batches.");
+            projectorLayers = config.getInt("layersPerBatch", "projector", 1, 1, 256, "Layers per batch.");
+            projectorBlocks = config.getInt("blocksPerBatch", "projector", 1024, 1, 65536, "Blocks per batch.");
+            if (config.hasChanged()) config.save();
+            ProjectorRegistration.register();
+        }
         if (LateMixinsLoader.steamGreenhouseEnabled()) {
             Configuration config = new Configuration(event.getSuggestedConfigurationFile());
             steamGreenhouseMaxSeeds = config.getInt(
