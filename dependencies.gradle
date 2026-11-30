@@ -14,7 +14,9 @@ dependencies {
         "ref/libs/ae2fc-1.6.0-gtnh.jar",
         "ref/libs/structurelib-1.4.47.jar",
         "ref/libs/modularui2-2.3.97-1.7.10.jar",
-        "ref/libs/gtnhlib-0.11.58.jar"
+        "ref/libs/gtnhlib-0.11.58.jar",
+        "ref/libs/cropsnh-2.0.142.jar",
+        "ref/libs/sciencenotleisure-0.2.7-dev.dev-290.930.1+38b693dd-fde37b9871fd.jar"
     ))
     compileOnly(rfg.deobf(project.files(
         "ref/libs/NotEnoughItems-2.8.176-GTNH.jar",

@@ -14,6 +14,8 @@ import cpw.mods.fml.relauncher.FMLLaunchHandler;
 @LateMixin
 public class LateMixinsLoader implements ILateMixinLoader {
 
+    private static final String GTNL_VERSION = "0.2.7-dev.dev-290.930.1+38b693dd";
+
     @Override
     public String getMixinConfig() {
         return "mixins.gtnhadjust.late.json";
@@ -89,6 +91,21 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("terminal.BookmarkMachineKeysMixin");
             mixins.add("terminal.BookmarkStructureCaptureMixin");
         }
+        boolean gtnr = hasVersion("gtneverreset", "0.1.62");
+        if (client && nei && hasVersion("gregtech", "5.09.54.277")) {
+            if (hasVersion("sciencenotleisure", GTNL_VERSION) && FeatureConfig.enabled("hideGtnlShimmerRecipes", true))
+                mixins.add("nei.HideGtnlShimmerRecipesMixin");
+            if (gtnr && FeatureConfig.enabled("hideGtnrDisassemblerRecipes", true))
+                mixins.add("nei.HideGtnrDisassemblerRecipesMixin");
+        }
+        if (gtnr && hasVersion("cropsnh", "2.0.142") && FeatureConfig.enabled("cropBreeder", true)) {
+            mixins.add("gtnr.CropBreedingRulesMixin");
+            mixins.add("gtnr.LargeCropBreederMixin");
+        }
+        if (steamGreenhouseEnabled()) {
+            mixins.add("gtnl.SteamGreenhouseCapacityMixin");
+            if (client) mixins.add("gtnl.SteamGreenhouseGuiMixin");
+        }
         return mixins;
     }
 
@@ -106,6 +123,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
 
     static boolean quickTerminalEnabled() {
         return terminalDependencies() && FeatureConfig.enabled("quickTerminal", true);
+    }
+
+    static boolean steamGreenhouseEnabled() {
+        return hasVersion("sciencenotleisure", GTNL_VERSION) && hasVersion("cropsnh", "2.0.142")
+            && FeatureConfig.enabled("steamGreenhouse", true);
     }
 
     private static boolean terminalDependencies() {

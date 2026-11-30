@@ -37,3 +37,15 @@
 `bookmarkMachineGroups` 在 NEI 书签组左侧竖线上按 **V**，按实际结构的水平短边、长边、高度和名称排序，无法测量的主机单独成组。按 **Shift+V** 按共同配方池建组，同一主机可进入多个组。需要 NEI 2.8.176-GTNH 和 GregTech 5.09.54.277。
 
 以上开关都在 `config/gtnhadjust-features.properties`，默认开启，修改后重启。联机时样板和二合一终端功能需两端按同一设置启用，NEI 显示、材料优选和书签功能按客户端配置生效。`terminalDebug` 与 `debug` 可分别打开终端和工具／结构诊断，默认关闭。
+
+## 指定 NEI 页面
+
+`hideGtnlShimmerRecipes` 隐藏 GTNL 微光嬗变页面，`hideGtnrDisassemblerRecipes` 隐藏 GTNR 拆解机页面。两个开关可分别设置，只拦截客户端 NEI 显示处理器，实际配方和加工规则照常生效。兼容 GTNH 2.9.2 的 NEI 2.8.176-GTNH、GregTech 5.09.54.277、GTNR 0.1.62 和 GTNL `0.2.7-dev.dev-290.930.1+38b693dd`。
+
+## 作物机器
+
+`cropBreeder` 调整 GTNR 大型作物杂交机。杂交等级 1–5 的最低供电依次为 ULV、LV、MV、HV、EV，基础耗电为每并行 8 EU/t，每升两级供电电压并行上限翻倍。新归档和杂交产出使用已分析的 31/31/31 属性，已有档案保留原值。兼容 GTNR 0.1.62 与 CropsNH 2.0.142。
+
+`steamGreenhouse` 启用 GTNL 蒸汽温室的容量设置。`config/gtnhadjust.cfg` 的 `gtnl.steamGreenhouseMaxSeeds` 接受 1–64，默认 64。实际容量以服务端配置为准，客户端种子插入槽和剩余容量使用同步值。兼容 GTNL `0.2.7-dev.dev-290.930.1+38b693dd` 与 CropsNH 2.0.142。
+
+四个开关都在 `config/gtnhadjust-features.properties`，默认开启。修改 NEI 开关需重启客户端，修改机器开关需两端使用相同设置并重启，单独修改温室容量只需重启服务端。
