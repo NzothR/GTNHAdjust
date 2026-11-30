@@ -1,0 +1,3 @@
+dependencies {
+    compileOnly(files("ref/libs/gtnrlib-0.1.39.jar", "ref/libs/ysmu-3.1.jar"))
+}
