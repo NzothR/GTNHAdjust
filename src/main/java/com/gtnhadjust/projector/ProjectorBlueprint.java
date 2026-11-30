@@ -269,19 +269,28 @@ public final class ProjectorBlueprint {
 
     /** Anchors the left-bottom-front corner after applying rotation and mirroring. */
     public Layout layout(int x, int y, int z, int rotation, boolean mirror) {
+        return layout(x, y, z, rotation, mirror, 0);
+    }
+
+    public Layout layout(int x, int y, int z, int rotation, boolean mirror, int corner) {
         ForgeDirection direction = FACINGS[Math.floorMod(rotation, FACINGS.length)];
         ExtendedFacing facing = ExtendedFacing.of(direction, Rotation.NORMAL, mirror ? Flip.HORIZONTAL : Flip.NONE);
         List<Cell> offsets = new ArrayList<>();
         int left = Integer.MAX_VALUE, bottom = Integer.MAX_VALUE, front = Integer.MAX_VALUE;
+        int right = Integer.MIN_VALUE, back = Integer.MIN_VALUE;
         for (var entry : shape.entrySet()) {
             ChunkCoordinates p = entry.getKey();
             int[] out = new int[3];
             facing.getWorldOffset(new int[] { p.posX, p.posY, p.posZ }, out);
             offsets.add(new Cell(new ChunkCoordinates(out[0], out[1], out[2]), entry.getValue(), facing));
             left = Math.min(left, out[0] * direction.offsetZ - out[2] * direction.offsetX);
+            right = Math.max(right, out[0] * direction.offsetZ - out[2] * direction.offsetX);
+            back = Math.max(back, -out[0] * direction.offsetX - out[2] * direction.offsetZ);
             bottom = Math.min(bottom, out[1]);
             front = Math.min(front, -out[0] * direction.offsetX - out[2] * direction.offsetZ);
         }
+        if (corner == 1 || corner == 2) left = right;
+        if (corner == 2 || corner == 3) front = back;
         ChunkCoordinates origin = new ChunkCoordinates(
             x - left * direction.offsetZ + front * direction.offsetX,
             y - bottom,

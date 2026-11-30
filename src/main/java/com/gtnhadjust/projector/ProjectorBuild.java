@@ -88,15 +88,65 @@ public final class ProjectorBuild {
         pin.setInteger("z", anchor.posZ);
         pin.setInteger("dim", player.dimension);
         pin.setInteger("id", controller.getItemDamage());
+        pin.setInteger("rotation", ProjectorItem.facingPlayer(player, anchor));
         pin.setInteger(
-            "rotation",
+            "corner",
             ProjectorItem.data(stack)
-                .getInteger("projectorRotation"));
+                .getInteger("projectorCorner"));
         pin.setBoolean("mirror", ProjectorItem.mode(stack, "projectorMirror"));
         pin.setTag("trigger", trigger.getTagCompound());
         pins.appendTag(pin);
         ProjectorItem.data(stack)
             .setTag("projectorPins", pins);
+        sync(player);
+    }
+
+    static int aimedPin(net.minecraft.entity.player.EntityPlayer player, ItemStack stack) {
+        var eye = ProjectorItem.eye(player);
+        var look = player.getLookVec();
+        var end = eye.addVector(look.xCoord * 32, look.yCoord * 32, look.zCoord * 32);
+        var obstruction = ProjectorItem.aim(player);
+        double best = obstruction == null ? 1024 : eye.squareDistanceTo(obstruction.hitVec) + 0.001;
+        int selected = -1;
+        NBTTagList pins = ProjectorItem.pins(stack);
+        for (int i = 0; i < pins.tagCount(); i++) {
+            NBTTagCompound pin = pins.getCompoundTagAt(i);
+            if (pin.getInteger("dim") != player.dimension) continue;
+            var blueprint = ProjectorBlueprint
+                .read(ProjectorRegistration.controllerStack(pin.getInteger("id")), pinTrigger(stack, pin));
+            if (blueprint == null) continue;
+            var layout = blueprint.layout(
+                pin.getInteger("x"),
+                pin.getInteger("y"),
+                pin.getInteger("z"),
+                pin.getInteger("rotation"),
+                pin.getBoolean("mirror"),
+                pin.getInteger("corner"));
+            var min = layout.min();
+            var max = layout.max();
+            var box = net.minecraft.util.AxisAlignedBB
+                .getBoundingBox(min.posX, min.posY, min.posZ, max.posX + 1, max.posY + 1, max.posZ + 1);
+            var hit = box.calculateIntercept(eye, end);
+            double distance = box.isVecInside(eye) ? 0
+                : hit == null ? Double.POSITIVE_INFINITY : eye.squareDistanceTo(hit.hitVec);
+            if (distance >= best) continue;
+            best = distance;
+            selected = i;
+        }
+        return selected;
+    }
+
+    static void clearAimedPin(EntityPlayerMP player, ItemStack stack) {
+        int index = aimedPin(player, stack);
+        if (index < 0) return;
+        NBTTagCompound removed = (NBTTagCompound) ProjectorItem.pins(stack)
+            .removeTag(index);
+        Job job = JOBS.get(player);
+        if (job != null && job.stack == stack) {
+            job.plans.removeIf(plan -> plan.pin != null && plan.pin == removed);
+            if (job.plans.stream()
+                .allMatch(Plan::done)) JOBS.remove(player);
+        }
         sync(player);
     }
 
@@ -123,7 +173,8 @@ public final class ProjectorBuild {
                 pin.getInteger("y"),
                 pin.getInteger("z"),
                 pin.getInteger("rotation"),
-                pin.getBoolean("mirror"));
+                pin.getBoolean("mirror"),
+                pin.getInteger("corner"));
             plans.add(new Plan(blueprint, layout.cells(), trigger, layout.controller(), layout.facing(), pin, false));
         }
         if (!plans.isEmpty()) start(player, stack, plans, false);
@@ -199,6 +250,8 @@ public final class ProjectorBuild {
         Map<GTUtility.ItemId, Integer> itemCounts = new HashMap<>();
         Map<Fluid, Integer> fluidCounts = new HashMap<>();
         Set<ChunkCoordinates> occupied = new HashSet<>();
+        Map<String, Integer> missing = new java.util.LinkedHashMap<>();
+        boolean shortfall = false;
         for (Plan plan : plans) {
             for (Cell cell : plan.cells) {
                 ChunkCoordinates p = cell.offset();
@@ -226,8 +279,10 @@ public final class ProjectorBuild {
                     int remaining = fluidCounts.computeIfAbsent(
                         fluid,
                         f -> ProjectorFluids.available(player, new FluidStack(f, 1000), Integer.MAX_VALUE));
-                    if (remaining < 1000) return "materials";
-                    fluidCounts.put(fluid, remaining - 1000);
+                    if (remaining < 1000) {
+                        shortfall = true;
+                        missing.merge(fluidName(fluid), 1, Integer::sum);
+                    } else fluidCounts.put(fluid, remaining - 1000);
                     continue;
                 }
                 IItemSource cellSource = cell.element() == null ? IItemSource.fromPlayer(player) : source;
@@ -246,10 +301,55 @@ public final class ProjectorBuild {
                     reserved = true;
                     break;
                 }
-                if (!reserved) return "materials";
+                if (!reserved) {
+                    shortfall = true;
+                    String name = missingName(plan, cell, choices.getStacks());
+                    if (name != null) missing.merge(name, 1, Integer::sum);
+                }
             }
         }
-        return null;
+        for (var entry : missing.entrySet()) reportMissing(player, entry.getKey(), entry.getValue());
+        return shortfall ? "materials" : null;
+    }
+
+    private static final Set<String> ORDINARY_HATCHES = new HashSet<>(
+        java.util.Arrays.asList(
+            "MTEHatchInput",
+            "MTEHatchOutput",
+            "MTEHatchInputBus",
+            "MTEHatchOutputBus",
+            "MTEHatchEnergy",
+            "MTEHatchDynamo",
+            "MTEHatchMaintenance"));
+
+    private static String missingName(Plan plan, Cell cell, Iterable<ItemStack> choices) {
+        boolean ordinary = false;
+        if (choices != null) for (ItemStack item : choices) {
+            if (item == null || !(item.getItem() instanceof ItemBlock)) continue;
+            if (item.getItem() instanceof gregtech.common.blocks.ItemMachines) {
+                var meta = gregtech.common.blocks.ItemMachines.getMetaTileEntity(item);
+                if (meta != null && ORDINARY_HATCHES.contains(
+                    meta.getClass()
+                        .getSimpleName())) {
+                    ordinary = true;
+                    continue;
+                }
+            }
+            return item.getDisplayName();
+        }
+        if (ordinary || cell.element() == null) return null;
+        var descriptions = cell.element()
+            .getDescription(plan.blueprint.probe());
+        return descriptions == null || descriptions.isEmpty() ? null
+            : net.minecraft.util.StatCollector.translateToLocal(descriptions.get(0));
+    }
+
+    private static String fluidName(Fluid fluid) {
+        return fluid.getLocalizedName(new FluidStack(fluid, 1000)) + " (1000 mB)";
+    }
+
+    private static void reportMissing(EntityPlayerMP player, String name, int count) {
+        player.addChatMessage(new ChatComponentTranslation("gtnhadjust.projector.missing", name, count));
     }
 
     private static int count(IItemSource source, Predicate<ItemStack> predicate) {
@@ -324,6 +424,7 @@ public final class ProjectorBuild {
         IItemSource source = source(player);
         AutoPlaceEnvironment env = environment(player, source);
         boolean advanced = false;
+        boolean missing = false;
         for (Plan plan : job.plans) {
             if (plan.done()) continue;
             int before = plan.finished.cardinality();
@@ -331,6 +432,7 @@ public final class ProjectorBuild {
             else if (player.capabilities.isCreativeMode) plan.creative(player);
             else plan.build(player, env, blocks, layers);
             advanced |= plan.finished.cardinality() != before;
+            missing |= plan.missing;
             if (!player.capabilities.isCreativeMode || plan.dismantle || !plan.done()) break;
         }
         for (Plan plan : job.plans) if (plan.done() && plan.pin != null) {
@@ -342,9 +444,9 @@ public final class ProjectorBuild {
             .allMatch(Plan::done)) {
             JOBS.remove(player);
             message(player, job.plans.get(0).dismantle ? "removed" : "complete");
-        } else if (!advanced || job.existing && !job.continuous) {
+        } else if (missing || !advanced || job.existing && !job.continuous) {
             JOBS.remove(player);
-            if (!advanced) message(player, "paused");
+            if (!advanced && !missing) message(player, "paused");
         }
     }
 
@@ -390,6 +492,7 @@ public final class ProjectorBuild {
         final Map<Cell, ItemStack> reserved = new HashMap<>();
         final BitSet finished = new BitSet();
         int cursor;
+        boolean missing;
 
         Plan(ProjectorBlueprint blueprint, List<Cell> cells, ItemStack trigger, ChunkCoordinates controller,
             ExtendedFacing facing, NBTTagCompound pin, boolean dismantle) {
@@ -457,15 +560,52 @@ public final class ProjectorBuild {
                 Cell cell = cells.get(i);
                 if (!canEdit(player, cell.offset(), trigger)) break;
                 PlaceResult result = place(player, env, cell);
-                if (result != PlaceResult.ACCEPT && result != PlaceResult.ACCEPT_STOP && result != PlaceResult.SKIP)
+                if (result != PlaceResult.ACCEPT && result != PlaceResult.ACCEPT_STOP
+                    && (result != PlaceResult.SKIP || !accepts(cell, world))) {
+                    checkMissing(player, env, cell);
                     break;
-                if (result == PlaceResult.SKIP && !accepts(cell, world)) break;
+                }
                 if (result != PlaceResult.SKIP) changed++;
                 finished.set(i);
             }
             cursor = finished.nextClearBit(cursor);
             if (changed > 0 && pin == null && blueprint.probe() instanceof MTEEnhancedMultiBlockBase<?>machine)
                 machine.checkStructure(true, machine.getBaseMetaTileEntity());
+        }
+
+        private void checkMissing(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {
+            ChunkCoordinates p = cell.offset();
+            var choices = blueprint.choices(cell, player.worldObj, trigger, env);
+            Fluid fluid = cell.element() == null ? null
+                : HologramFluidPlacement.fluid(
+                    cell.element(),
+                    blueprint.probe(),
+                    player.worldObj,
+                    p.posX,
+                    p.posY,
+                    p.posZ,
+                    trigger,
+                    cell.environment(env));
+            String name;
+            if (fluid != null) {
+                if (ProjectorFluids.take(player, new FluidStack(fluid, 1000), true)) return;
+                name = fluidName(fluid);
+            } else {
+                if (choices == null || choices.getPredicate() == null) return;
+                IItemSource source = cell.element() == null ? IItemSource.fromPlayer(player) : env.getSource();
+                ItemStack allocation = reserved.get(cell);
+                if (source.takeOne(
+                    item -> choices.getPredicate()
+                        .test(item) && (allocation == null || same(item, allocation)),
+                    true) != null) return;
+                name = missingName(
+                    this,
+                    cell,
+                    allocation == null ? choices.getStacks() : java.util.Collections.singletonList(allocation));
+            }
+            missing = true;
+            if (name != null) reportMissing(player, name, 1);
+            else message(player, "paused");
         }
 
         boolean canReplaceTier(Cell cell, EntityPlayerMP player, AutoPlaceEnvironment env) {

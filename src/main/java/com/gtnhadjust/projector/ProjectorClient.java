@@ -72,9 +72,18 @@ public final class ProjectorClient {
 
     @SubscribeEvent
     public void onMouse(MouseEvent event) {
-        if (event.button != 1 || !event.buttonstate) return;
+        if (!event.buttonstate || event.button != 1 && event.button != 2) return;
         Minecraft mc = Minecraft.getMinecraft();
         ItemStack stack = held(mc);
+        if (event.button == 2) {
+            if (stack != null && mc.currentScreen == null
+                && !ProjectorItem.dismantling(stack)
+                && ProjectorBuild.aimedPin(mc.thePlayer, stack) >= 0) {
+                ProjectorRegistration.send(ProjectorRegistration.CLEAR_PIN, 0);
+                event.setCanceled(true);
+            }
+            return;
+        }
         if (stack == null || mc.currentScreen != null
             || ProjectorItem.dismantling(stack)
             || ProjectorItem.selected(stack, mc.thePlayer) == null) return;
@@ -126,6 +135,7 @@ public final class ProjectorClient {
                 ProjectorBuild.pinTrigger(stack, pin),
                 new ChunkCoordinates(pin.getInteger("x"), pin.getInteger("y"), pin.getInteger("z")),
                 pin.getInteger("rotation"),
+                pin.getInteger("corner"),
                 pin.getBoolean("mirror"),
                 true);
         }
@@ -138,8 +148,9 @@ public final class ProjectorClient {
                 selected,
                 ProjectorItem.trigger(stack),
                 ProjectorItem.anchor(hit),
+                ProjectorItem.facingPlayer(player, ProjectorItem.anchor(hit)),
                 ProjectorItem.data(stack)
-                    .getInteger("projectorRotation"),
+                    .getInteger("projectorCorner"),
                 ProjectorItem.mode(stack, "projectorMirror"),
                 false);
         }
@@ -170,7 +181,7 @@ public final class ProjectorClient {
             tess.startDrawingQuads();
             for (Preview preview : visible.values()) {
                 tess.setColorRGBA_F(preview.fixed ? 0.68F : 1F, 1F, 1F, preview.fixed ? 0.34F : 0.48F);
-                for (Ghost ghost : preview.blocks) ghost.draw(tess);
+                for (Ghost ghost : preview.blocks) ghost.draw(tess, x, y, z);
             }
             tess.draw();
             GL11.glDisable(GL11.GL_TEXTURE_2D);
@@ -191,7 +202,7 @@ public final class ProjectorClient {
     }
 
     private void preview(Map<String, Preview> visible, EntityPlayer player, ItemStack controller, ItemStack trigger,
-        ChunkCoordinates anchor, int rotation, boolean mirror, boolean fixed) {
+        ChunkCoordinates anchor, int rotation, int corner, boolean mirror, boolean fixed) {
         if (controller == null) return;
         String key = controller.getItemDamage() + ":"
             + trigger.getTagCompound()
@@ -200,6 +211,8 @@ public final class ProjectorClient {
             + ":"
             + rotation
             + ":"
+            + corner
+            + ":"
             + mirror
             + ":"
             + fixed;
@@ -207,7 +220,7 @@ public final class ProjectorClient {
         if (preview == null) {
             ProjectorBlueprint blueprint = ProjectorBlueprint.read(controller, trigger);
             if (blueprint == null) return;
-            var layout = blueprint.layout(anchor.posX, anchor.posY, anchor.posZ, rotation, mirror);
+            var layout = blueprint.layout(anchor.posX, anchor.posY, anchor.posZ, rotation, mirror, corner);
             List<Ghost> blocks = new ArrayList<>();
             AutoPlaceEnvironment env = AutoPlaceEnvironment
                 .fromLegacy((p, simulate, count) -> java.util.Collections.emptyMap(), player, c -> {});
@@ -230,6 +243,9 @@ public final class ProjectorClient {
                                 .getMetadata(choice.getItemDamage())));
                 }
             }
+            var occupied = new java.util.HashSet<ChunkCoordinates>();
+            for (Ghost ghost : blocks) occupied.add(ghost.p);
+            for (Ghost ghost : blocks) ghost.expose(occupied);
             preview = new Preview(layout, blocks, fixed);
         }
         visible.put(key, preview);
@@ -260,15 +276,29 @@ public final class ProjectorClient {
             this.meta = meta;
         }
 
-        void draw(Tessellator t) {
+        private int faces;
+
+        void expose(java.util.Set<ChunkCoordinates> occupied) {
+            for (int face = 0; face < 6; face++) {
+                var direction = net.minecraftforge.common.util.ForgeDirection.getOrientation(face);
+                if (!occupied.contains(
+                    new ChunkCoordinates(
+                        p.posX + direction.offsetX,
+                        p.posY + direction.offsetY,
+                        p.posZ + direction.offsetZ)))
+                    faces |= 1 << face;
+            }
+        }
+
+        void draw(Tessellator t, double eyeX, double eyeY, double eyeZ) {
             double x = p.posX + .002, y = p.posY + .002, z = p.posZ + .002;
             double a = x + .996, b = y + .996, c = z + .996;
-            face(t, 0, x, y, c, x, y, z, a, y, z, a, y, c);
-            face(t, 1, x, b, z, x, b, c, a, b, c, a, b, z);
-            face(t, 2, a, y, z, x, y, z, x, b, z, a, b, z);
-            face(t, 3, x, y, c, a, y, c, a, b, c, x, b, c);
-            face(t, 4, x, y, z, x, y, c, x, b, c, x, b, z);
-            face(t, 5, a, y, c, a, y, z, a, b, z, a, b, c);
+            if ((faces & (1 << 0)) != 0 && eyeY < y) face(t, 0, x, y, c, x, y, z, a, y, z, a, y, c);
+            if ((faces & (1 << 1)) != 0 && eyeY > b) face(t, 1, x, b, z, x, b, c, a, b, c, a, b, z);
+            if ((faces & (1 << 2)) != 0 && eyeZ < z) face(t, 2, a, y, z, x, y, z, x, b, z, a, b, z);
+            if ((faces & (1 << 3)) != 0 && eyeZ > c) face(t, 3, x, y, c, a, y, c, a, b, c, x, b, c);
+            if ((faces & (1 << 4)) != 0 && eyeX < x) face(t, 4, x, y, z, x, y, c, x, b, c, x, b, z);
+            if ((faces & (1 << 5)) != 0 && eyeX > a) face(t, 5, a, y, c, a, y, z, a, b, z, a, b, c);
         }
 
         private void face(Tessellator t, int side, double x, double y, double z, double a, double b, double c, double d,

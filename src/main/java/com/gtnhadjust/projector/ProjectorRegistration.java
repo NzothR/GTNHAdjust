@@ -30,7 +30,7 @@ import io.netty.buffer.ByteBuf;
 
 public final class ProjectorRegistration implements IGuiHandler {
 
-    static final int SELECT = 0, TOGGLE = 1, ROTATE = 2, PIN = 3;
+    static final int SELECT = 0, TOGGLE = 1, ROTATE = 2, PIN = 3, CLEAR_PIN = 4;
     static final String[] MODES = { "projectorDismantle", "projectorContinuous", "projectorReplace" };
     private static final ConcurrentLinkedQueue<Runnable> PENDING = new ConcurrentLinkedQueue<>();
     private static SimpleNetworkWrapper channel;
@@ -112,13 +112,17 @@ public final class ProjectorRegistration implements IGuiHandler {
             }
             case ROTATE -> {
                 if (command.value == 1) data.setBoolean("projectorMirror", !data.getBoolean("projectorMirror"));
-                else data.setInteger("projectorRotation", (data.getInteger("projectorRotation") + 1) & 3);
+                else data.setInteger("projectorCorner", (data.getInteger("projectorCorner") + 1) & 3);
             }
             case PIN -> {
                 if (ProjectorItem.dismantling(stack) || ProjectorItem.selected(stack, player) == null) return;
                 MovingObjectPosition hit = ProjectorItem.aim(player);
                 if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK)
                     ProjectorBuild.pin(player, stack, ProjectorItem.anchor(hit));
+            }
+            case CLEAR_PIN -> {
+                if (!ProjectorItem.dismantling(stack)) ProjectorBuild.clearAimedPin(player, stack);
+                return;
             }
             default -> {
                 return;

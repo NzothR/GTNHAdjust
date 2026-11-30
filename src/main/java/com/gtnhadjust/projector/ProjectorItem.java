@@ -84,6 +84,13 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         return data(stack).getTagList("projectorPins", 10);
     }
 
+    private static boolean hasPinsHere(ItemStack stack, int dimension) {
+        NBTTagList pinned = pins(stack);
+        for (int i = 0; i < pinned.tagCount(); i++) if (pinned.getCompoundTagAt(i)
+            .getInteger("dim") == dimension) return true;
+        return false;
+    }
+
     public static int setting(ItemStack stack, String channel, int fallback, int maximum) {
         if (!ChannelDataAccessor.hasSubChannel(stack, channel)) return fallback;
         return Math.max(1, Math.min(maximum, ChannelDataAccessor.getChannelData(stack, channel)));
@@ -108,15 +115,25 @@ public final class ProjectorItem extends ItemConstructableTrigger {
 
     static MovingObjectPosition aim(EntityPlayer player) {
         Vec3 look = player.getLookVec();
-        double eyeY = player.posY + player.getEyeHeight()
-            - (player.worldObj.isRemote ? player.getDefaultEyeHeight() : 0);
-        Vec3 from = Vec3.createVectorHelper(player.posX, eyeY, player.posZ);
+        Vec3 from = eye(player);
         return player.worldObj.func_147447_a(
             from,
             from.addVector(look.xCoord * 32, look.yCoord * 32, look.zCoord * 32),
             false,
             true,
             false);
+    }
+
+    static Vec3 eye(EntityPlayer player) {
+        double eyeY = player.posY + player.getEyeHeight()
+            - (player.worldObj.isRemote ? player.getDefaultEyeHeight() : 0);
+        return Vec3.createVectorHelper(player.posX, eyeY, player.posZ);
+    }
+
+    static int facingPlayer(EntityPlayer player, ChunkCoordinates anchor) {
+        double x = player.posX - anchor.posX - 0.5;
+        double z = player.posZ - anchor.posZ - 0.5;
+        return Math.abs(x) > Math.abs(z) ? (x > 0 ? 1 : 3) : (z > 0 ? 2 : 0);
     }
 
     static ChunkCoordinates anchor(MovingObjectPosition hit) {
@@ -178,7 +195,7 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         if (getMovingObjectPositionFromPlayer(world, player, false) != null) return stack;
         if (!player.isSneaking()) {
             if (!world.isRemote) player.openGui(GTNHAdjust.instance, 0, world, player.inventory.currentItem, 0, 0);
-        } else if (!dismantling(stack) && aim(player) == null && pins(stack).tagCount() > 0) {
+        } else if (!dismantling(stack) && aim(player) == null && hasPinsHere(stack, player.dimension)) {
             player.setItemInUse(stack, getMaxItemUseDuration(stack));
             if (player instanceof EntityPlayerMP server) ProjectorBuild.startPins(server, stack);
         }
