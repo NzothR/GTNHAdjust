@@ -40,6 +40,10 @@
 
 以上开关都在 `config/gtnhadjust-features.properties`，默认开启，修改后重启。联机时样板和二合一终端功能需两端按同一设置启用，NEI 显示、材料优选和书签功能按客户端配置生效。`terminalDebug` 与 `debug` 可分别打开终端和工具／结构诊断，默认关闭。
 
+## GTNR 无用之杖
+
+`offhandPickupFix` 默认开启。收集物品时只合并或填入常规物品栏的 36 格，副手槽保持原样。常规物品栏满时沿用 GTNR 的溢出处理。适用于 GTNH 2.9.2 的 GTNR 0.1.62 和 Backhand 1.8.18，联机时由服务端处理。修改开关后需重启对应端。
+
 ## 指定 NEI 页面
 
 `hideGtnlShimmerRecipes` 隐藏 GTNL 微光嬗变页面，`hideGtnrDisassemblerRecipes` 隐藏 GTNR 拆解机页面。两个开关可分别设置，只拦截客户端 NEI 显示处理器，实际配方和加工规则照常生效。兼容 GTNH 2.9.2 的 NEI 2.8.176-GTNH、GregTech 5.09.54.277、GTNR 0.1.62 和 GTNL `0.2.7-dev.dev-290.930.1+38b693dd`。

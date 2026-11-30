@@ -105,6 +105,8 @@ public class LateMixinsLoader implements ILateMixinLoader {
             if (gtnr && FeatureConfig.enabled("hideGtnrDisassemblerRecipes", true))
                 mixins.add("nei.HideGtnrDisassemblerRecipesMixin");
         }
+        if (gtnr && hasVersion("backhand", "1.8.18") && FeatureConfig.enabled("offhandPickupFix", true))
+            mixins.add("gtnr.UniversalWandOffhandPickupMixin");
         if (gtnr && hasVersion("cropsnh", "2.0.142") && FeatureConfig.enabled("cropBreeder", true)) {
             mixins.add("gtnr.CropBreedingRulesMixin");
             mixins.add("gtnr.LargeCropBreederMixin");
