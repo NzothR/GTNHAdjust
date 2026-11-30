@@ -1,0 +1,54 @@
+package com.gtnhadjust;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+import java.util.logging.Logger;
+
+import net.minecraft.launchwrapper.Launch;
+
+final class FeatureConfig {
+
+    private static Properties switches;
+
+    private FeatureConfig() {}
+
+    /** Reads once so the Mixin loader and mod initialization use the same startup settings. */
+    static synchronized boolean enabled(String key, boolean defaultValue) {
+        if (switches == null) switches = load();
+        return Boolean.parseBoolean(
+            switches.getProperty(key, Boolean.toString(defaultValue))
+                .trim());
+    }
+
+    private static Properties load() {
+        Path file = new File(Launch.minecraftHome, "config/gtnhadjust-features.properties").toPath();
+        Properties properties = new Properties();
+        try {
+            if (Files.notExists(file)) {
+                Files.createDirectories(file.getParent());
+                properties.setProperty("ysmuAnimatedArms", "true");
+                properties.setProperty("questAeRetrieval", "true");
+                properties.setProperty("questAeDebug", "false");
+                try (OutputStream output = Files.newOutputStream(file)) {
+                    properties.store(output, "GTNH Adjust feature switches. Restart after changing a switch.");
+                }
+            } else {
+                try (InputStream input = Files.newInputStream(file)) {
+                    properties.load(input);
+                }
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            Logger.getLogger("GTNHAdjust")
+                .warning("Could not read the feature switches: " + e);
+            properties.clear();
+            properties.setProperty("ysmuAnimatedArms", "false");
+            properties.setProperty("questAeRetrieval", "false");
+        }
+        return properties;
+    }
+}

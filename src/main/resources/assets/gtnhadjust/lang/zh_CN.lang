@@ -1,0 +1,3 @@
+gtnhadjust.quest.ae_detect=检索AE网络/交付
+gtnhadjust.quest.ae_unavailable=无法连接有电且拥有提取权限的无线AE网络，已仅检查背包。
+gtnhadjust.quest.ae_error=AE任务检索中断，请检查服务端日志。

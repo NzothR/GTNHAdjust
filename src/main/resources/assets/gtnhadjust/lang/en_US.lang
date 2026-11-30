@@ -1,0 +1,3 @@
+gtnhadjust.quest.ae_detect=Detect AE Network / Submit
+gtnhadjust.quest.ae_unavailable=No powered wireless AE network with extract permission is available; only inventories were checked.
+gtnhadjust.quest.ae_error=AE quest retrieval was interrupted; check the server log.

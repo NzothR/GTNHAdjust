@@ -1,3 +1,9 @@
 dependencies {
     compileOnly(files("ref/libs/gtnrlib-0.1.39.jar", "ref/libs/ysmu-3.1.jar"))
+    compileOnly(rfg.deobf(project.files("ref/libs/BetterQuesting-3.8.94-GTNH.jar")))
+    compileOnly(files(
+        "ref/libs/appliedenergistics2-rv3-beta-1104-GTNH.jar",
+        "ref/libs/gregtech-5.09.54.277.jar",
+        "ref/libs/BaublesExpanded-2.2.29-GTNH.jar"
+    ))
 }
