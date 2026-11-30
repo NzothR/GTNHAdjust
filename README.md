@@ -6,9 +6,9 @@
 
 使用 YSMU 自定义模型时，GTNRLib 的第一人称持物动画会渲染该模型的手臂。未选择模型或关闭 YSMU 自定义手臂时，沿用 GTNRLib 的原有渲染。
 
-这个功能只在客户端加载，适用于 YSMU 3.1、GTNRLib 0.1.39 和 UniMixins 0.3.1。客户端首次匹配这些模组时，会生成 `config/gtnhadjust-features.properties`，其中 `ysmuAnimatedArms` 默认开启。设为 `false` 并重启客户端即可同时停用两个注入。服务端无需安装 GTNH Adjust 来启用此功能。
+这个功能只在客户端加载，适用于 YSMU 3.1、GTNRLib 0.1.40 和 UniMixins 0.3.1。客户端首次匹配这些模组时，会生成 `config/gtnhadjust-features.properties`，其中 `ysmuAnimatedArms` 默认开启。设为 `false` 并重启客户端即可同时停用两个注入。服务端无需安装 GTNH Adjust 来启用此功能。
 
-构建所用的 GTNRLib 和 YSMU JAR 取自 GTNH 2.9.2 开发实例，分别放在 `ref/libs/gtnrlib-0.1.39.jar` 和 `ref/libs/ysmu-3.1.jar`。
+构建使用 GTNR 0.1.64 发布中的 `gtneverreset-0.1.64-dev.jar` 和 `gtnrlib-0.1.40-dev.jar`，以及 GTNH 2.9.2 开发实例中的 `ysmu-3.1.jar`，均放在 `ref/libs/`。
 
 ## BetterQuesting 无线 AE 任务检索
 
@@ -22,15 +22,15 @@
 
 `gtnrVirtualTools` 扩展电路、模具、刀具、模头和透镜目录，也包含 TST 白矮星锭模具。开启终端的「保留不消耗物品」后，NEI 导入会保留全部 NC 物品。新样板保存目录内外的 NC 身份，编码时从 ME 原料请求中移除这些项目。目录外工具需要实物或同网 PH 编程器可以提供对应电路，旧样板继续沿用原有格式。TST 恒星冶炼的特殊槽模具沿用机器本身的检查。
 
-兼容 GTNH 2.9.2 的 GTNR 0.1.62、GregTech 5.09.54.277 和 AE2 rv3-beta-1104-GTNH。TST 和 Programmable Hatches 存在时启用对应目录和电路支持。
+兼容 GTNH 2.9.2 的 GTNR 0.1.64、GregTech 5.09.54.277 和 AE2 rv3-beta-1104-GTNH。TST 和 Programmable Hatches 存在时启用对应目录和电路支持。
 
 ## GTNR 二合一无线终端
 
 `quickTerminal` 在 NEI 使用 GTNR 的 Shift 或 Alt 编码快捷操作时自动编码并上传，按去除颜色与样式代码的接口名匹配。需要开启 GTNR 的 NEI 自动填入接口搜索。找不到可写的目标时，编码后的样板留在终端。导入和编辑时保留加工样板的配方池，同时保存接口面板的本地偏好，刷新 NEI 背后的库存与可合成状态。
 
-`patternDeduplication` 按产物种类和 NBT 的集合检查重复样板，忽略产物顺序与数量。它随 `quickTerminal` 使用。兼容 GTNR 0.1.62、AE2 rv3-beta-1104-GTNH、GregTech 5.09.54.277 和 NEI 2.8.176-GTNH。
+`patternDeduplication` 按产物种类和 NBT 的集合检查重复样板，忽略产物顺序与数量。它随 `quickTerminal` 使用。兼容 GTNR 0.1.64、AE2 rv3-beta-1104-GTNH、GregTech 5.09.54.277 和 NEI 2.8.176-GTNH。
 
-临时兼容开关 `gtnrInterfaceOpenFix` 默认开启。使用 GTNR 0.1.62 和 AE2 rv3-beta-1104-GTNH 时，内嵌接口界面使用 GTNR 已有的接口容器，修复打开无线二合一终端时 AE2 初始化抛出类型转换异常的问题。内嵌界面初始化后恢复外层终端容器，让 AE2 的 GUI 同步包继续交给对应容器解码。修复仅在客户端加载，修改开关后重启客户端。
+GTNR 0.1.64 已修复直接打开无线二合一接口终端时的崩溃。
 
 ## NEI 材料查看与机器书签
 
@@ -42,15 +42,15 @@
 
 ## GTNR 无用之杖
 
-`offhandPickupFix` 默认开启。收集物品时只合并或填入常规物品栏的 36 格，副手槽保持原样。常规物品栏满时沿用 GTNR 的溢出处理。适用于 GTNH 2.9.2 的 GTNR 0.1.62 和 Backhand 1.8.18，联机时由服务端处理。修改开关后需重启对应端。
+`offhandPickupFix` 默认开启。收集物品时只合并或填入常规物品栏的 36 格，副手槽保持原样。常规物品栏满时沿用 GTNR 的溢出处理。适用于 GTNH 2.9.2 的 GTNR 0.1.64 和 Backhand 1.8.18，联机时由服务端处理。修改开关后需重启对应端。
 
 ## 指定 NEI 页面
 
-`hideGtnlShimmerRecipes` 隐藏 GTNL 微光嬗变页面，`hideGtnrDisassemblerRecipes` 隐藏 GTNR 拆解机页面。两个开关可分别设置，只拦截客户端 NEI 显示处理器，实际配方和加工规则照常生效。兼容 GTNH 2.9.2 的 NEI 2.8.176-GTNH、GregTech 5.09.54.277、GTNR 0.1.62 和 GTNL `0.2.7-dev.dev-290.930.1+38b693dd`。
+`hideGtnlShimmerRecipes` 隐藏 GTNL 微光嬗变页面，`hideGtnrDisassemblerRecipes` 隐藏 GTNR 拆解机页面。两个开关可分别设置，只拦截客户端 NEI 显示处理器，实际配方和加工规则照常生效。兼容 GTNH 2.9.2 的 NEI 2.8.176-GTNH、GregTech 5.09.54.277、GTNR 0.1.64 和 GTNL `0.2.7-dev.dev-290.930.1+38b693dd`。
 
 ## 作物机器
 
-`cropBreeder` 调整 GTNR 大型作物杂交机。杂交等级 1–5 的最低供电依次为 ULV、LV、MV、HV、EV，基础耗电为每并行 8 EU/t，每升两级供电电压并行上限翻倍。新归档和杂交产出使用已分析的 31/31/31 属性，已有档案保留原值。兼容 GTNR 0.1.62 与 CropsNH 2.0.142。
+`cropBreeder` 调整 GTNR 大型作物杂交机。杂交等级 1–5 的最低供电依次为 ULV、LV、MV、HV、EV，基础耗电为每并行 8 EU/t，每升两级供电电压并行上限翻倍。新归档和杂交产出使用已分析的 31/31/31 属性，已有档案保留原值。兼容 GTNR 0.1.64 与 CropsNH 2.0.142。
 
 `steamGreenhouse` 启用 GTNL 蒸汽温室的容量设置。`config/gtnhadjust.cfg` 的 `gtnl.steamGreenhouseMaxSeeds` 接受 1–64，默认 64。实际容量以服务端配置为准，客户端种子插入槽和剩余容量使用同步值。兼容 GTNL `0.2.7-dev.dev-290.930.1+38b693dd` 与 CropsNH 2.0.142。
 

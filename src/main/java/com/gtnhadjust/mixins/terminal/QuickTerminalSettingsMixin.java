@@ -5,7 +5,6 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 import net.minecraft.client.gui.GuiButton;
-import net.minecraft.inventory.Container;
 import net.minecraft.launchwrapper.Launch;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,7 +34,7 @@ public abstract class QuickTerminalSettingsMixin {
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void gtnhadjust$restore(Container container, CallbackInfo ci) {
+    private void gtnhadjust$restore(CallbackInfo ci) {
         Properties p = InterfaceTerminalPreferences.read(gtnhadjust$preferencesPath());
         InterfaceTerminalSettingsAccessor state = (InterfaceTerminalSettingsAccessor) this;
         state.gtnhadjust$setAssemblers(InterfaceTerminalPreferences.bool(p, "assemblersOnly", false));

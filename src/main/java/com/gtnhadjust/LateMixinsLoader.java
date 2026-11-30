@@ -33,7 +33,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         if (client && loadedMods.contains("gtnrlib")
             && loadedMods.contains("ysmu")
-            && hasVersion("gtnrlib", "0.1.39")
+            && hasVersion("gtnrlib", "0.1.40")
             && hasVersion("ysmu", "3.1")
             && FeatureConfig.enabled("ysmuAnimatedArms", true)) {
             mixins.add("animation.YsmuHandTransformMixin");
@@ -49,13 +49,6 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("gtnr.RequiredToolsMixin");
             mixins.add("gtnr.JointFactoryToolsMixin");
             if (client && nei) mixins.add("gtnr.NonConsumedImportMixin");
-        }
-        if (client && hasVersion("gtneverreset", "0.1.62")
-            && hasVersion("appliedenergistics2", "rv3-beta-1104-GTNH")
-            && FeatureConfig.enabled("gtnrInterfaceOpenFix", true)) {
-            mixins.add("terminal.QuickTerminalInterfaceDelegateAccessor");
-            mixins.add("terminal.QuickTerminalEmbeddedContainerMixin");
-            mixins.add("terminal.QuickTerminalEmbeddedInitMixin");
         }
         boolean quickTerminal = quickTerminalEnabled();
         boolean presence = client && nei
@@ -98,7 +91,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("terminal.BookmarkMachineKeysMixin");
             mixins.add("terminal.BookmarkStructureCaptureMixin");
         }
-        boolean gtnr = hasVersion("gtneverreset", "0.1.62");
+        boolean gtnr = hasVersion("gtneverreset", "0.1.64");
         if (client && nei && hasVersion("gregtech", "5.09.54.277")) {
             if (hasVersion("sciencenotleisure", GTNL_VERSION) && FeatureConfig.enabled("hideGtnlShimmerRecipes", true))
                 mixins.add("nei.HideGtnlShimmerRecipesMixin");
@@ -155,7 +148,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
     }
 
     private static boolean terminalDependencies() {
-        return hasVersion("gtneverreset", "0.1.62") && hasVersion("appliedenergistics2", "rv3-beta-1104-GTNH")
+        return hasVersion("gtneverreset", "0.1.64") && hasVersion("appliedenergistics2", "rv3-beta-1104-GTNH")
             && hasVersion("gregtech", "5.09.54.277");
     }
 

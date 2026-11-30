@@ -1,5 +1,5 @@
 dependencies {
-    compileOnly(files("ref/libs/gtnrlib-0.1.39.jar", "ref/libs/ysmu-3.1.jar"))
+    compileOnly(files("ref/libs/gtnrlib-0.1.40-dev.jar", "ref/libs/ysmu-3.1.jar"))
     compileOnly(rfg.deobf(project.files("ref/libs/BetterQuesting-3.8.94-GTNH.jar")))
     compileOnly(files(
         "ref/libs/appliedenergistics2-rv3-beta-1104-GTNH.jar",
@@ -10,7 +10,7 @@ dependencies {
 
 dependencies {
     compileOnly(files(
-        "ref/libs/gtneverreset-0.1.62.jar",
+        "ref/libs/gtneverreset-0.1.64-dev.jar",
         "ref/libs/ae2fc-1.6.0-gtnh.jar",
         "ref/libs/modularui2-2.3.97-1.7.10.jar",
         "ref/libs/gtnhlib-0.11.58.jar",
