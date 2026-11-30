@@ -30,6 +30,8 @@
 
 `patternDeduplication` 按产物种类和 NBT 的集合检查重复样板，忽略产物顺序与数量。它随 `quickTerminal` 使用。兼容 GTNR 0.1.62、AE2 rv3-beta-1104-GTNH、GregTech 5.09.54.277 和 NEI 2.8.176-GTNH。
 
+临时兼容开关 `gtnrInterfaceOpenFix` 默认开启。使用 GTNR 0.1.62 和 AE2 rv3-beta-1104-GTNH 时，内嵌接口界面使用 GTNR 已有的接口容器，修复打开无线二合一终端时 AE2 初始化抛出类型转换异常的问题。修复仅在客户端加载，修改开关后重启客户端。
+
 ## NEI 材料查看与机器书签
 
 `terminalNeiAlwaysShowPresence` 在通过 GTNR 终端查看配方时，把库存和缺失标记放到材料右上角，可合成样板标记放在左上角，给底部数量留出空间。需要 NEI 2.8.176-GTNH 和 NotEnoughEnergistics 1.8.0。`terminalSmartIngredients` 在启用 `quickTerminal` 后按收藏、电路和 AE 网络可用状态优先选择实际可用的配方材料。

@@ -50,6 +50,12 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("gtnr.JointFactoryToolsMixin");
             if (client && nei) mixins.add("gtnr.NonConsumedImportMixin");
         }
+        if (client && hasVersion("gtneverreset", "0.1.62")
+            && hasVersion("appliedenergistics2", "rv3-beta-1104-GTNH")
+            && FeatureConfig.enabled("gtnrInterfaceOpenFix", true)) {
+            mixins.add("terminal.QuickTerminalInterfaceDelegateAccessor");
+            mixins.add("terminal.QuickTerminalEmbeddedContainerMixin");
+        }
         boolean quickTerminal = quickTerminalEnabled();
         boolean presence = client && nei
             && nee
