@@ -7,3 +7,18 @@ dependencies {
         "ref/libs/BaublesExpanded-2.2.29-GTNH.jar"
     ))
 }
+
+dependencies {
+    compileOnly(files(
+        "ref/libs/gtneverreset-0.1.62.jar",
+        "ref/libs/ae2fc-1.6.0-gtnh.jar",
+        "ref/libs/structurelib-1.4.47.jar",
+        "ref/libs/modularui2-2.3.97-1.7.10.jar",
+        "ref/libs/gtnhlib-0.11.58.jar"
+    ))
+    compileOnly(rfg.deobf(project.files(
+        "ref/libs/NotEnoughItems-2.8.176-GTNH.jar",
+        "ref/libs/NotEnoughEnergistics-1.8.0.jar",
+        "ref/libs/CodeChickenCore-1.4.24.jar"
+    )))
+}

@@ -13,6 +13,9 @@ import net.minecraft.launchwrapper.Launch;
 
 final class FeatureConfig {
 
+    private static final String[] DEFAULT_ON = { "ysmuAnimatedArms", "questAeRetrieval", "gtnrVirtualTools",
+        "quickTerminal", "patternDeduplication", "terminalSmartIngredients", "terminalNeiAlwaysShowPresence",
+        "bookmarkMachineGroups" };
     private static Properties switches;
 
     private FeatureConfig() {}
@@ -31,8 +34,9 @@ final class FeatureConfig {
         try {
             if (Files.notExists(file)) {
                 Files.createDirectories(file.getParent());
-                properties.setProperty("ysmuAnimatedArms", "true");
-                properties.setProperty("questAeRetrieval", "true");
+                for (String key : DEFAULT_ON) properties.setProperty(key, "true");
+                properties.setProperty("terminalDebug", "false");
+                properties.setProperty("debug", "false");
                 properties.setProperty("questAeDebug", "false");
                 try (OutputStream output = Files.newOutputStream(file)) {
                     properties.store(output, "GTNH Adjust feature switches. Restart after changing a switch.");
@@ -46,8 +50,7 @@ final class FeatureConfig {
             Logger.getLogger("GTNHAdjust")
                 .warning("Could not read the feature switches: " + e);
             properties.clear();
-            properties.setProperty("ysmuAnimatedArms", "false");
-            properties.setProperty("questAeRetrieval", "false");
+            for (String key : DEFAULT_ON) properties.setProperty(key, "false");
         }
         return properties;
     }

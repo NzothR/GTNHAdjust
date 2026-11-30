@@ -17,3 +17,23 @@
 支持 GTNH 2.9.2 中的 BetterQuesting 3.8.94-GTNH（含 Standard Expansion）、AE2 rv3-beta-1104-GTNH 和 GregTech 5.09.54.277。联机时客户端和服务端均需安装 GTNH Adjust，并在 `config/gtnhadjust-features.properties` 中使用相同的 `questAeRetrieval` 设置。它默认开启，修改后重启对应端。需要查询无线连接和提取诊断时，可在服务端配置 `questAeDebug=true` 并重启，默认关闭。
 
 新增编译依赖来自 GTNH 2.9.2 开发实例，版本见 `dependencies.gradle`，JAR 放在 `ref/libs/`。
+
+## GTNR 样板与跨配方总成
+
+`gtnrVirtualTools` 扩展电路、模具、刀具、模头和透镜目录，也包含 TST 白矮星锭模具。开启终端的「保留不消耗物品」后，NEI 导入会保留全部 NC 物品。新样板保存目录内外的 NC 身份，编码时从 ME 原料请求中移除这些项目。目录外工具需要实物或同网 PH 编程器可以提供对应电路，旧样板继续沿用原有格式。TST 恒星冶炼的特殊槽模具沿用机器本身的检查。
+
+兼容 GTNH 2.9.2 的 GTNR 0.1.62、GregTech 5.09.54.277 和 AE2 rv3-beta-1104-GTNH。TST 和 Programmable Hatches 存在时启用对应目录和电路支持。
+
+## GTNR 二合一无线终端
+
+`quickTerminal` 在 NEI 使用 GTNR 的 Shift 或 Alt 编码快捷操作时自动编码并上传，按去除颜色与样式代码的接口名匹配。需要开启 GTNR 的 NEI 自动填入接口搜索。找不到可写的目标时，编码后的样板留在终端。导入和编辑时保留加工样板的配方池，同时保存接口面板的本地偏好，刷新 NEI 背后的库存与可合成状态。
+
+`patternDeduplication` 按产物种类和 NBT 的集合检查重复样板，忽略产物顺序与数量。它随 `quickTerminal` 使用。兼容 GTNR 0.1.62、AE2 rv3-beta-1104-GTNH、GregTech 5.09.54.277 和 NEI 2.8.176-GTNH。
+
+## NEI 材料查看与机器书签
+
+`terminalNeiAlwaysShowPresence` 在通过 GTNR 终端查看配方时，把库存和缺失标记放到材料右上角，可合成样板标记放在左上角，给底部数量留出空间。需要 NEI 2.8.176-GTNH 和 NotEnoughEnergistics 1.8.0。`terminalSmartIngredients` 在启用 `quickTerminal` 后按收藏、电路和 AE 网络可用状态优先选择实际可用的配方材料。
+
+`bookmarkMachineGroups` 在 NEI 书签组左侧竖线上按 **V**，按实际结构的水平短边、长边、高度和名称排序，无法测量的主机单独成组。按 **Shift+V** 按共同配方池建组，同一主机可进入多个组。需要 NEI 2.8.176-GTNH 和 GregTech 5.09.54.277。
+
+以上开关都在 `config/gtnhadjust-features.properties`，默认开启，修改后重启。联机时样板和二合一终端功能需两端按同一设置启用，NEI 显示、材料优选和书签功能按客户端配置生效。`terminalDebug` 与 `debug` 可分别打开终端和工具／结构诊断，默认关闭。
