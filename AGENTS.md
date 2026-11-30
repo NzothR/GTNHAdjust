@@ -1,10 +1,10 @@
 # 开发约定
 
 - 优先读取skill文件夹里的各个SKILL文件，按其要求输出
-- 以 GTNH 2.9.0 稳定版为当前开发基线；新增模组依赖时参照该版本清单及 `ref/GT-Never-Reset`，避免混用版本。
-- 开发和构建使用 Java 25，本机 JDK 位于 `D:\CustomLib\zulu25.28.85-ca-jdk25.0.0-win_x64`；系统 `JAVA_HOME` 不代表开发版本。IDEA 可用，但必要时需自行查找其安装位置。
-- 本机游戏实例为 `D:\Game\PrismLauncher-Windows-MinGW-w64-Portable-11.1.1\instances\GT_New_Horizons_2.9.0_Java_17-26\.minecraft`。未经用户事先同意，不修改项目目录以外的文件或文件夹；申请时说明范围和作用。
-- 本机服务端实例为 `D:\Game\MinecraftServer\GT_New_Horizons_2.9.0_Server_Java_17-26`；只读检查日志及配置可以直接进行，修改仍须事先说明并获用户同意。
+- 以 GTNH 2.9.2 稳定版为当前开发基线；新增模组依赖时参照该版本清单及 `ref/GT-Never-Reset`，避免混用版本。
+- 开发和构建使用 Java 25，按当前操作系统选择下表中的 JDK 和游戏实例路径。Windows 和 Linux 分别使用各自的 PrismLauncher 客户端，服务端指向同一个实例。系统 `JAVA_HOME` 不代表开发版本。IDEA 可用，但必要时需自行查找其安装位置。
+- 未经用户事先同意，不修改项目目录以外的文件或文件夹；申请时说明范围和作用。
+- 服务端实例的日志及配置可直接只读检查，修改仍须事先说明并获用户同意。
 - 参考源码放在 `ref/`，不提交到 Git。Git 提交遵循 Conventional Commits。
 - 仅在新增功能、新 Mixin、修改 Mixin 或新增内容时递增模组补丁版本号；普通调整及纯文档更新不递增。
 - 新增机器及其专属结构和配方放在 `com.gtnhadjust.machine` 下按机器分类；Mixin 放在 `com.gtnhadjust.mixins` 下，独立配方调整放在 `com.gtnhadjust.recipe`。保持单模组、现有机器注册名和 ID、配方池名称及资源路径的存档兼容性。
@@ -22,3 +22,11 @@
 - 停下来的时候，指出是哪个档案哪一段让你停，把原文贴出来。
 - 用短段落回答，每段讲一个重点，用平常说话的字和明确的动词。只有内容真的并列时才用列表，不要嵌套列表。
 - 不要用 delve、foster、leverage、it's worth noting、importantly、Bottom line。不要写「X 而不是 Y」的对比句。
+
+## 本机路径
+
+| 用途 | Windows | Linux |
+| --- | --- | --- |
+| Java 25 JDK | `D:\CustomLib\zulu25.28.85-ca-jdk25.0.0-win_x64` | `/home/nzoth/CustomLib/Java/zulu25.38.201-ca-jdk25.0.5.1-linux_x64/` |
+| 客户端实例 | `D:\Game\PrismLauncher-Windows-MinGW-w64-Portable-11.1.1\instances\GT_New_Horizons_2.9.0_Java_17-26\.minecraft` | `/home/nzoth/LinuxGame/PrismLauncher-Linux-Qt6-Portable-11.1.1/instances/GT_New_Horizons_2.9.2_Java_17-26/.minecraft/` |
+| 服务端实例 | `D:\Game\MinecraftServer\GT_New_Horizons_2.9.0_Server_Java_17-26` | `/mnt/windows/D/Game/MinecraftServer/GT_New_Horizons_2.9.2_Server_Java_17-26/` |
