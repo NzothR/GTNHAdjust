@@ -55,6 +55,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && FeatureConfig.enabled("gtnrInterfaceOpenFix", true)) {
             mixins.add("terminal.QuickTerminalInterfaceDelegateAccessor");
             mixins.add("terminal.QuickTerminalEmbeddedContainerMixin");
+            mixins.add("terminal.QuickTerminalEmbeddedInitMixin");
         }
         boolean quickTerminal = quickTerminalEnabled();
         boolean presence = client && nei
