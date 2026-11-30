@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,9 +14,11 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.oredict.OreDictionary;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -35,6 +38,7 @@ import appeng.api.networking.security.PlayerSource;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.data.IItemList;
 import appeng.helpers.WirelessTerminalGuiObject;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
@@ -99,44 +103,27 @@ public final class QuestAeDetector {
 
     private static void runNetwork(TaskRetrieval task, ParticipantInfo info, TaskRetrieval.Detector detector,
         Access a) {
-        Set<IAEItemStack> seen = new HashSet<>();
-        for (BigItemStack required : task.requiredItems) {
-            List<ItemStack> candidates = new ArrayList<>();
-            candidates.add(required.getBaseStack());
-            if (required.hasOreDict()) Collections.addAll(
-                candidates,
-                required.getOreIngredient()
-                    .getMatchingStacks());
-            for (ItemStack candidate : candidates) {
-                IAEItemStack key = AEItemStack.create(candidate);
-                if (key == null) continue;
-                for (IAEItemStack found : new ArrayList<>(
-                    a.items.getStorageList()
-                        .findFuzzy(key, FuzzyMode.IGNORE_ALL))) {
-                    if (found == null || found.getStackSize() <= 0 || !seen.add(found.copy())) continue;
-                    IAEItemStack simulated = a.items.extractItems(
-                        found.copy()
-                            .setStackSize(Integer.MAX_VALUE),
-                        Actionable.SIMULATE,
-                        a.source);
-                    if (simulated == null || simulated.getStackSize() <= 0) continue;
-                    ItemStack stack = simulated.getItemStack();
-                    if (stack == null) continue;
-                    stack.stackSize = (int) Math.min(Integer.MAX_VALUE, simulated.getStackSize());
-                    detector.run(stack, amount -> {
-                        IAEItemStack extracted = a.items.extractItems(
-                            found.copy()
-                                .setStackSize(Math.min(amount, stack.stackSize)),
-                            Actionable.MODULATE,
-                            a.source);
-                        ItemStack result = stack.copy();
-                        result.stackSize = extracted == null ? 0
-                            : (int) Math.min(Integer.MAX_VALUE, extracted.getStackSize());
-                        stack.stackSize -= result.stackSize;
-                        return result;
-                    }, info.UUID);
-                }
-            }
+        for (IAEItemStack found : findNetworkItems(task, a.items.getStorageList())) {
+            IAEItemStack simulated = a.items.extractItems(
+                found.copy()
+                    .setStackSize(Integer.MAX_VALUE),
+                Actionable.SIMULATE,
+                a.source);
+            if (simulated == null || simulated.getStackSize() <= 0) continue;
+            ItemStack stack = simulated.getItemStack();
+            if (stack == null) continue;
+            stack.stackSize = (int) Math.min(Integer.MAX_VALUE, simulated.getStackSize());
+            detector.run(stack, amount -> {
+                IAEItemStack extracted = a.items.extractItems(
+                    found.copy()
+                        .setStackSize(Math.min(amount, stack.stackSize)),
+                    Actionable.MODULATE,
+                    a.source);
+                ItemStack result = stack.copy();
+                result.stackSize = extracted == null ? 0 : (int) Math.min(Integer.MAX_VALUE, extracted.getStackSize());
+                stack.stackSize -= result.stackSize;
+                return result;
+            }, info.UUID);
         }
         Map<IAEFluidStack, Long> remaining = new HashMap<>();
         for (BigItemStack required : task.requiredItems) {
@@ -195,6 +182,35 @@ public final class QuestAeDetector {
             }
             remaining.put(key, Math.max(0, available - used * fluid.amount));
         }
+    }
+
+    private static Set<IAEItemStack> findNetworkItems(TaskRetrieval task, IItemList<IAEItemStack> storage) {
+        Set<IAEItemStack> matches = new LinkedHashSet<>();
+        Set<Item> wildcardItems = new HashSet<>();
+        for (BigItemStack required : task.requiredItems) {
+            List<ItemStack> candidates = new ArrayList<>();
+            candidates.add(required.getBaseStack());
+            // BetterQuesting expands wildcard variants via the client-only creative inventory.
+            if (!required.getOreDict()
+                .isEmpty()) candidates.addAll(OreDictionary.getOres(required.getOreDict(), false));
+            for (ItemStack candidate : candidates) {
+                if (candidate.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
+                    wildcardItems.add(candidate.getItem());
+                    continue;
+                }
+                IAEItemStack key = AEItemStack.create(candidate);
+                if (key == null) continue;
+                for (IAEItemStack found : storage.findFuzzy(key, FuzzyMode.IGNORE_ALL)) {
+                    if (found.getStackSize() > 0) matches.add(found.copy());
+                }
+            }
+        }
+        if (!wildcardItems.isEmpty()) {
+            for (IAEItemStack found : storage) {
+                if (found.getStackSize() > 0 && wildcardItems.contains(found.getItem())) matches.add(found.copy());
+            }
+        }
+        return matches;
     }
 
     private static Access findAccess(EntityPlayerMP player) {
