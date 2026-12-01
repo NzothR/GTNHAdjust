@@ -238,12 +238,19 @@ public final class ProjectorBlueprint {
         }
     }
 
+    public static boolean capture(MTEEnhancedMultiBlockBase<?> machine, String piece, int a, int b, int c) {
+        return CAPTURE.get() != null && capture(machine.getStructureDefinition(), piece, a, b, c);
+    }
+
+    public static boolean isCapturing() {
+        return CAPTURE.get() != null;
+    }
+
     /** Reads the same navigation steps used by StructureLib, without visiting or changing the world. */
     @SuppressWarnings("unchecked")
-    public static boolean capture(MTEEnhancedMultiBlockBase<?> machine, String piece, int a, int b, int c) {
+    public static boolean capture(IStructureDefinition<?> definition, String piece, int a, int b, int c) {
         Map<ChunkCoordinates, PieceCell> shape = CAPTURE.get();
         if (shape == null) return false;
-        IStructureDefinition<?> definition = machine.getStructureDefinition();
         int x = -a, y = -b, z = -c;
         int[] base = { a, b, c };
         for (IStructureElement<?> element : definition.getStructureFor(piece)) {

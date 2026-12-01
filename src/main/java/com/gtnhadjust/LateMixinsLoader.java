@@ -110,6 +110,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         if (projectorEnabled()) {
             mixins.add("projector.ProjectorStructureCaptureMixin");
+            mixins.add("projector.ProjectorWrapperCaptureMixin");
             mixins.add("projector.ProjectorHintCaptureMixin");
             mixins.add("projector.ProjectorPlacementEnvironment");
             mixins.add("structurelib.HologramConstructMixin");

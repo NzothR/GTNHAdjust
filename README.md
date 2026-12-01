@@ -68,4 +68,4 @@ GTNR 0.1.64 已修复直接打开无线二合一接口终端时的崩溃。
 
 搭建与拆除共用 `config/gtnhadjust.cfg` 的 `projector` 设置。默认每批 1 层、1024 个方块，间隔 20 tick。所有已固定结构在同一批次施工，每个结构分别使用完整的层数与方块上限。每批选中的层先放普通方块再放流体，拆除时先移走流体。信道 `xy_build_layers`、`xy_build_blocks` 和 `xy_build_interval` 可分别覆盖这三个值。瞄准距离由两端的 `projector.previewReach` 设置，默认 16 格，范围 1–64，可用 `xy_preview_reach` 信道覆盖。配置修改后重启。`betterProjector` 在 `config/gtnhadjust-features.properties` 默认开启，联机需两端安装同版本并重启。
 
-当前目标为 GTNH 2.9.2、StructureLib 1.4.47 和 GregTech 5.09.54.277。新放置流程读取使用 StructureLib 结构定义的 GT 多方块主机。无法读取放置定义的机器可取消选择后使用已有主机上的原版投影仪交互。
+当前目标为 GTNH 2.9.2、StructureLib 1.4.47 和 GregTech 5.09.54.277。新放置流程读取使用 StructureLib 结构定义的 GT 多方块主机，也支持经 GregTech `StructureWrapper` 构造的机器，例如 Matter Manipulator 0.1.77-GTNH 的量子上行链路。无法读取放置定义的机器可取消选择后使用已有主机上的原版投影仪交互。
