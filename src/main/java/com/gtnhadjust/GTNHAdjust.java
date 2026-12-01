@@ -11,8 +11,10 @@ import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.projector.ProjectorRegistration;
 import com.gtnhadjust.quest.QuestAeNetwork;
+import com.gtnhadjust.recipe.CarpenterRecipes;
 import com.gtnhadjust.terminal.TerminalNotifications;
 
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
@@ -23,7 +25,7 @@ import cpw.mods.fml.common.event.FMLServerStoppedEvent;
     name = "GTNH Adjust",
     version = Tags.VERSION,
     acceptableRemoteVersions = "*",
-    dependencies = "after:structurelib;after:gregtech;after:gtneverreset")
+    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry")
 public class GTNHAdjust {
 
     @Mod.Instance("gtnhadjust")
@@ -100,9 +102,13 @@ public class GTNHAdjust {
         if (riftBracelet) BraceletNetwork.stop();
     }
 
-    /** Schedules recipes once both source maps are ready to finish loading. */
+    /** Registers recipes after the modpack has initialized its items and recipe maps. */
     @Mod.EventHandler
     public void loadComplete(FMLLoadCompleteEvent event) {
+        if (Loader.isModLoaded("Forestry") && LateMixinsLoader.hasVersion("gregtech", "5.09.54.277")
+            && FeatureConfig.enabled("carpenterRecipes", true)) {
+            CarpenterRecipes.register();
+        }
         if (mineralIntegrator) MineralIntegrator.scheduleRecipes();
     }
 }

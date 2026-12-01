@@ -17,7 +17,7 @@ final class FeatureConfig {
         "quickTerminal", "patternDeduplication", "terminalSmartIngredients", "terminalNeiAlwaysShowPresence",
         "terminalNeiCraftShortcut", "bookmarkMachineGroups", "hideGtnlShimmerRecipes", "hideGtnrDisassemblerRecipes",
         "cropBreeder", "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
-        "jointFactoryAlloyMixing", "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking" };
+        "jointFactoryAlloyMixing", "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes" };
     private static Properties switches;
 
     private FeatureConfig() {}

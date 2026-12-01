@@ -113,3 +113,9 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 模板兼容 GTNL 的有线多安能源仓和 NHU 1.7.0 的有线多安能源仓，两款模组新增的无线多安版本不会被接受。两款模组均为可选，缺少时仍可使用 GregTech 原有模板。
 
 适用于 GTNH 2.9.2 和 Libertas `v1.1.3-2.9.2`。联机时两端在 `config/gtnhadjust-features.properties` 使用相同的 `libertasWirelessTemplateStacking` 设置，默认开启，修改后重启两端。已有控制中心在区块加载后重新发布规格，原有绑定继续使用。构建使用 `ref/libs/libertas-v1.1.3-2.9.2.jar`。
+
+## 木工机静态配方
+
+将静态清单中的 Forestry 木工机配方及带外观 NBT 的农场方块配方加入 GregTech 组装机，原木工机配方仍可使用。
+
+适用于 GTNH 2.9.2、Forestry 4.11.42 和 GregTech 5.09.54.277。`config/gtnhadjust-features.properties` 中的 `carpenterRecipes` 默认开启，联机时两端使用相同设置，修改后重启两端。
