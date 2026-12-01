@@ -28,8 +28,11 @@ import com.gtnewhorizon.structurelib.structure.IStructureElementNoPlacement;
 import com.gtnewhorizon.structurelib.structure.StructureUtility;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
+import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.common.blocks.ItemMachines;
+import gregtech.common.tileentities.machines.IDualInputHatch;
 
 public final class ProjectorBlueprint {
 
@@ -389,17 +392,20 @@ public final class ProjectorBlueprint {
             .getBlocksToPlace(probe, world, p.posX, p.posY, p.posZ, trigger, cell.environment(env));
     }
 
+    /** Installed hatches use the position's structure check rather than its auto-placement quota. */
     boolean accepts(Cell cell, World world, ItemStack trigger, ExtendedFacing facing) {
         ChunkCoordinates p = cell.offset();
         if (cell.element() == null) {
-            return world.getTileEntity(
-                p.posX,
-                p.posY,
-                p.posZ) instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity tile
+            return world.getTileEntity(p.posX, p.posY, p.posZ) instanceof IGregTechTileEntity tile
                 && tile.getMetaTileEntity() instanceof MTEEnhancedMultiBlockBase<?>machine
                 && machine.getStackForm(1)
                     .isItemEqual(controller)
                 && machine.getExtendedFacing() == facing;
+        }
+        if (world.getTileEntity(p.posX, p.posY, p.posZ) instanceof IGregTechTileEntity tile) {
+            IMetaTileEntity meta = tile.getMetaTileEntity();
+            if (meta instanceof MTEHatch || meta instanceof IDualInputHatch) return cell.element()
+                .check(probe, world, p.posX, p.posY, p.posZ);
         }
         return cell.element()
             .couldBeValid(probe, world, p.posX, p.posY, p.posZ, trigger)
