@@ -114,9 +114,8 @@ public final class ProjectorRegistration implements IGuiHandler {
         NBTTagCompound data = ProjectorItem.data(stack);
         switch (command.type) {
             case SELECT -> {
-                if (command.value < 0) data.removeTag("projectorController");
-                else if (ProjectorItem.controller(player, command.value) != null)
-                    data.setInteger("projectorController", command.value);
+                if (command.value >= 0 && ProjectorItem.controller(player, command.value) == null) return;
+                ProjectorItem.selectController(stack, command.value);
             }
             case TOGGLE -> {
                 if (command.value < 0 || command.value >= MODES.length) return;
@@ -126,6 +125,9 @@ public final class ProjectorRegistration implements IGuiHandler {
                     .unsetChannelData(stack, "dismantle");
             }
             case ROTATE -> {
+                ItemStack controller = ProjectorItem.selected(stack, player);
+                if (controller == null || ProjectorItem.dismantling(stack)
+                    || !ProjectorBuild.hasPreviewCapacity(player, controller)) return;
                 switch (command.value) {
                     case 0 -> data.setInteger("projectorYaw", (ProjectorItem.yaw(stack) + 1) & 3);
                     case 1 -> data.setBoolean("projectorMirror", !data.getBoolean("projectorMirror"));

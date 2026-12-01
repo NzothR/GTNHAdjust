@@ -71,7 +71,9 @@ public final class ProjectorClient {
         while (ROTATE.isPressed()) {
             Minecraft mc = Minecraft.getMinecraft();
             ItemStack stack = held(mc);
-            if (stack != null && mc.currentScreen == null && !ProjectorItem.dismantling(stack))
+            if (stack != null && mc.currentScreen == null
+                && !ProjectorItem.dismantling(stack)
+                && ProjectorItem.selected(stack, mc.thePlayer) != null)
                 ProjectorRegistration.send(
                     ProjectorRegistration.ROTATE,
                     (Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU)) ? 1

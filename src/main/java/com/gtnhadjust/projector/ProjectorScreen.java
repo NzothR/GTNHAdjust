@@ -173,10 +173,7 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
                 int id = controllers.get(i)
                     .getItemDamage();
                 selected = selected == id ? -1 : id;
-                if (selected < 0) ProjectorItem.data(projector)
-                    .removeTag("projectorController");
-                else ProjectorItem.data(projector)
-                    .setInteger("projectorController", selected);
+                ProjectorItem.selectController(projector, selected);
                 ProjectorRegistration.send(ProjectorRegistration.SELECT, selected);
                 channelScroll = 0;
                 rebuildChannels();

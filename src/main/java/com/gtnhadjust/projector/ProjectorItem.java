@@ -51,6 +51,17 @@ public final class ProjectorItem extends ItemConstructableTrigger {
             .hasKey("projectorController", 3);
     }
 
+    static void selectController(ItemStack projector, int id) {
+        NBTTagCompound tag = data(projector);
+        tag.removeTag("projectorYaw");
+        tag.removeTag("projectorRoll");
+        tag.removeTag("projectorRight");
+        tag.removeTag("projectorMirror");
+        tag.removeTag("projectorCorner");
+        if (id < 0) tag.removeTag("projectorController");
+        else tag.setInteger("projectorController", id);
+    }
+
     static ItemStack controller(EntityPlayer player, int id) {
         for (ItemStack stack : player.inventory.mainInventory) {
             if (stack != null && stack.getItemDamage() == id && ProjectorBlueprint.isController(stack)) {
@@ -96,6 +107,7 @@ public final class ProjectorItem extends ItemConstructableTrigger {
     public static ItemStack trigger(ItemStack stack) {
         ItemStack copy = stack.copy();
         copy.stackSize = setting(stack, BUILD_SIZE, 1, 64);
+        selectController(copy, -1);
         NBTTagCompound tag = data(copy);
         tag.removeTag("projectorPins");
         return copy;

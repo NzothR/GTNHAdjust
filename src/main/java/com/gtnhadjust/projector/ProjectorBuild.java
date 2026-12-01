@@ -126,8 +126,7 @@ public final class ProjectorBuild {
         pin.setTag("trigger", trigger.getTagCompound());
         pins.appendTag(pin);
 
-        if (count + 1 == available) ProjectorItem.data(stack)
-            .removeTag("projectorController");
+        if (count + 1 == available) ProjectorItem.selectController(stack, -1);
         ProjectorRegistration.syncPins(player);
         sync(player);
     }
