@@ -32,6 +32,7 @@ import com.gtnhadjust.GTNHAdjust;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -70,20 +71,24 @@ public final class ProjectorClient {
         }
     }
 
-    @SubscribeEvent
-    public void onMouse(MouseEvent event) {
-        if (!event.buttonstate || event.button != 1 && event.button != 2) return;
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onMiddleClick(MouseEvent event) {
+        if (event.button != 2 || !event.buttonstate) return;
         Minecraft mc = Minecraft.getMinecraft();
         ItemStack stack = held(mc);
-        if (event.button == 2) {
-            if (stack != null && mc.currentScreen == null
-                && !ProjectorItem.dismantling(stack)
-                && ProjectorBuild.aimedPin(mc.thePlayer, stack) >= 0) {
-                ProjectorRegistration.send(ProjectorRegistration.CLEAR_PIN, 0);
-                event.setCanceled(true);
-            }
-            return;
-        }
+        if (stack == null || mc.currentScreen != null) return;
+
+        // Consume the click before StructureLib can pick or wipe channels.
+        event.setCanceled(true);
+        if (!ProjectorItem.dismantling(stack) && ProjectorItem.pins(stack)
+            .tagCount() > 0) ProjectorRegistration.send(ProjectorRegistration.CLEAR_PIN, 0);
+    }
+
+    @SubscribeEvent
+    public void onMouse(MouseEvent event) {
+        if (!event.buttonstate || event.button != 1) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        ItemStack stack = held(mc);
         if (stack == null || mc.currentScreen != null
             || ProjectorItem.dismantling(stack)
             || ProjectorItem.selected(stack, mc.thePlayer) == null) return;
