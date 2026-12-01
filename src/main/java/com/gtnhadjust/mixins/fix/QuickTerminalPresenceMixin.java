@@ -7,6 +7,7 @@ import net.minecraft.client.gui.inventory.GuiContainer;
 import org.spongepowered.asm.mixin.Mixin;
 
 import com.github.vfyjxf.nee.nei.NEEPatternTerminalHandler;
+import com.gtnhadjust.terminal.TerminalRecipeAvailability;
 import com.xyp.gtneverreset.compat.nei.QuickTerminalRecipeTransferHandler;
 
 import codechicken.nei.api.IOverlayHandler;
@@ -19,6 +20,11 @@ public abstract class QuickTerminalPresenceMixin implements IOverlayHandler {
 
     @Override
     public List<ItemOverlayState> presenceOverlay(GuiContainer gui, IRecipeHandler recipe, int index) {
-        return NEEPatternTerminalHandler.instance.presenceOverlay(gui, recipe, index);
+        List<ItemOverlayState> states = NEEPatternTerminalHandler.instance.presenceOverlay(gui, recipe, index);
+        states.replaceAll(
+            state -> TerminalRecipeAvailability.isVirtualTool(state.getSlot())
+                ? new ItemOverlayState(state.getSlot(), true)
+                : state);
+        return states;
     }
 }

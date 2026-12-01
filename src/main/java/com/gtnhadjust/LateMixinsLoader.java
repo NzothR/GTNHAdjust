@@ -9,11 +9,14 @@ import com.gtnewhorizon.gtnhmixins.LateMixin;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
+import cpw.mods.fml.common.versioning.VersionParser;
+import cpw.mods.fml.common.versioning.VersionRange;
 import cpw.mods.fml.relauncher.FMLLaunchHandler;
 
 @LateMixin
 public class LateMixinsLoader implements ILateMixinLoader {
 
+    private static final VersionRange GTNR_292_VERSIONS = VersionParser.parseRange("[0.1.62,)");
     private static final String GTNL_VERSION = "0.2.7-dev.dev-290.930.1+38b693dd";
 
     @Override
@@ -97,7 +100,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("terminal.BookmarkMachineKeysMixin");
             mixins.add("terminal.BookmarkStructureCaptureMixin");
         }
-        boolean gtnr = hasVersion("gtneverreset", "0.1.64");
+        boolean gtnr = supportsGtnr();
         if (gtnr && hasVersion("gregtech", "5.09.54.277")
             && (hasVersion("sciencenotleisure", GTNL_VERSION)
                 || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.933.1+43512b72"))
@@ -161,8 +164,16 @@ public class LateMixinsLoader implements ILateMixinLoader {
     }
 
     private static boolean terminalDependencies() {
-        return hasVersion("gtneverreset", "0.1.64") && hasVersion("appliedenergistics2", "rv3-beta-1104-GTNH")
+        return supportsGtnr() && hasVersion("appliedenergistics2", "rv3-beta-1104-GTNH")
             && hasVersion("gregtech", "5.09.54.277");
+    }
+
+    /** GTNR 0.1.62 introduced the GTNH 2.9.2 compatibility baseline. */
+    static boolean supportsGtnr() {
+        ModContainer mod = Loader.instance()
+            .getIndexedModList()
+            .get("gtneverreset");
+        return mod != null && GTNR_292_VERSIONS.containsVersion(mod.getProcessedVersion());
     }
 
     static boolean hasVersion(String modId, String version) {

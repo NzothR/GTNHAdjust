@@ -43,6 +43,7 @@ public final class OverlayIngredientTooltip {
         long currentTime = Minecraft.getSystemTime();
         for (Ingredient ingredient : tracker.getIngredients()) {
             if (ingredient.getIngredient() == null || ingredient.getIngredient().item == null) continue;
+            if (TerminalRecipeAvailability.isVirtualTool(ingredient.getIngredient())) continue;
             ItemStack shown = ingredient.getIngredient().item;
             boolean hasStored = false, hasCraftable = false;
             ItemStackAmount candidates = new ItemStackAmount();

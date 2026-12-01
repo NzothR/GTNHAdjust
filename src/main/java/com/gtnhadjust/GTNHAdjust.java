@@ -48,9 +48,7 @@ public class GTNHAdjust {
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true)
-            && (LateMixinsLoader.hasVersion("gtneverreset", "0.1.64")
-                || LateMixinsLoader.hasVersion("gtneverreset", "0.1.65"))
+        mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && LateMixinsLoader.supportsGtnr()
             && LateMixinsLoader.hasVersion("gregtech", "5.09.54.277");
         if (mineralIntegrator) MineralIntegrator.register();
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
