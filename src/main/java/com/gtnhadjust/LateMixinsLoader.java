@@ -98,6 +98,12 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("terminal.BookmarkStructureCaptureMixin");
         }
         boolean gtnr = hasVersion("gtneverreset", "0.1.64");
+        if (gtnr && hasVersion("gregtech", "5.09.54.277")
+            && (hasVersion("sciencenotleisure", GTNL_VERSION)
+                || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.933.1+43512b72"))
+            && FeatureConfig.enabled("jointFactoryAlloyMixing", true)) {
+            mixins.add("gtnr.JointFactoryAlloyMixingMixin");
+        }
         if (client && nei && hasVersion("gregtech", "5.09.54.277")) {
             if (hasVersion("sciencenotleisure", GTNL_VERSION) && FeatureConfig.enabled("hideGtnlShimmerRecipes", true))
                 mixins.add("nei.HideGtnlShimmerRecipesMixin");
