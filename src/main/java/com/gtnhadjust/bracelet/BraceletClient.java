@@ -120,7 +120,7 @@ public final class BraceletClient {
                     (float) effect.z));
     }
 
-    /** Draws world-space rifts with a collapsed seam, nested vortex filaments, and ejecting sparks. */
+    /** Draws world-space rifts with angular fracture edges, a dark interior, and drifting shards. */
     @SubscribeEvent
     public void render(RenderWorldLastEvent event) {
         EntityLivingBase camera = MC.renderViewEntity;
@@ -148,57 +148,81 @@ public final class BraceletClient {
         GL11.glPopAttrib();
     }
 
+    // Both sides of the tear share the same vertical breakpoints.
+    private static final double[] HEIGHTS = { -1.28, -1.05, -0.78, -0.49, -0.19, 0.12, 0.43, 0.73, 1.02, 1.30 };
+    private static final double[] SEAM = { -0.13, 0.02, -0.15, 0.03, -0.06, 0.08, 0.01, 0.13, 0.03, 0.17 };
+    private static final double[] LEFT = { 0, 0.24, 0.55, 0.50, 0.72, 0.65, 0.76, 0.56, 0.27, 0 };
+    private static final double[] RIGHT = { 0, 0.32, 0.46, 0.67, 0.61, 0.68, 0.53, 0.46, 0.21, 0 };
+
+    /** Pulls two angular fracture edges apart, then collapses them back into a single seam. */
     private static void draw(Visual visual, float now) {
         float age = now - visual.start;
         float left = visual.end - now;
-        float aperture = Math.min(Math.min(1, age / 6), Math.min(1, left / 8));
-        if (aperture <= 0) return;
-        GL11.glScaled(aperture, Math.min(1, 0.42 + aperture), 1);
+        float opening = Math.min(1, age / 7);
+        float closing = Math.min(1, left / 8);
+        float visible = Math.min(opening, closing);
+        if (visible <= 0) return;
+        double aperture = opening * (2 - opening) * closing * closing;
+        float light = Math.min(1, visible * 3);
+
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        GL11.glColor4f(0.018F, 0.014F, 0.09F, 0.98F);
-        GL11.glVertex3d(0, 0, 0);
-        for (int i = 0; i <= 64; i++) {
-            GL11.glColor4f(0.15F, 0.045F, 0.36F, 0.88F);
-            vertex(i * Math.PI / 32, 1, age, 0);
+        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+        for (int i = 0; i < HEIGHTS.length; i++) {
+            GL11.glColor4f(0.018F, 0.029F, 0.073F, 0.97F);
+            GL11.glVertex3d(SEAM[i] - LEFT[i] * aperture, HEIGHTS[i], 0);
+            GL11.glColor4f(0.045F, 0.076F, 0.16F, 0.97F);
+            GL11.glVertex3d(SEAM[i] + RIGHT[i] * aperture, HEIGHTS[i], 0);
         }
         GL11.glEnd();
+
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-        for (int ring = 0; ring < 9; ring++) {
-            double radius = 0.23 + ring * 0.105;
-            GL11.glLineWidth(ring == 7 ? 2.5F : 1F);
-            GL11.glBegin(GL11.GL_LINE_LOOP);
-            for (int i = 0; i < 64; i++) {
-                double angle = i * Math.PI / 32;
-                float highlight = (float) (0.5 + 0.5 * Math.sin(angle * 3 - age * 0.28 + ring));
-                GL11.glColor4f(
-                    0.35F + highlight * 0.5F,
-                    0.18F + highlight * 0.75F,
-                    1F,
-                    aperture * (ring >= 7 ? 0.23F + highlight * 0.68F : 0.08F + highlight * 0.29F));
-                vertex(angle, radius, age + ring * 3, 0.03 * Math.sin(angle * 2 + ring));
+        for (int side = -1; side <= 1; side += 2) {
+            double[] edge = side < 0 ? LEFT : RIGHT;
+            GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+            for (int i = 0; i < HEIGHTS.length; i++) {
+                double x = SEAM[i] + side * edge[i] * aperture;
+                GL11.glColor4f(0.19F, 0.49F, 1F, 0.47F * light);
+                GL11.glVertex3d(x, HEIGHTS[i], 0);
+                GL11.glColor4f(0.14F, 0.34F, 0.90F, 0);
+                GL11.glVertex3d(x + side * edge[i] * 0.15, HEIGHTS[i], 0);
             }
             GL11.glEnd();
-        }
-        GL11.glBegin(GL11.GL_LINES);
-        for (int i = 0; i < 20; i++) {
-            double angle = i * 2.39996 + age * 0.025;
-            double radius = 1 + (age * 0.047 + i * 0.37) % 0.48;
-            GL11.glColor4f(0.48F, 0.94F, 1F, 0.9F * aperture);
-            vertex(angle, radius, age, 0.18 * Math.sin(i));
-            GL11.glColor4f(0.62F, 0.27F, 1F, 0);
-            vertex(angle + 0.045, radius + 0.16, age, 0.18 * Math.sin(i));
-        }
-        GL11.glEnd();
-    }
 
-    private static void vertex(double angle, double radius, float age, double depth) {
-        double noise = 1 + 0.075 * Math.sin(angle * 7 + age * 0.26) + 0.035 * Math.sin(angle * 17 - age * 0.5);
-        double edge = radius * noise;
-        GL11.glVertex3d(
-            (0.70 * Math.cos(angle) + 0.13 * Math.sin(angle * 2)) * edge,
-            1.24 * Math.sin(angle) * edge,
-            depth);
+            GL11.glLineWidth(1.5F);
+            GL11.glColor4f(0.70F, 0.89F, 1F, 0.95F * light);
+            GL11.glBegin(GL11.GL_LINE_STRIP);
+            for (int i = 0; i < HEIGHTS.length; i++) {
+                GL11.glVertex3d(SEAM[i] + side * edge[i] * aperture, HEIGHTS[i], 0);
+            }
+            GL11.glEnd();
+
+            for (int i = side < 0 ? 2 : 3; i <= 8; i += 3) {
+                double x = SEAM[i] + side * edge[i] * aperture;
+                double y = HEIGHTS[i];
+                double tilt = (i % 2 == 0 ? -1 : 1) * 0.12;
+                GL11.glLineWidth(1F);
+                GL11.glBegin(GL11.GL_LINE_STRIP);
+                GL11.glColor4f(0.62F, 0.83F, 1F, 0.85F * visible);
+                GL11.glVertex3d(x, y, 0);
+                GL11.glColor4f(0.38F, 0.65F, 1F, 0.52F * visible);
+                GL11.glVertex3d(x + side * 0.13 * aperture, y + tilt, 0);
+                GL11.glColor4f(0.30F, 0.49F, 1F, 0);
+                GL11.glVertex3d(x + side * 0.33 * aperture, y + tilt * 0.65, 0);
+                GL11.glEnd();
+
+                double shardX = x + side * (0.16 + 0.07 * Math.sin(age * 0.12 + i)) * aperture;
+                double shardY = y + tilt * 1.65;
+                double depth = 0.10 * Math.sin(age * 0.10 + i);
+                GL11.glBegin(GL11.GL_TRIANGLES);
+                GL11.glColor4f(0.73F, 0.92F, 1F, 0.73F * visible);
+                GL11.glVertex3d(shardX, shardY + 0.095 * aperture, depth);
+                GL11.glColor4f(0.23F, 0.51F, 0.94F, 0.41F * visible);
+                GL11.glVertex3d(shardX + side * 0.105 * aperture, shardY - 0.055 * aperture, depth + 0.035);
+                GL11.glColor4f(0.34F, 0.63F, 1F, 0.15F * visible);
+                GL11.glVertex3d(shardX - side * 0.022 * aperture, shardY - 0.09 * aperture, depth);
+                GL11.glEnd();
+            }
+        }
     }
 
     @Desugar
