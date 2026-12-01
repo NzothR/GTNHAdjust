@@ -100,6 +100,7 @@ public final class ProjectorClient {
         Minecraft mc = Minecraft.getMinecraft();
         ItemStack stack = held(mc);
         if (stack == null || mc.currentScreen != null
+            || mc.thePlayer.isSneaking()
             || ProjectorItem.dismantling(stack)
             || ProjectorItem.selected(stack, mc.thePlayer) == null) return;
         if (mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK)

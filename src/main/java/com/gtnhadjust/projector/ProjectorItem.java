@@ -18,6 +18,7 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
 import com.gtnewhorizon.structurelib.alignment.constructable.ConstructableUtility;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructableProvider;
+import com.gtnewhorizon.structurelib.alignment.constructable.IMultiblockInfoContainer;
 import com.gtnewhorizon.structurelib.item.ItemConstructableTrigger;
 import com.gtnhadjust.GTNHAdjust;
 
@@ -187,6 +188,19 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         return tile instanceof IConstructable constructable ? constructable : null;
     }
 
+    private static boolean legacyController(World world, int x, int y, int z) {
+        TileEntity tile = world.getTileEntity(x, y, z);
+        return tile != null && IMultiblockInfoContainer.contains(tile.getClass());
+    }
+
+    /** Starts the fixed-preview queue and tracks held use for ordinary construction. */
+    private boolean startPinnedBuild(ItemStack stack, EntityPlayer player) {
+        if (dismantling(stack) || !hasPinsHere(player)) return false;
+        player.setItemInUse(stack, getMaxItemUseDuration(stack));
+        if (player instanceof EntityPlayerMP server) ProjectorBuild.startPins(server, stack);
+        return true;
+    }
+
     @Override
     public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
@@ -195,6 +209,8 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         // Existing-machine construction depends on the editor selection, even without available preview capacity.
         boolean canBuildExisting = !sneaking || !hasSelection(stack);
         if (target != null && !canBuildExisting && !dismantling(stack)) return false;
+        if (sneaking && target == null && !legacyController(world, x, y, z) && startPinnedBuild(stack, player))
+            return !world.isRemote;
         ItemStack controller = selected(stack, player);
         boolean previewSelected = controller != null && ProjectorBuild.hasPreviewCapacity(player, controller);
         boolean errors = ChannelDataAccessor.hasSubChannel(stack, StructureLibAPI.CHANNEL_SHOW_ERROR);
@@ -240,9 +256,10 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         if (getMovingObjectPositionFromPlayer(world, player, false) != null) return stack;
         if (!player.isSneaking()) {
             if (!world.isRemote) player.openGui(GTNHAdjust.instance, 0, world, player.inventory.currentItem, 0, 0);
-        } else if (!dismantling(stack) && aim(player, stack) == null && hasPinsHere(player)) {
-            player.setItemInUse(stack, getMaxItemUseDuration(stack));
-            if (player instanceof EntityPlayerMP server) ProjectorBuild.startPins(server, stack);
+        } else {
+            MovingObjectPosition hit = aim(player, stack);
+            if (hit == null || at(world, hit.blockX, hit.blockY, hit.blockZ) == null
+                && !legacyController(world, hit.blockX, hit.blockY, hit.blockZ)) startPinnedBuild(stack, player);
         }
         return stack;
     }
