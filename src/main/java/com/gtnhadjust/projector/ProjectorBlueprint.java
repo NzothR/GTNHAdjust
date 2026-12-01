@@ -273,11 +273,28 @@ public final class ProjectorBlueprint {
     }
 
     public Layout layout(int x, int y, int z, int rotation, boolean mirror, int corner) {
-        ForgeDirection direction = FACINGS[Math.floorMod(rotation, FACINGS.length)];
-        ExtendedFacing facing = ExtendedFacing.of(direction, Rotation.NORMAL, mirror ? Flip.HORIZONTAL : Flip.NONE);
+        return layout(x, y, z, rotation, mirror, corner, rotation, 0, false);
+    }
+
+    public Layout layout(int x, int y, int z, int rotation, boolean mirror, int corner, int viewer, int roll,
+        boolean gridCorner) {
+        ForgeDirection direction = FACINGS[Math.floorMod(viewer, FACINGS.length)];
+        ExtendedFacing facing = ExtendedFacing.of(
+            FACINGS[Math.floorMod(rotation, FACINGS.length)],
+            Rotation.byIndex(roll),
+            mirror ? Flip.HORIZONTAL : Flip.NONE);
+        boolean rightAnchor = corner == 1 || corner == 2;
+        boolean topAnchor = gridCorner && (roll & 1) != 0;
+        if (gridCorner) {
+            // The anchor is a grid vertex. Choose the cell extending inwards from it.
+            int lateral = rightAnchor ? -1 : 1;
+            x += Math.min(0, lateral * direction.offsetZ - direction.offsetX);
+            z += Math.min(0, -lateral * direction.offsetX - direction.offsetZ);
+            if (topAnchor) y--;
+        }
         List<Cell> offsets = new ArrayList<>();
         int left = Integer.MAX_VALUE, bottom = Integer.MAX_VALUE, front = Integer.MAX_VALUE;
-        int right = Integer.MIN_VALUE, back = Integer.MIN_VALUE;
+        int right = Integer.MIN_VALUE, back = Integer.MIN_VALUE, top = Integer.MIN_VALUE;
         for (var entry : shape.entrySet()) {
             ChunkCoordinates p = entry.getKey();
             int[] out = new int[3];
@@ -287,13 +304,14 @@ public final class ProjectorBlueprint {
             right = Math.max(right, out[0] * direction.offsetZ - out[2] * direction.offsetX);
             back = Math.max(back, -out[0] * direction.offsetX - out[2] * direction.offsetZ);
             bottom = Math.min(bottom, out[1]);
+            top = Math.max(top, out[1]);
             front = Math.min(front, -out[0] * direction.offsetX - out[2] * direction.offsetZ);
         }
-        if (corner == 1 || corner == 2) left = right;
+        if (rightAnchor) left = right;
         if (corner == 2 || corner == 3) front = back;
         ChunkCoordinates origin = new ChunkCoordinates(
             x - left * direction.offsetZ + front * direction.offsetX,
-            y - bottom,
+            y - (topAnchor ? top : bottom),
             z + left * direction.offsetX + front * direction.offsetZ);
         List<Cell> cells = new ArrayList<>();
         ChunkCoordinates min = new ChunkCoordinates(origin), max = new ChunkCoordinates(origin);

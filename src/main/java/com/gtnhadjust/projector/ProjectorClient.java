@@ -67,7 +67,10 @@ public final class ProjectorClient {
             Minecraft mc = Minecraft.getMinecraft();
             ItemStack stack = held(mc);
             if (stack != null && mc.currentScreen == null && !ProjectorItem.dismantling(stack))
-                ProjectorRegistration.send(ProjectorRegistration.ROTATE, GuiScreen.isCtrlKeyDown() ? 1 : 0);
+                ProjectorRegistration.send(
+                    ProjectorRegistration.ROTATE,
+                    (Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU)) ? 1
+                        : GuiScreen.isCtrlKeyDown() ? 2 : GuiScreen.isShiftKeyDown() ? 3 : 0);
         }
     }
 
@@ -94,7 +97,7 @@ public final class ProjectorClient {
             || ProjectorItem.selected(stack, mc.thePlayer) == null) return;
         if (mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK)
             return;
-        MovingObjectPosition hit = ProjectorItem.aim(mc.thePlayer);
+        MovingObjectPosition hit = ProjectorItem.aim(mc.thePlayer, stack);
         if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return;
         ProjectorRegistration.send(ProjectorRegistration.PIN, 0);
         event.setCanceled(true);
@@ -142,21 +145,28 @@ public final class ProjectorClient {
                 pin.getInteger("rotation"),
                 pin.getInteger("corner"),
                 pin.getBoolean("mirror"),
+                pin.hasKey("viewer") ? pin.getInteger("viewer") : pin.getInteger("rotation"),
+                pin.getInteger("roll"),
+                pin.hasKey("viewer"),
                 true);
         }
         ItemStack selected = ProjectorItem.selected(stack, player);
-        MovingObjectPosition hit = selected == null ? null : ProjectorItem.aim(player);
+        MovingObjectPosition hit = selected == null ? null : ProjectorItem.aim(player, stack);
         if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+            ChunkCoordinates anchor = ProjectorItem.anchor(hit);
+            int viewer = ProjectorItem.facingPlayer(player, anchor);
             preview(
                 visible,
                 player,
                 selected,
                 ProjectorItem.trigger(stack),
-                ProjectorItem.anchor(hit),
-                ProjectorItem.facingPlayer(player, ProjectorItem.anchor(hit)),
-                ProjectorItem.data(stack)
-                    .getInteger("projectorCorner"),
+                anchor,
+                (viewer + ProjectorItem.yaw(stack)) & 3,
+                ProjectorItem.mode(stack, "projectorRight") ? 1 : 0,
                 ProjectorItem.mode(stack, "projectorMirror"),
+                viewer,
+                ProjectorItem.roll(stack),
+                true,
                 false);
         }
         previews.clear();
@@ -207,7 +217,8 @@ public final class ProjectorClient {
     }
 
     private void preview(Map<String, Preview> visible, EntityPlayer player, ItemStack controller, ItemStack trigger,
-        ChunkCoordinates anchor, int rotation, int corner, boolean mirror, boolean fixed) {
+        ChunkCoordinates anchor, int rotation, int corner, boolean mirror, int viewer, int roll, boolean gridCorner,
+        boolean fixed) {
         if (controller == null) return;
         String key = controller.getItemDamage() + ":"
             + trigger.getTagCompound()
@@ -220,12 +231,19 @@ public final class ProjectorClient {
             + ":"
             + mirror
             + ":"
+            + viewer
+            + ":"
+            + roll
+            + ":"
+            + gridCorner
+            + ":"
             + fixed;
         Preview preview = previews.get(key);
         if (preview == null) {
             ProjectorBlueprint blueprint = ProjectorBlueprint.read(controller, trigger);
             if (blueprint == null) return;
-            var layout = blueprint.layout(anchor.posX, anchor.posY, anchor.posZ, rotation, mirror, corner);
+            var layout = blueprint
+                .layout(anchor.posX, anchor.posY, anchor.posZ, rotation, mirror, corner, viewer, roll, gridCorner);
             List<Ghost> blocks = new ArrayList<>();
             AutoPlaceEnvironment env = AutoPlaceEnvironment
                 .fromLegacy((p, simulate, count) -> java.util.Collections.emptyMap(), player, c -> {});

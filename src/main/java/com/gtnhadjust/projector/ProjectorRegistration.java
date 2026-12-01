@@ -46,6 +46,8 @@ public final class ProjectorRegistration implements IGuiHandler {
             .set(ProjectorItem.BLOCKS, "gtnhadjust", "gtnhadjust.projector.blocks");
         com.gtnewhorizon.structurelib.ChannelDescription
             .set(ProjectorItem.INTERVAL, "gtnhadjust", "gtnhadjust.projector.interval");
+        com.gtnewhorizon.structurelib.ChannelDescription
+            .set(ProjectorItem.REACH, "gtnhadjust", "gtnhadjust.projector.reach");
         GameRegistry.addShapelessRecipe(new ItemStack(item), new ItemStack(StructureLibAPI.getDefaultHologramItem()));
         channel = NetworkRegistry.INSTANCE.newSimpleChannel("gtnha_projector");
         channel.registerMessage(Handler.class, Command.class, 0, Side.SERVER);
@@ -111,12 +113,19 @@ public final class ProjectorRegistration implements IGuiHandler {
                     .unsetChannelData(stack, "dismantle");
             }
             case ROTATE -> {
-                if (command.value == 1) data.setBoolean("projectorMirror", !data.getBoolean("projectorMirror"));
-                else data.setInteger("projectorCorner", (data.getInteger("projectorCorner") + 1) & 3);
+                switch (command.value) {
+                    case 0 -> data.setInteger("projectorYaw", (ProjectorItem.yaw(stack) + 1) & 3);
+                    case 1 -> data.setBoolean("projectorMirror", !data.getBoolean("projectorMirror"));
+                    case 2 -> data.setInteger("projectorRoll", (ProjectorItem.roll(stack) + 1) & 3);
+                    case 3 -> data.setBoolean("projectorRight", !data.getBoolean("projectorRight"));
+                    default -> {
+                        return;
+                    }
+                }
             }
             case PIN -> {
                 if (ProjectorItem.dismantling(stack) || ProjectorItem.selected(stack, player) == null) return;
-                MovingObjectPosition hit = ProjectorItem.aim(player);
+                MovingObjectPosition hit = ProjectorItem.aim(player, stack);
                 if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK)
                     ProjectorBuild.pin(player, stack, ProjectorItem.anchor(hit));
             }

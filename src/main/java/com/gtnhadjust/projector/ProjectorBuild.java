@@ -55,7 +55,7 @@ public final class ProjectorBuild {
     static void pin(EntityPlayerMP player, ItemStack stack, ChunkCoordinates anchor) {
         if (JOBS.containsKey(player) || ProjectorItem.dismantling(stack)) return;
         ItemStack controller = ProjectorItem.selected(stack, player);
-        if (controller == null || anchor.posY < 0 || anchor.posY >= player.worldObj.getHeight()) return;
+        if (controller == null || anchor.posY < 0 || anchor.posY > player.worldObj.getHeight()) return;
         ItemStack trigger = ProjectorItem.trigger(stack);
         ProjectorBlueprint blueprint = ProjectorBlueprint.read(controller, trigger);
         if (blueprint == null) {
@@ -88,11 +88,11 @@ public final class ProjectorBuild {
         pin.setInteger("z", anchor.posZ);
         pin.setInteger("dim", player.dimension);
         pin.setInteger("id", controller.getItemDamage());
-        pin.setInteger("rotation", ProjectorItem.facingPlayer(player, anchor));
-        pin.setInteger(
-            "corner",
-            ProjectorItem.data(stack)
-                .getInteger("projectorCorner"));
+        int viewer = ProjectorItem.facingPlayer(player, anchor);
+        pin.setInteger("viewer", viewer);
+        pin.setInteger("rotation", (viewer + ProjectorItem.yaw(stack)) & 3);
+        pin.setInteger("roll", ProjectorItem.roll(stack));
+        pin.setInteger("corner", ProjectorItem.mode(stack, "projectorRight") ? 1 : 0);
         pin.setBoolean("mirror", ProjectorItem.mode(stack, "projectorMirror"));
         pin.setTag("trigger", trigger.getTagCompound());
         pins.appendTag(pin);
@@ -104,9 +104,10 @@ public final class ProjectorBuild {
     static int aimedPin(net.minecraft.entity.player.EntityPlayer player, ItemStack stack) {
         var eye = ProjectorItem.eye(player);
         var look = player.getLookVec();
-        var end = eye.addVector(look.xCoord * 32, look.yCoord * 32, look.zCoord * 32);
-        var obstruction = ProjectorItem.aim(player);
-        double best = obstruction == null ? 1024 : eye.squareDistanceTo(obstruction.hitVec) + 0.001;
+        int reach = ProjectorItem.reach(stack);
+        var end = eye.addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
+        var obstruction = ProjectorItem.aim(player, stack);
+        double best = obstruction == null ? reach * reach : eye.squareDistanceTo(obstruction.hitVec) + 0.001;
         int selected = -1;
         NBTTagList pins = ProjectorItem.pins(stack);
         for (int i = 0; i < pins.tagCount(); i++) {
@@ -121,7 +122,10 @@ public final class ProjectorBuild {
                 pin.getInteger("z"),
                 pin.getInteger("rotation"),
                 pin.getBoolean("mirror"),
-                pin.getInteger("corner"));
+                pin.getInteger("corner"),
+                pin.hasKey("viewer") ? pin.getInteger("viewer") : pin.getInteger("rotation"),
+                pin.getInteger("roll"),
+                pin.hasKey("viewer"));
             var min = layout.min();
             var max = layout.max();
             var box = net.minecraft.util.AxisAlignedBB
@@ -174,7 +178,10 @@ public final class ProjectorBuild {
                 pin.getInteger("z"),
                 pin.getInteger("rotation"),
                 pin.getBoolean("mirror"),
-                pin.getInteger("corner"));
+                pin.getInteger("corner"),
+                pin.hasKey("viewer") ? pin.getInteger("viewer") : pin.getInteger("rotation"),
+                pin.getInteger("roll"),
+                pin.hasKey("viewer"));
             plans.add(new Plan(blueprint, layout.cells(), trigger, layout.controller(), layout.facing(), pin, false));
         }
         if (!plans.isEmpty()) start(player, stack, plans, false);

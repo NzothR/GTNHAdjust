@@ -31,6 +31,7 @@ public class GTNHAdjust {
     public static boolean terminalDebug;
     public static boolean debug;
     public static int projectorInterval = 20;
+    public static int projectorReach = 16;
     public static int projectorLayers = 1;
     public static int projectorBlocks = 1024;
     public static int steamGreenhouseMaxSeeds = 64;
@@ -45,6 +46,8 @@ public class GTNHAdjust {
         debug = FeatureConfig.enabled("debug", false);
         if (LateMixinsLoader.projectorEnabled()) {
             Configuration config = new Configuration(event.getSuggestedConfigurationFile());
+            projectorReach = config
+                .getInt("previewReach", "projector", 16, 1, 64, "Maximum preview targeting distance in blocks.");
             projectorInterval = config.getInt("intervalTicks", "projector", 20, 1, 1200, "Ticks between batches.");
             projectorLayers = config.getInt("layersPerBatch", "projector", 1, 1, 256, "Layers per batch.");
             projectorBlocks = config.getInt("blocksPerBatch", "projector", 1024, 1, 65536, "Blocks per batch.");

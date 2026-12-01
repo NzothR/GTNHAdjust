@@ -23,10 +23,11 @@ import com.gtnhadjust.GTNHAdjust;
 
 public final class ProjectorItem extends ItemConstructableTrigger {
 
-    public static final String BUILD_SIZE = "nhu_build_size";
-    public static final String LAYERS = "nhu_build_layers";
-    public static final String BLOCKS = "nhu_build_blocks";
-    public static final String INTERVAL = "nhu_build_interval";
+    public static final String BUILD_SIZE = "xy_build_size";
+    public static final String LAYERS = "xy_build_layers";
+    public static final String BLOCKS = "xy_build_blocks";
+    public static final String INTERVAL = "xy_build_interval";
+    public static final String REACH = "xy_preview_reach";
     private static final ThreadLocal<Boolean> NATIVE = new ThreadLocal<>();
 
     public ProjectorItem() {
@@ -113,12 +114,17 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         return Boolean.TRUE.equals(NATIVE.get());
     }
 
-    static MovingObjectPosition aim(EntityPlayer player) {
+    static int reach(ItemStack stack) {
+        return setting(stack, REACH, GTNHAdjust.projectorReach, 64);
+    }
+
+    static MovingObjectPosition aim(EntityPlayer player, ItemStack stack) {
         Vec3 look = player.getLookVec();
         Vec3 from = eye(player);
+        int reach = reach(stack);
         return player.worldObj.func_147447_a(
             from,
-            from.addVector(look.xCoord * 32, look.yCoord * 32, look.zCoord * 32),
+            from.addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach),
             false,
             true,
             false);
@@ -131,14 +137,40 @@ public final class ProjectorItem extends ItemConstructableTrigger {
     }
 
     static int facingPlayer(EntityPlayer player, ChunkCoordinates anchor) {
-        double x = player.posX - anchor.posX - 0.5;
-        double z = player.posZ - anchor.posZ - 0.5;
+        double x = player.posX - anchor.posX;
+        double z = player.posZ - anchor.posZ;
         return Math.abs(x) > Math.abs(z) ? (x > 0 ? 1 : 3) : (z > 0 ? 2 : 0);
     }
 
     static ChunkCoordinates anchor(MovingObjectPosition hit) {
-        ForgeDirection face = ForgeDirection.getOrientation(hit.sideHit);
-        return new ChunkCoordinates(hit.blockX + face.offsetX, hit.blockY + face.offsetY, hit.blockZ + face.offsetZ);
+        return anchor(
+            hit.blockX,
+            hit.blockY,
+            hit.blockZ,
+            hit.sideHit,
+            hit.hitVec.xCoord - hit.blockX,
+            hit.hitVec.yCoord - hit.blockY,
+            hit.hitVec.zCoord - hit.blockZ);
+    }
+
+    private static ChunkCoordinates anchor(int x, int y, int z, int side, double hitX, double hitY, double hitZ) {
+        ForgeDirection face = ForgeDirection.getOrientation(side);
+        return new ChunkCoordinates(
+            x + snap(face.offsetX, hitX),
+            y + snap(face.offsetY, hitY),
+            z + snap(face.offsetZ, hitZ));
+    }
+
+    private static int snap(int normal, double hit) {
+        return normal == 0 ? (hit >= 0.5 ? 1 : 0) : Math.max(0, normal);
+    }
+
+    static int yaw(ItemStack stack) {
+        return data(stack).getInteger("projectorYaw");
+    }
+
+    static int roll(ItemStack stack) {
+        return data(stack).getInteger("projectorRoll");
     }
 
     static IConstructable at(World world, int x, int y, int z) {
@@ -174,9 +206,9 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         }
         if (!dismantling(stack) && previewSelected) {
             if (player instanceof EntityPlayerMP server) {
-                ForgeDirection face = ForgeDirection.getOrientation(side);
-                ProjectorBuild
-                    .pin(server, stack, new ChunkCoordinates(x + face.offsetX, y + face.offsetY, z + face.offsetZ));
+                int reach = reach(stack);
+                if (eye(player).squareDistanceTo(Vec3.createVectorHelper(x + hitX, y + hitY, z + hitZ))
+                    <= reach * reach) ProjectorBuild.pin(server, stack, anchor(x, y, z, side, hitX, hitY, hitZ));
             }
             return !world.isRemote;
         }
@@ -196,7 +228,7 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         if (getMovingObjectPositionFromPlayer(world, player, false) != null) return stack;
         if (!player.isSneaking()) {
             if (!world.isRemote) player.openGui(GTNHAdjust.instance, 0, world, player.inventory.currentItem, 0, 0);
-        } else if (!dismantling(stack) && aim(player) == null && hasPinsHere(stack, player.dimension)) {
+        } else if (!dismantling(stack) && aim(player, stack) == null && hasPinsHere(stack, player.dimension)) {
             player.setItemInUse(stack, getMaxItemUseDuration(stack));
             if (player instanceof EntityPlayerMP server) ProjectorBuild.startPins(server, stack);
         }
