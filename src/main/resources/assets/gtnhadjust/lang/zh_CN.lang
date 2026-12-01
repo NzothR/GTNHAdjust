@@ -37,9 +37,7 @@ gtnhadjust.projector.interval=两批操作之间的间隔，单位为 tick。
 gtnhadjust.projector.missing=缺少材料：%s ×%s
 
 gtnhadjust.machine.mineral_integrator=矿产一体机
-gtnhadjust.machine.mineral_integrator.controller=各取一个碎片世界采集器和大型矿石处理器无序合成
-gtnhadjust.machine.mineral_integrator.circuits=编程电路 1 矿粉 / 2 其他物品 / 3 流体 / 4 锭 / 5 宝石
-gtnhadjust.machine.mineral_integrator.maintenance=无需维护仓
-gtnhadjust.machine.mineral_integrator.nei.page=%s  ·  第 %s/%s 页
+gtnhadjust.machine.mineral_integrator.nei.page=第 %s/%s 页
+gtnhadjust.machine.mineral_integrator.nei.dimension=所需维度：%s
 recipe.gtnhadjust.mineral_integrator.dimension=维度模式
 recipe.gtnhadjust.mineral_integrator.void=虚空模式

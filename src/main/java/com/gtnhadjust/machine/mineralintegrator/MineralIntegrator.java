@@ -28,7 +28,6 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructa
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
-import com.xyp.gtneverreset.common.machine.hatch.FragmentDimensionHatch;
 import com.xyp.gtneverreset.common.machine.hatch.ParameterModuleHatch;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.CrossRecipeMultiblockBase;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadProcessingLogic;
@@ -53,7 +52,6 @@ import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
-import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.OverclockCalculator;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 
@@ -65,12 +63,12 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     private static final String NAME = "gtnhadjust.machine.mineral_integrator";
     private static final String PIECE = "main";
     private static final int ID = 31000;
+    private static final int VOID_THREADS = 64;
     private static final int CASING = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
     private static final IHatchElement<MTEMultiBlockBase> ENERGY = Energy.or(ExoticEnergy);
     private static ItemStack controller;
     private static final ItemStack CIRCUIT = GTUtility.getIntegratedCircuit(0);
 
-    private final List<FragmentDimensionHatch> dimensionHatches = new ArrayList<>();
     private int nextDimension;
 
     private MineralIntegrator() {
@@ -115,9 +113,6 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
                 'A',
                 ofChain(
                     StructureTooltipHooks.describeAsHatch(
-                        ofHatchAdder(MineralIntegrator::addDimensionHatch, CASING, 1),
-                        FragmentDimensionHatch.NAME_KEY),
-                    StructureTooltipHooks.describeAsHatch(
                         ofHatchAdder(MineralIntegrator::addParameterModuleToMachineList, CASING, 1),
                         ParameterModuleHatch.NAME_KEY),
                     buildHatchAdder(MineralIntegrator.class).anyOf(InputBus, InputHatch, OutputBus, OutputHatch, ENERGY)
@@ -152,22 +147,6 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         checkHatchRange(errors, ENERGY, 1, 1);
     }
 
-    private boolean addDimensionHatch(IGregTechTileEntity tile, int texture) {
-        if (!(tile.getMetaTileEntity() instanceof FragmentDimensionHatch hatch)) return false;
-        hatch.updateTexture(texture);
-        if (!dimensionHatches.contains(hatch)) {
-            addIfSmartInput(hatch);
-            dimensionHatches.add(hatch);
-        }
-        return true;
-    }
-
-    @Override
-    public void clearHatches() {
-        super.clearHatches();
-        dimensionHatches.clear();
-    }
-
     @Override
     public List<RecipeMap<?>> getAvailableRecipeMaps() {
         return MineralRecipes.MAPS;
@@ -187,12 +166,13 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     protected CheckRecipeResult doCheckRecipe() {
         var logic = (MineralProcessingLogic) processingLogic;
         var inputs = getStoredInputs();
-        int circuit = circuitNumber(getStackInSlot(1));
-        if (circuit == 0) {
-            for (ItemStack input : inputs) {
-                circuit = circuitNumber(input);
-                if (circuit != 0) break;
-            }
+        // GregTech also appends the controller circuit to its list of stored inputs.
+        ItemStack controllerSlot = getControllerSlot();
+        inputs.removeIf(input -> input == controllerSlot);
+        int circuit = 0;
+        for (ItemStack input : inputs) {
+            circuit = circuitNumber(input);
+            if (circuit != 0) break;
         }
         if (circuit == 0) return CheckRecipeResultRegistry.NO_RECIPE;
         if (!voidMode()) {
@@ -201,11 +181,6 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             return recipes == null ? CheckRecipeResultRegistry.NO_RECIPE : logic.run(recipes.recipe(circuit));
         }
         var unique = new LinkedHashSet<MineralRecipes.DimensionRecipes>();
-        for (var hatch : dimensionHatches) {
-            if (!hatch.isValid()) continue;
-            var marker = hatch.getDimensionMarker();
-            if (marker != null) unique.add(MineralRecipes.forMarker(marker));
-        }
         for (ItemStack input : inputs) {
             if (input.stackSize > 0) unique.add(MineralRecipes.forMarker(input));
         }
@@ -243,7 +218,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
 
     @Override
     public int getMaxRecipeThreads() {
-        return voidMode() ? 64 : 1;
+        return voidMode() ? VOID_THREADS : 1;
     }
 
     @Override
@@ -297,13 +272,18 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     }
 
     @Override
-    protected MultiblockTooltipBuilder createTooltip() {
-        return new MultiblockTooltipBuilder().addMachineType(getLocalName())
-            .addInfo(StatCollector.translateToLocal(NAME + ".circuits"))
-            .addInfo(StatCollector.translateToLocal(NAME + ".maintenance"))
-            .beginStructureBlock(3, 3, 2, false)
-            .addController(StatCollector.translateToLocal(NAME + ".controller"))
-            .toolTipFinisher();
+    public int getTooltipRecipeThreads() {
+        return VOID_THREADS;
+    }
+
+    @Override
+    public String getTooltipMachineType() {
+        return getLocalName();
+    }
+
+    @Override
+    public List<String> getTooltipFeatureLines() {
+        return Collections.emptyList();
     }
 
     @Override
@@ -344,7 +324,8 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         @Override
         @Nonnull
         protected OverclockCalculator createOverclockCalculator(@Nonnull GTRecipe recipe) {
-            return super.createOverclockCalculator(recipe).setNoOverclock(true);
+            return super.createOverclockCalculator(recipe).setUnlimitedTierSkips()
+                .setNoOverclock(true);
         }
     }
 }

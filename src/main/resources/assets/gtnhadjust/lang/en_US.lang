@@ -37,9 +37,7 @@ gtnhadjust.projector.interval=Ticks between batches.
 gtnhadjust.projector.missing=Missing material: %s ×%s
 
 gtnhadjust.machine.mineral_integrator=Mineral Integrator
-gtnhadjust.machine.mineral_integrator.controller=Shapeless craft with a Fragment World Collector and a Large Ore Processor
-gtnhadjust.machine.mineral_integrator.circuits=Circuits: 1 Dusts / 2 Other items / 3 Fluids / 4 Ingots / 5 Gems
-gtnhadjust.machine.mineral_integrator.maintenance=No maintenance hatch required
-gtnhadjust.machine.mineral_integrator.nei.page=%s  ·  Page %s/%s
+gtnhadjust.machine.mineral_integrator.nei.page=Page %s/%s
+gtnhadjust.machine.mineral_integrator.nei.dimension=Required dimension: %s
 recipe.gtnhadjust.mineral_integrator.dimension=Dimension Mode
 recipe.gtnhadjust.mineral_integrator.void=Void Mode

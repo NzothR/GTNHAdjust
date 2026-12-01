@@ -32,7 +32,9 @@ import gtneioreplugin.util.DimensionHelper;
 /** Builds the runtime recipes and their paginated NEI views from the loaded GTNR maps. */
 final class MineralRecipes {
 
-    static final int PAGE_SIZE = 48;
+    static final int COLUMNS = 8;
+    static final int ROWS = 11;
+    private static final int PAGE_SIZE = COLUMNS * ROWS;
     static final List<RecipeMap<?>> MAPS = Collections
         .unmodifiableList(Arrays.asList(map("dimension", false), map("void", true)));
 
@@ -56,13 +58,13 @@ final class MineralRecipes {
             })
             .maxIO(2, PAGE_SIZE, 0, PAGE_SIZE)
             .neiRecipeComparator((a, b) -> 0)
-            .neiRecipeBackgroundSize(166, 145)
+            .neiRecipeBackgroundSize(166, 235)
             .logoPos(139, 8)
             .progressBarPos(67, 8)
             .frontend(MineralRecipeFrontend::new)
             .neiHandlerInfo(
                 info -> info.setDisplayStack(MineralIntegrator.controllerStack())
-                    .setHeight(205)
+                    .setHeight(295)
                     .setMaxRecipesPerPage(1))
             .build();
     }
@@ -169,11 +171,56 @@ final class MineralRecipes {
             if (alternate != null) MARKERS.put(new StackKey(alternate), pair);
             for (int mode = 0; mode < MAPS.size(); mode++) {
                 RecipeMap<?> map = MAPS.get(mode);
-                addPages(map, powders, Collections.emptyList(), itemEUt, marker, alternate, 1, mode == 1);
-                addPages(map, other, Collections.emptyList(), itemEUt, marker, alternate, 2, mode == 1);
-                addPages(map, Collections.emptyList(), liquid, liquidEUt, marker, alternate, 3, mode == 1);
-                addPages(map, bars, Collections.emptyList(), itemEUt, marker, alternate, 4, mode == 1);
-                addPages(map, gems, Collections.emptyList(), itemEUt, marker, alternate, 5, mode == 1);
+                addPages(
+                    map,
+                    powders,
+                    Collections.emptyList(),
+                    itemEUt,
+                    marker,
+                    alternate,
+                    1,
+                    mode == 1,
+                    dimension.fullName());
+                addPages(
+                    map,
+                    other,
+                    Collections.emptyList(),
+                    itemEUt,
+                    marker,
+                    alternate,
+                    2,
+                    mode == 1,
+                    dimension.fullName());
+                addPages(
+                    map,
+                    Collections.emptyList(),
+                    liquid,
+                    liquidEUt,
+                    marker,
+                    alternate,
+                    3,
+                    mode == 1,
+                    dimension.fullName());
+                addPages(
+                    map,
+                    bars,
+                    Collections.emptyList(),
+                    itemEUt,
+                    marker,
+                    alternate,
+                    4,
+                    mode == 1,
+                    dimension.fullName());
+                addPages(
+                    map,
+                    gems,
+                    Collections.emptyList(),
+                    itemEUt,
+                    marker,
+                    alternate,
+                    5,
+                    mode == 1,
+                    dimension.fullName());
             }
         }
         if (GTNHAdjust.debug) {
@@ -250,7 +297,7 @@ final class MineralRecipes {
     }
 
     private static void addPages(RecipeMap<?> map, List<Product<ItemStack>> items, List<Product<FluidStack>> fluids,
-        int eut, ItemStack marker, ItemStack alternate, int circuit, boolean voidMode) {
+        int eut, ItemStack marker, ItemStack alternate, int circuit, boolean voidMode, String dimension) {
         int size = items.size() + fluids.size();
         int pages = (size + PAGE_SIZE - 1) / PAGE_SIZE;
         for (int page = 0; page < pages; page++) {
@@ -264,14 +311,13 @@ final class MineralRecipes {
                 alternate,
                 circuit,
                 voidMode,
-                page + 1,
-                pages);
+                new Page(voidMode ? null : dimension, page + 1, pages));
             map.addFakeRecipe(false, display);
         }
     }
 
     private static GTRecipe recipe(List<Product<ItemStack>> items, List<Product<FluidStack>> fluids, int eut,
-        ItemStack marker, ItemStack alternate, int circuit, boolean voidMode, int page, int pages) {
+        ItemStack marker, ItemStack alternate, int circuit, boolean voidMode, Page pageInfo) {
         var itemOutputs = new ItemStack[items.size()];
         var fluidOutputs = new FluidStack[fluids.size()];
         for (int i = 0; i < items.size(); i++) {
@@ -300,7 +346,6 @@ final class MineralRecipes {
         int[] fluidChances = fluids.stream()
             .mapToInt(Product::chance)
             .toArray();
-        Page pageInfo = marker == null ? null : new Page(marker, page, pages);
         if (voidMode && alternate != null) {
             ItemStack alias = alternate.copy();
             alias.stackSize = 0;
@@ -339,11 +384,11 @@ final class MineralRecipes {
     }
 
     private static GTRecipe runtime(List<Product<ItemStack>> items, List<Product<FluidStack>> fluids, int eut) {
-        return items.isEmpty() && fluids.isEmpty() ? null : recipe(items, fluids, eut, null, null, 0, false, 0, 0);
+        return items.isEmpty() && fluids.isEmpty() ? null : recipe(items, fluids, eut, null, null, 0, false, null);
     }
 
     @Desugar
-    record Page(ItemStack marker, int number, int count) {}
+    record Page(String dimension, int number, int count) {}
 
     @Desugar
     record DimensionRecipes(GTRecipe[] outputs) {
