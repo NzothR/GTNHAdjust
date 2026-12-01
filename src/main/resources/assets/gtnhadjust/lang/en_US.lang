@@ -50,7 +50,7 @@ gtnhadjust.rift.record=Record current position
 gtnhadjust.rift.name=Enter a waypoint name
 gtnhadjust.rift.search=Search name, pinyin or coordinates
 gtnhadjust.rift.save=Save
-gtnhadjust.rift.sort.0=Favorite first
+gtnhadjust.rift.sort.0=Manual order
 gtnhadjust.rift.sort.1=Name
 gtnhadjust.rift.sort.2=Dimension
 gtnhadjust.rift.coordinates=Dim %1$d   %2$d / %3$d / %4$d
@@ -65,3 +65,6 @@ gtnhadjust.rift.limit=This bracelet already holds 128 waypoints.
 gtnhadjust.rift.no_favorite=Choose a favorite waypoint first.
 gtnhadjust.rift.unavailable=The destination dimension is unavailable.
 gtnhadjust.rift.obstructed=There is not enough room ahead to open a rift.
+
+gtnhadjust.rift.sort.3=Favorite first
+gtnhadjust.rift.drag=Hold left click to reorder

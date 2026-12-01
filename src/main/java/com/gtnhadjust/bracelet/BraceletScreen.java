@@ -4,8 +4,10 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import net.minecraft.client.gui.GuiScreen;
@@ -17,6 +19,7 @@ import net.minecraft.util.MathHelper;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
 
 import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.bracelet.Bracelet.Waypoint;
@@ -36,6 +39,9 @@ final class BraceletScreen extends GuiScreen {
     private GuiTextField field;
     private List<Waypoint> filtered = Collections.emptyList();
     private NBTTagCompound snapshot;
+    private final Map<String, Float> rowOffsets = new HashMap<>();
+    private int dragFrom = -1, dragTo, dragGrab, dragMouseY, scrollDelay;
+    private long frameTime;
     private String query, favorite = "", editing, deleting;
 
     BraceletScreen(boolean recording) {
@@ -44,6 +50,7 @@ final class BraceletScreen extends GuiScreen {
 
     @Override
     public void initGui() {
+        cancelDrag();
         Keyboard.enableRepeatEvents(true);
         slot = mc.thePlayer.inventory.currentItem;
         panelWidth = Math.min(width - 20, 382);
@@ -78,10 +85,21 @@ final class BraceletScreen extends GuiScreen {
             NBTTagCompound data = Bracelet.data(held);
             String search = editing == null ? field.getText() : query;
             if (!data.equals(snapshot) || !search.equals(query)) refresh(held, search);
+            if (dragFrom >= 0) {
+                int direction = dragMouseY < rowY(0) + 6 ? -1 : dragMouseY >= rowY(rows) - 6 ? 1 : 0;
+                if (direction == 0) scrollDelay = 0;
+                else if (++scrollDelay >= 3) {
+                    scrollDelay = 0;
+                    scroll += direction;
+                    clampScroll();
+                    updateDrop(dragMouseY);
+                }
+            }
         }
     }
 
     private void refresh(ItemStack held, String search) {
+        cancelDrag();
         snapshot = (NBTTagCompound) Bracelet.data(held)
             .copy();
         if (!search.equals(query)) scroll = 0;
@@ -94,9 +112,10 @@ final class BraceletScreen extends GuiScreen {
             case 1 -> name;
             case 2 -> Comparator.comparingInt(Waypoint::dimension)
                 .thenComparing(name);
-            default -> Comparator.comparing(
+            case 3 -> Comparator.comparing(
                 point -> !point.id()
                     .equals(favorite));
+            default -> (a, b) -> 0;
         };
         filtered = Bracelet.points(held)
             .stream()
@@ -155,44 +174,57 @@ final class BraceletScreen extends GuiScreen {
             button(left + panelWidth - 100, top + 37, 86, t("sort." + order), mouseX, mouseY);
         }
         List<String> hoverText = null;
-        for (int i = 0; i < rows && i + scroll < filtered.size(); i++) {
-            Waypoint point = filtered.get(i + scroll);
-            int x = left + 14, y = rowY(i), right = left + panelWidth - 15;
-            boolean hovered = inside(mouseX, mouseY, x, y, panelWidth - 29, ROW - 2);
-            drawRect(x, y, right, y + ROW - 2, hovered ? 0xff233455 : 0xff14213b);
-            drawRect(
-                x,
-                y,
-                x + 2,
-                y + ROW - 2,
-                point.id()
-                    .equals(favorite) ? ACCENT : 0xff654fa0);
-            int free = Math.max(1, panelWidth - 116);
-            fontRendererObj.drawString(fontRendererObj.trimStringToWidth(point.name(), free), x + 9, y + 3, TEXT);
-            fontRendererObj
-                .drawString(fontRendererObj.trimStringToWidth(coordinates(point), free), x + 9, y + 14, MUTED);
-            button(
-                right - 72,
-                y + 2,
-                22,
-                point.id()
-                    .equals(favorite) ? "*" : "+",
-                mouseX,
-                mouseY);
-            button(right - 48, y + 2, 22, "~", mouseX, mouseY);
-            button(right - 24, y + 2, 22, "×", mouseX, mouseY);
-            if (hovered && editing == null) {
-                if (mouseX >= right - 24) hoverText = Collections.singletonList(t("delete"));
+        long now = System.nanoTime();
+        float ease = 1 - (float) Math.exp(-Math.min(0.06, (now - frameTime) / 1e9) * 23);
+        frameTime = now;
+        if (dragFrom >= 0) updateDrop(mouseY);
+        int listTop = rowY(0), listBottom = rowY(rows);
+        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        int scale = new net.minecraft.client.gui.ScaledResolution(mc, mc.displayWidth, mc.displayHeight)
+            .getScaleFactor();
+        GL11.glScissor(
+            0,
+            Math.max(0, mc.displayHeight - listBottom * scale),
+            mc.displayWidth,
+            (listBottom - listTop) * scale);
+        for (int index = Math.max(0, scroll - 1); index < scroll + rows + 1 && index < filtered.size(); index++) {
+            if (index == dragFrom) continue;
+            Waypoint point = filtered.get(index);
+            int shift = 0;
+            if (dragFrom >= 0) {
+                if (index > dragFrom && index <= dragTo) shift = -ROW;
+                if (index < dragFrom && index >= dragTo) shift = ROW;
+            }
+            float offset = rowOffsets.getOrDefault(point.id(), 0F);
+            offset += (shift - offset) * ease;
+            rowOffsets.put(point.id(), offset);
+            int y = rowY(index - scroll) + Math.round(offset);
+            drawRow(point, y, mouseX, mouseY, false);
+            int right = left + panelWidth - 15;
+            if (dragFrom < 0 && editing == null && inside(mouseX, mouseY, left + 14, y, panelWidth - 29, ROW - 2)) {
+                if (mouseX < left + 26) hoverText = Collections.singletonList(t("drag"));
+                else if (mouseX >= right - 24) hoverText = Collections.singletonList(t("delete"));
                 else if (mouseX >= right - 48) hoverText = Collections.singletonList(t("rename"));
                 else if (mouseX >= right - 72) hoverText = Collections.singletonList(
                     t(
                         point.id()
                             .equals(favorite) ? "unfavorite" : "favorite"));
-                else if (fontRendererObj.getStringWidth(point.name()) > free) {
+                else if (fontRendererObj.getStringWidth(point.name()) > panelWidth - 122) {
                     hoverText = Arrays.asList(point.name(), coordinates(point));
                 }
             }
         }
+        if (dragFrom >= 0) {
+            int dropY = rowY(dragTo - scroll);
+            int x = left + 14, right = left + panelWidth - 15;
+            drawRect(x, dropY + 1, right, dropY + ROW - 2, 0x273bcac9);
+            drawRect(x, dropY + 1, right, dropY + 2, ACCENT);
+            int y = MathHelper.clamp_int(mouseY - dragGrab, listTop, listBottom - ROW);
+            drawRect(x + 3, y + 4, right + 3, y + ROW + 2, 0x90020611);
+            drawRow(filtered.get(dragFrom), y, mouseX, mouseY, true);
+        }
+        GL11.glPopAttrib();
         if (filtered.size() > rows) {
             int track = rows * ROW - 2;
             int thumb = Math.max(8, track * rows / filtered.size());
@@ -211,6 +243,58 @@ final class BraceletScreen extends GuiScreen {
         if (hoverText != null) drawHoveringText(hoverText, mouseX, mouseY, fontRendererObj);
     }
 
+    /** Draws the handle, item label and controls of a waypoint card. */
+    private void drawRow(Waypoint point, int y, int mouseX, int mouseY, boolean lifted) {
+        int x = left + 14, right = left + panelWidth - 15;
+        boolean hovered = dragFrom < 0 && inside(mouseX, mouseY, x, y, right - x, ROW - 2);
+        boolean handle = hovered && mouseX < x + 12;
+        boolean starred = point.id()
+            .equals(favorite);
+        drawRect(x, y, right, y + ROW - 2, lifted ? 0xff2a4863 : hovered ? 0xff233455 : 0xff14213b);
+        drawRect(x, y, x + 2, y + ROW - 2, lifted || starred ? ACCENT : 0xff654fa0);
+        if (lifted || handle) drawRect(x + 2, y, x + 12, y + ROW - 2, 0x404daec0);
+        for (int dot = 0; dot < 3; dot++) {
+            int dotY = y + 7 + dot * 4;
+            drawRect(x + 6, dotY, x + 8, dotY + 2, lifted || handle ? ACCENT : MUTED);
+        }
+        int free = Math.max(1, panelWidth - 122);
+        fontRendererObj.drawString(fontRendererObj.trimStringToWidth(point.name(), free), x + 15, y + 3, TEXT);
+        fontRendererObj.drawString(fontRendererObj.trimStringToWidth(coordinates(point), free), x + 15, y + 14, MUTED);
+        int activeX = dragFrom < 0 ? mouseX : -1;
+        button(right - 72, y + 2, 22, starred ? "*" : "+", activeX, mouseY);
+        button(right - 48, y + 2, 22, "~", activeX, mouseY);
+        button(right - 24, y + 2, 22, "×", activeX, mouseY);
+    }
+
+    private void updateDrop(int y) {
+        dragMouseY = y;
+        dragTo = MathHelper
+            .clamp_int(scroll + Math.floorDiv(y - dragGrab + ROW / 2 - rowY(0), ROW), 0, filtered.size() - 1);
+    }
+
+    private void cancelDrag() {
+        dragFrom = -1;
+        scrollDelay = 0;
+        rowOffsets.clear();
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int x, int y, int button) {
+        super.mouseMovedOrUp(x, y, button);
+        if (button != 0 || dragFrom < 0) return;
+        updateDrop(y);
+        if (dragFrom != dragTo) {
+            BraceletClient.send(
+                dragTo > dragFrom ? BraceletNetwork.MOVE_AFTER : BraceletNetwork.MOVE_BEFORE,
+                filtered.get(dragFrom)
+                    .id(),
+                filtered.get(dragTo)
+                    .id());
+            order = 0;
+            refresh(mc.thePlayer.getHeldItem(), field.getText());
+        } else cancelDrag();
+    }
+
     private void button(int x, int y, int w, String label, int mx, int my) {
         drawRect(x, y, x + w, y + 20, inside(mx, my, x, y, w, 20) ? 0xff45718e : 0xff2b3e62);
         drawRect(x, y + 19, x + w, y + 20, 0xff54779b);
@@ -226,7 +310,7 @@ final class BraceletScreen extends GuiScreen {
             return;
         }
         if (inside(x, y, left + panelWidth - 100, top + 37, 86, 20)) {
-            order = (order + 1) % 3;
+            order = (order + 1) % 4;
             scroll = 0;
             refresh(mc.thePlayer.getHeldItem(), field.getText());
             return;
@@ -235,7 +319,14 @@ final class BraceletScreen extends GuiScreen {
             if (!inside(x, y, left + 14, rowY(i), panelWidth - 29, ROW - 2)) continue;
             Waypoint point = filtered.get(i + scroll);
             int right = left + panelWidth - 15;
-            if (x >= right - 24) {
+            if (x < left + 26) {
+                if (filtered.size() > 1) {
+                    dragFrom = dragTo = i + scroll;
+                    dragGrab = y - rowY(i);
+                    dragMouseY = y;
+                    deleting = null;
+                }
+            } else if (x >= right - 24) {
                 if (point.id()
                     .equals(deleting)) {
                     BraceletClient.send(BraceletNetwork.DELETE, point.id(), "");
@@ -261,6 +352,10 @@ final class BraceletScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char character, int key) {
+        if (dragFrom >= 0) {
+            if (key == Keyboard.KEY_ESCAPE) cancelDrag();
+            return;
+        }
         if (key == Keyboard.KEY_ESCAPE && editing != null) {
             finishRename();
         } else if ((key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) && (recording || editing != null)) {
@@ -300,6 +395,7 @@ final class BraceletScreen extends GuiScreen {
         if (recording || editing != null) return;
         scroll -= Integer.signum(Mouse.getEventDWheel());
         clampScroll();
+        if (dragFrom >= 0) updateDrop(dragMouseY);
     }
 
     private void clampScroll() {

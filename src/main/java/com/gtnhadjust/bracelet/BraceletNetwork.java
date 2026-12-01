@@ -27,7 +27,8 @@ import io.netty.buffer.ByteBuf;
 
 public final class BraceletNetwork {
 
-    static final int SAVE = 0, OPEN = 1, FAVORITE = 2, DELETE = 3, QUICK = 4, RENAME = 5;
+    static final int SAVE = 0, OPEN = 1, FAVORITE = 2, DELETE = 3, QUICK = 4, RENAME = 5, MOVE_BEFORE = 6,
+        MOVE_AFTER = 7;
     private static final ConcurrentLinkedQueue<Runnable> PENDING = new ConcurrentLinkedQueue<>();
     static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel("gtnha_rift");
 
@@ -121,6 +122,18 @@ public final class BraceletNetwork {
                 points.set(
                     points.indexOf(point),
                     new Waypoint(id, name, point.dimension(), point.x(), point.y(), point.z(), point.yaw()));
+            }
+            case MOVE_BEFORE, MOVE_AFTER -> {
+                if (point == null || id.equals(request.name)) return;
+                Waypoint anchor = points.stream()
+                    .filter(
+                        p -> p.id()
+                            .equals(request.name))
+                    .findFirst()
+                    .orElse(null);
+                if (anchor == null) return;
+                points.remove(point);
+                points.add(points.indexOf(anchor) + (request.action == MOVE_AFTER ? 1 : 0), point);
             }
             default -> {
                 return;
