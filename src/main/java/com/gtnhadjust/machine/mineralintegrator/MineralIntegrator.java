@@ -69,7 +69,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     private static ItemStack controller;
     private static final ItemStack CIRCUIT = GTUtility.getIntegratedCircuit(0);
 
-    private int nextDimension;
+    private final MineralThreadScheduler scheduler = new MineralThreadScheduler();
 
     private MineralIntegrator() {
         super(ID, NAME, "Mineral Integrator");
@@ -169,32 +169,71 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         // GregTech also appends the controller circuit to its list of stored inputs.
         ItemStack controllerSlot = getControllerSlot();
         inputs.removeIf(input -> input == controllerSlot);
-        int circuit = 0;
+        var circuits = new LinkedHashSet<Integer>();
         for (ItemStack input : inputs) {
-            circuit = circuitNumber(input);
-            if (circuit != 0) break;
+            int circuit = circuitNumber(input);
+            if (circuit != 0) circuits.add(circuit);
         }
-        if (circuit == 0) return CheckRecipeResultRegistry.NO_RECIPE;
+        if (circuits.isEmpty()) return CheckRecipeResultRegistry.NO_RECIPE;
         if (!voidMode()) {
             var recipes = MineralRecipes
                 .forDimension(DimensionDef.getDimensionName(getBaseMetaTileEntity().getWorld()));
-            return recipes == null ? CheckRecipeResultRegistry.NO_RECIPE : logic.run(recipes.recipe(circuit));
+            return recipes == null ? CheckRecipeResultRegistry.NO_RECIPE
+                : logic.run(
+                    recipes.recipe(
+                        circuits.iterator()
+                            .next()),
+                    -1);
         }
-        var unique = new LinkedHashSet<MineralRecipes.DimensionRecipes>();
+        var dimensions = new LinkedHashSet<MineralRecipes.DimensionRecipes>();
         for (ItemStack input : inputs) {
-            if (input.stackSize > 0) unique.add(MineralRecipes.forMarker(input));
+            if (input.stackSize > 0) {
+                var recipes = MineralRecipes.forMarker(input);
+                if (recipes != null) dimensions.add(recipes);
+            }
         }
-        unique.remove(null);
-        var candidates = new ArrayList<>(unique);
+        var choices = new ArrayList<MineralThreadScheduler.Choice>();
+        double powerMultiplier = getEUtMultiplier();
+        for (var dimension : dimensions) {
+            for (int circuit : circuits) {
+                GTRecipe recipe = dimension.recipe(circuit);
+                if (recipe == null) continue;
+                long cost = Math.max(1, (long) Math.ceil(recipe.mEUt * powerMultiplier));
+                choices.add(new MineralThreadScheduler.Choice(dimension.station(circuit), recipe, cost));
+            }
+        }
+        return startVoidRecipe(logic, choices);
+    }
+
+    /** Retry another eligible recipe if a planned start is rejected by normal output checks. */
+    private CheckRecipeResult startVoidRecipe(MineralProcessingLogic logic,
+        List<MineralThreadScheduler.Choice> choices) {
+        if (choices.isEmpty()) return CheckRecipeResultRegistry.NO_RECIPE;
+        var tasks = getRecipeThreadTasks();
+        long power = remainingPower();
+        int parallel = getTrueParallel();
+        int threadLimit = getTotalRecipeThreads();
+        int baseDuration = (int) Math.ceil(MineralRecipes.DURATION / getSpeedMultiplier());
         CheckRecipeResult result = CheckRecipeResultRegistry.NO_RECIPE;
-        for (int i = 0; i < candidates.size(); i++) {
-            int position = Math.floorMod(nextDimension, candidates.size());
-            nextDimension = position + 1;
-            var attempt = logic.run(
-                candidates.get(position)
-                    .recipe(circuit));
-            if (attempt.wasSuccessful()) return attempt;
-            if (attempt != CheckRecipeResultRegistry.NO_RECIPE) result = attempt;
+        while (!choices.isEmpty()) {
+            var launch = scheduler.next(choices, tasks, threadLimit, parallel, baseDuration, power);
+            if (launch == null) {
+                long cheapest = choices.stream()
+                    .mapToLong(MineralThreadScheduler.Choice::cost)
+                    .min()
+                    .getAsLong();
+                return result == CheckRecipeResultRegistry.NO_RECIPE && cheapest > power
+                    ? CheckRecipeResultRegistry.insufficientPower(cheapest)
+                    : result;
+            }
+            var choice = launch.choice();
+            logic.setMaxParallelSupplier(launch::parallel);
+            result = logic.run(choice.recipe(), choice.station());
+            if (result.wasSuccessful()) {
+                scheduler.started(choice);
+                return result;
+            }
+            choices.remove(choice);
         }
         return result;
     }
@@ -302,9 +341,11 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     private static final class MineralProcessingLogic extends RecipeThreadProcessingLogic {
 
         private GTRecipe selected;
+        private int station;
 
-        private CheckRecipeResult run(@Nullable GTRecipe recipe) {
+        private CheckRecipeResult run(@Nullable GTRecipe recipe, int station) {
             if (recipe == null) return CheckRecipeResultRegistry.NO_RECIPE;
+            this.station = station;
             selected = recipe;
             try {
                 setInputItems();
@@ -313,6 +354,11 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             } finally {
                 selected = null;
             }
+        }
+
+        @Override
+        protected int getThreadStation() {
+            return station;
         }
 
         @Override

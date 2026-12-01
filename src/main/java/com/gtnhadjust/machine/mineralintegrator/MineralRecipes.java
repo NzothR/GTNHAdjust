@@ -32,6 +32,7 @@ import gtneioreplugin.util.DimensionHelper;
 /** Builds the runtime recipes and their paginated NEI views from the loaded GTNR maps. */
 final class MineralRecipes {
 
+    static final int DURATION = 200;
     static final int COLUMNS = 8;
     static final int ROWS = 11;
     private static final int PAGE_SIZE = COLUMNS * ROWS;
@@ -81,7 +82,10 @@ final class MineralRecipes {
         FragmentWorldCollectorRecipes.loadRecipes();
         var backend = GTNRRecipeMaps.FRAGMENT_WORLD_COLLECTION_RECIPES.getBackend();
         Map<StackKey, List<Product<ItemStack>>> processed = new HashMap<>();
+        int stationBase = 0;
         for (var dimension : DimensionHelper.getAllDim()) {
+            int dimensionStation = stationBase;
+            stationBase += 5;
             var block = ModBlocks.getBlock(dimension.abbr());
             if (block == null) continue;
             ItemStack marker = new ItemStack(block);
@@ -162,6 +166,7 @@ final class MineralRecipes {
                 .collect(Collectors.toList());
             var liquid = new ArrayList<>(fluids.values());
             var pair = new DimensionRecipes(
+                dimensionStation,
                 new GTRecipe[] { runtime(powders, Collections.emptyList(), itemEUt),
                     runtime(other, Collections.emptyList(), itemEUt),
                     runtime(Collections.emptyList(), liquid, liquidEUt),
@@ -361,7 +366,7 @@ final class MineralRecipes {
                 fluidChances,
                 null,
                 fluidOutputs,
-                200,
+                DURATION,
                 eut,
                 0,
                 options,
@@ -378,7 +383,7 @@ final class MineralRecipes {
             fluidChances,
             null,
             fluidOutputs,
-            200,
+            DURATION,
             eut,
             0);
     }
@@ -391,7 +396,11 @@ final class MineralRecipes {
     record Page(String dimension, int number, int count) {}
 
     @Desugar
-    record DimensionRecipes(GTRecipe[] outputs) {
+    record DimensionRecipes(int stationBase, GTRecipe[] outputs) {
+
+        int station(int circuit) {
+            return stationBase + circuit - 1;
+        }
 
         GTRecipe recipe(int circuit) {
             return outputs[circuit - 1];
