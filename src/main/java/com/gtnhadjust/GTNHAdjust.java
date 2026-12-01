@@ -9,7 +9,6 @@ import org.apache.logging.log4j.Logger;
 import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.projector.ProjectorRegistration;
 import com.gtnhadjust.quest.QuestAeNetwork;
-import com.gtnhadjust.terminal.TerminalCraftRequests;
 import com.gtnhadjust.terminal.TerminalNotifications;
 
 import cpw.mods.fml.common.Mod;
@@ -68,7 +67,6 @@ public class GTNHAdjust {
         }
         if (gtnrVirtualTools) MinecraftForge.EVENT_BUS.register(new GtnrToolPatterns());
         if (LateMixinsLoader.quickTerminalEnabled()) TerminalNotifications.init();
-        if (LateMixinsLoader.terminalNeiCraftEnabled()) TerminalCraftRequests.init();
         if (LateMixinsLoader.questAeEnabled()) QuestAeNetwork.init(FeatureConfig.enabled("questAeDebug", false));
     }
 }
