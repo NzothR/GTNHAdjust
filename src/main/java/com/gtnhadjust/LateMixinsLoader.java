@@ -113,10 +113,8 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         boolean gtnr = supportsGtnr();
         if (gtnr && hasVersion("gregtech", "5.09.54.277")
-            && (hasVersion("sciencenotleisure", GTNL_VERSION)
-                || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.933.1+43512b72"))
-            && FeatureConfig.enabled("jointFactoryAlloyMixing", true)) {
-            mixins.add("gtnr.JointFactoryAlloyMixingMixin");
+            && (jointFactoryAlloyMixingEnabled() || jointFactoryFluidExtractionEnabled())) {
+            mixins.add("gtnr.JointFactoryRecipeMapsMixin");
         }
         if (client && nei && hasVersion("gregtech", "5.09.54.277")) {
             if (hasVersion("sciencenotleisure", GTNL_VERSION) && FeatureConfig.enabled("hideGtnlShimmerRecipes", true))
@@ -177,6 +175,15 @@ public class LateMixinsLoader implements ILateMixinLoader {
     private static boolean terminalDependencies() {
         return supportsGtnr() && hasVersion("appliedenergistics2", "rv3-beta-1104-GTNH")
             && hasVersion("gregtech", "5.09.54.277");
+    }
+
+    public static boolean jointFactoryAlloyMixingEnabled() {
+        return FeatureConfig.enabled("jointFactoryAlloyMixing", true) && (hasVersion("sciencenotleisure", GTNL_VERSION)
+            || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.933.1+43512b72"));
+    }
+
+    public static boolean jointFactoryFluidExtractionEnabled() {
+        return FeatureConfig.enabled("jointFactoryFluidExtraction", true);
     }
 
     /** GTNR 0.1.62 introduced the GTNH 2.9.2 compatibility baseline. */

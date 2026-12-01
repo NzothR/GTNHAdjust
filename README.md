@@ -100,11 +100,13 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 
 适用于 GTNH 2.9.2。客户端与服务端的 `config/gtnhadjust-features.properties` 使用相同的 `riftBracelet` 设置，默认开启。服务端 `config/gtnhadjust.cfg` 的 `riftBracelet.lifetimeTicks` 默认 200 tick（20 TPS 时为 10 秒），范围 20–72000 tick。修改配置后重启对应端。安装 NEI-Guess 1.2.2 的客户端同时支持拼音搜索。
 
-## 通用工厂合金搅拌
+## 通用工厂配方扩展
 
-`jointFactoryAlloyMixing` 默认开启，在 GTNR 通用工厂的模式列表末尾加入 GTNL「合金搅拌」。普通输入按选中的模式加工，标注为合金搅拌的跨配方 ME 样板也可直接加工。通用工厂使用 GTNL 原配方池，按自身的并行、线程和超频规则运行。
+`jointFactoryAlloyMixing` 默认开启，在 GTNR 通用工厂中加入 GTNL「合金搅拌」。普通输入按选中的模式加工，标注为合金搅拌的跨配方 ME 样板也可直接加工。通用工厂使用 GTNL 原配方池，按自身的并行、线程和超频规则运行。
 
-兼容 GTNH 2.9.2、GregTech 5.09.54.277、GTNR 0.1.62 及以上版本，以及 GTNL `0.2.7-dev.dev-290.930.1+38b693dd` 和 `0.2.7-dev.dev-290.933.1+43512b72`。在 `config/gtnhadjust-features.properties` 设置开关，联机时两端使用相同设置，修改后重启两端。
+`jointFactoryFluidExtraction` 默认开启，在通用工厂模式列表末尾加入 GregTech 原有的「流体提取机」配方池。普通输入可切换到此模式，跨配方 ME 样板可按配方池直接加工。流体提取模式只依赖 GregTech 和 GTNR。
+
+两种模式适用于 GTNH 2.9.2、GregTech 5.09.54.277 和 GTNR 0.1.62 及以上版本。合金搅拌需要 GTNL `0.2.7-dev.dev-290.930.1+38b693dd` 或 `0.2.7-dev.dev-290.933.1+43512b72`。在 `config/gtnhadjust-features.properties` 设置开关，联机时两端使用相同设置，修改后重启两端。
 
 ## Libertas 无线电网模板叠加
 
