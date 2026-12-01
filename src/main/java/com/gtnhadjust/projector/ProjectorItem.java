@@ -81,14 +81,10 @@ public final class ProjectorItem extends ItemConstructableTrigger {
                 .getBoolean("projectorReplace");
     }
 
-    static NBTTagList pins(ItemStack stack) {
-        return data(stack).getTagList("projectorPins", 10);
-    }
-
-    private static boolean hasPinsHere(ItemStack stack, int dimension) {
-        NBTTagList pinned = pins(stack);
+    private static boolean hasPinsHere(EntityPlayer player) {
+        NBTTagList pinned = ProjectorBuild.pins(player);
         for (int i = 0; i < pinned.tagCount(); i++) if (pinned.getCompoundTagAt(i)
-            .getInteger("dim") == dimension) return true;
+            .getInteger("dim") == player.dimension) return true;
         return false;
     }
 
@@ -183,7 +179,8 @@ public final class ProjectorItem extends ItemConstructableTrigger {
     public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
         IConstructable target = at(world, x, y, z);
-        boolean previewSelected = selected(stack, player) != null;
+        ItemStack controller = selected(stack, player);
+        boolean previewSelected = controller != null && ProjectorBuild.hasPreviewCapacity(player, controller);
         boolean errors = ChannelDataAccessor.hasSubChannel(stack, StructureLibAPI.CHANNEL_SHOW_ERROR);
         if (target != null && (!player.isSneaking() && (errors || !previewSelected)
             || player.isSneaking() && (dismantling(stack) || !previewSelected))) {
@@ -228,7 +225,7 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         if (getMovingObjectPositionFromPlayer(world, player, false) != null) return stack;
         if (!player.isSneaking()) {
             if (!world.isRemote) player.openGui(GTNHAdjust.instance, 0, world, player.inventory.currentItem, 0, 0);
-        } else if (!dismantling(stack) && aim(player, stack) == null && hasPinsHere(stack, player.dimension)) {
+        } else if (!dismantling(stack) && aim(player, stack) == null && hasPinsHere(player)) {
             player.setItemInUse(stack, getMaxItemUseDuration(stack));
             if (player instanceof EntityPlayerMP server) ProjectorBuild.startPins(server, stack);
         }

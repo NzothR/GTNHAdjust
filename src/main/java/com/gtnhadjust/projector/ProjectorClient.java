@@ -57,6 +57,11 @@ public final class ProjectorClient {
         ClientRegistry.registerKeyBinding(ROTATE);
     }
 
+    static void receivePins(NBTTagList pins) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> { if (mc.thePlayer != null) ProjectorBuild.replaceClientPins(mc.thePlayer, pins); });
+    }
+
     static GuiScreen screen(EntityPlayer player, ItemStack stack) {
         return new ProjectorScreen(player, stack);
     }
@@ -83,7 +88,7 @@ public final class ProjectorClient {
 
         // Consume the click before StructureLib can pick or wipe channels.
         event.setCanceled(true);
-        if (!ProjectorItem.dismantling(stack) && ProjectorItem.pins(stack)
+        if (!ProjectorItem.dismantling(stack) && ProjectorBuild.pins(mc.thePlayer)
             .tagCount() > 0) ProjectorRegistration.send(ProjectorRegistration.CLEAR_PIN, 0);
     }
 
@@ -131,7 +136,7 @@ public final class ProjectorClient {
     private void renderPreviews(Minecraft mc, ItemStack stack, float partial) {
         EntityPlayer player = mc.thePlayer;
         Map<String, Preview> visible = new LinkedHashMap<>();
-        NBTTagList pins = ProjectorItem.pins(stack);
+        NBTTagList pins = ProjectorBuild.pins(mc.thePlayer);
         for (int i = 0; i < pins.tagCount(); i++) {
             NBTTagCompound pin = pins.getCompoundTagAt(i);
             if (pin.getInteger("dim") != player.dimension) continue;
@@ -151,7 +156,8 @@ public final class ProjectorClient {
                 true);
         }
         ItemStack selected = ProjectorItem.selected(stack, player);
-        MovingObjectPosition hit = selected == null ? null : ProjectorItem.aim(player, stack);
+        MovingObjectPosition hit = selected == null || !ProjectorBuild.hasPreviewCapacity(player, selected) ? null
+            : ProjectorItem.aim(player, stack);
         if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
             ChunkCoordinates anchor = ProjectorItem.anchor(hit);
             int viewer = ProjectorItem.facingPlayer(player, anchor);
@@ -209,6 +215,16 @@ public final class ProjectorClient {
                     AxisAlignedBB
                         .getBoundingBox(min.posX, min.posY, min.posZ, max.posX + 1, max.posY + 1, max.posZ + 1),
                     -1);
+            }
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glColor4f(1F, 0.1F, 0.1F, 0.95F);
+            for (Preview preview : visible.values()) {
+                for (ChunkCoordinates p : preview.obstructions(player)) {
+                    RenderGlobal.drawOutlinedBoundingBox(
+                        AxisAlignedBB.getBoundingBox(p.posX, p.posY, p.posZ, p.posX + 1, p.posY + 1, p.posZ + 1)
+                            .expand(0.003, 0.003, 0.003),
+                        -1);
+                }
             }
         } finally {
             GL11.glPopMatrix();
@@ -269,21 +285,42 @@ public final class ProjectorClient {
             var occupied = new java.util.HashSet<ChunkCoordinates>();
             for (Ghost ghost : blocks) occupied.add(ghost.p);
             for (Ghost ghost : blocks) ghost.expose(occupied);
-            preview = new Preview(layout, blocks, fixed);
+            preview = new Preview(blueprint, layout, blocks, fixed, trigger, env);
         }
         visible.put(key, preview);
     }
 
     private static final class Preview {
 
+        final ProjectorBlueprint blueprint;
+        final ItemStack trigger;
+        final AutoPlaceEnvironment environment;
+        final List<ChunkCoordinates> blocked = new ArrayList<>();
+        int nextCheck;
         final ProjectorBlueprint.Layout layout;
         final List<Ghost> blocks;
         final boolean fixed;
 
-        Preview(ProjectorBlueprint.Layout layout, List<Ghost> blocks, boolean fixed) {
+        Preview(ProjectorBlueprint blueprint, ProjectorBlueprint.Layout layout, List<Ghost> blocks, boolean fixed,
+            ItemStack trigger, AutoPlaceEnvironment environment) {
+            this.blueprint = blueprint;
+            this.trigger = trigger;
+            this.environment = environment;
             this.layout = layout;
             this.blocks = blocks;
             this.fixed = fixed;
+        }
+
+        List<ChunkCoordinates> obstructions(EntityPlayer player) {
+            if (player.ticksExisted >= nextCheck) {
+                nextCheck = player.ticksExisted + 5;
+                blocked.clear();
+                for (var cell : layout.cells()) {
+                    if (ProjectorBuild.obstructed(blueprint, cell, layout.facing(), player, trigger, environment))
+                        blocked.add(cell.offset());
+                }
+            }
+            return blocked;
         }
     }
 

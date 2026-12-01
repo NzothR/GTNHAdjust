@@ -23,6 +23,8 @@ import com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.IStructureElement.BlocksToPlace;
+import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
+import com.gtnewhorizon.structurelib.structure.IStructureElementNoPlacement;
 import com.gtnewhorizon.structurelib.structure.StructureUtility;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -250,7 +252,9 @@ public final class ProjectorBlueprint {
                 y = (element.resetB() ? -b : y) + element.getStepB();
                 z = (element.resetC() ? -c : z) + element.getStepC();
             } else {
-                if (element != StructureUtility.isAir() && element != StructureUtility.notAir()) {
+                if (element != StructureUtility.isAir() && element != StructureUtility.notAir()
+                    && !(element instanceof IStructureElementCheckOnly<?>)
+                    && !(element instanceof IStructureElementNoPlacement<?>)) {
                     if (shape.size() >= 131072) throw new IllegalArgumentException("Structure exceeds projector limit");
                     shape.put(
                         new ChunkCoordinates(x, y, z),
@@ -355,17 +359,17 @@ public final class ProjectorBlueprint {
             .getBlocksToPlace(probe, world, p.posX, p.posY, p.posZ, trigger, cell.environment(env));
     }
 
-    boolean accepts(Cell cell, World world, ItemStack trigger) {
+    boolean accepts(Cell cell, World world, ItemStack trigger, ExtendedFacing facing) {
         ChunkCoordinates p = cell.offset();
         if (cell.element() == null) {
             return world.getTileEntity(
                 p.posX,
                 p.posY,
                 p.posZ) instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity tile
-                && tile.getMetaTileEntity() != null
-                && tile.getMetaTileEntity()
-                    .getStackForm(1)
-                    .isItemEqual(controller);
+                && tile.getMetaTileEntity() instanceof MTEEnhancedMultiBlockBase<?>machine
+                && machine.getStackForm(1)
+                    .isItemEqual(controller)
+                && machine.getExtendedFacing() == facing;
         }
         return cell.element()
             .couldBeValid(probe, world, p.posX, p.posY, p.posZ, trigger)

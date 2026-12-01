@@ -1,10 +1,13 @@
 package com.gtnhadjust.projector;
 
+import java.io.IOException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTSizeTracker;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
@@ -51,6 +54,7 @@ public final class ProjectorRegistration implements IGuiHandler {
         GameRegistry.addShapelessRecipe(new ItemStack(item), new ItemStack(StructureLibAPI.getDefaultHologramItem()));
         channel = NetworkRegistry.INSTANCE.newSimpleChannel("gtnha_projector");
         channel.registerMessage(Handler.class, Command.class, 0, Side.SERVER);
+        channel.registerMessage(PinSnapshotHandler.class, PinSnapshot.class, 1, Side.CLIENT);
         ProjectorRegistration registration = new ProjectorRegistration();
         NetworkRegistry.INSTANCE.registerGuiHandler(GTNHAdjust.instance, registration);
         FMLCommonHandler.instance()
@@ -66,6 +70,15 @@ public final class ProjectorRegistration implements IGuiHandler {
 
     static void send(int type, int value) {
         channel.sendToServer(new Command(type, value));
+    }
+
+    static void syncPins(EntityPlayerMP player) {
+        PinSnapshot message = new PinSnapshot();
+        message.data.setTag(
+            "pins",
+            ProjectorBuild.pins(player)
+                .copy());
+        channel.sendTo(message, player);
     }
 
     static ItemStack controllerStack(int id) {
@@ -161,6 +174,40 @@ public final class ProjectorRegistration implements IGuiHandler {
         public void toBytes(ByteBuf buffer) {
             buffer.writeByte(type);
             buffer.writeInt(value);
+        }
+    }
+
+    public static class PinSnapshot implements IMessage {
+
+        private NBTTagCompound data = new NBTTagCompound();
+
+        @Override
+        public void fromBytes(ByteBuf buffer) {
+            byte[] bytes = new byte[buffer.readableBytes()];
+            buffer.readBytes(bytes);
+            try {
+                data = CompressedStreamTools.func_152457_a(bytes, new NBTSizeTracker(16 * 1024 * 1024));
+            } catch (IOException error) {
+                throw new IllegalStateException("Cannot read projector previews", error);
+            }
+        }
+
+        @Override
+        public void toBytes(ByteBuf buffer) {
+            try {
+                buffer.writeBytes(CompressedStreamTools.compress(data));
+            } catch (IOException error) {
+                throw new IllegalStateException("Cannot send projector previews", error);
+            }
+        }
+    }
+
+    public static class PinSnapshotHandler implements IMessageHandler<PinSnapshot, IMessage> {
+
+        @Override
+        public IMessage onMessage(PinSnapshot message, MessageContext context) {
+            ProjectorClient.receivePins(message.data.getTagList("pins", 10));
+            return null;
         }
     }
 
