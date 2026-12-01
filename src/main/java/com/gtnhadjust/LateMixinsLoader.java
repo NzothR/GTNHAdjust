@@ -159,7 +159,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && hasVersion("gregtech", "5.09.54.277");
     }
 
-    private static boolean hasVersion(String modId, String version) {
+    static boolean hasVersion(String modId, String version) {
         ModContainer mod = Loader.instance()
             .getIndexedModList()
             .get(modId);

@@ -7,11 +7,13 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.gtnhadjust.compat.GtnrToolPatterns;
+import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.projector.ProjectorRegistration;
 import com.gtnhadjust.quest.QuestAeNetwork;
 import com.gtnhadjust.terminal.TerminalNotifications;
 
 import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 
 @Mod(
@@ -19,7 +21,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
     name = "GTNH Adjust",
     version = Tags.VERSION,
     acceptableRemoteVersions = "*",
-    dependencies = "after:structurelib;after:gregtech")
+    dependencies = "after:structurelib;after:gregtech;after:gtneverreset")
 public class GTNHAdjust {
 
     @Mod.Instance("gtnhadjust")
@@ -36,9 +38,15 @@ public class GTNHAdjust {
     public static int projectorBlocks = 1024;
     public static int steamGreenhouseMaxSeeds = 64;
 
+    private boolean mineralIntegrator;
+
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true)
+            && LateMixinsLoader.hasVersion("gtneverreset", "0.1.64")
+            && LateMixinsLoader.hasVersion("gregtech", "5.09.54.277");
+        if (mineralIntegrator) MineralIntegrator.register();
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
         patternDeduplication = LateMixinsLoader.quickTerminalEnabled()
             && FeatureConfig.enabled("patternDeduplication", true);
@@ -68,5 +76,11 @@ public class GTNHAdjust {
         if (gtnrVirtualTools) MinecraftForge.EVENT_BUS.register(new GtnrToolPatterns());
         if (LateMixinsLoader.quickTerminalEnabled()) TerminalNotifications.init();
         if (LateMixinsLoader.questAeEnabled()) QuestAeNetwork.init(FeatureConfig.enabled("questAeDebug", false));
+    }
+
+    /** Schedules recipes once both source maps are ready to finish loading. */
+    @Mod.EventHandler
+    public void loadComplete(FMLLoadCompleteEvent event) {
+        if (mineralIntegrator) MineralIntegrator.scheduleRecipes();
     }
 }
