@@ -191,13 +191,15 @@ public final class ProjectorItem extends ItemConstructableTrigger {
     public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
         IConstructable target = at(world, x, y, z);
+        boolean sneaking = player.isSneaking();
+        // Existing-machine construction depends on the editor selection, even without available preview capacity.
+        boolean canBuildExisting = !sneaking || !hasSelection(stack);
+        if (target != null && !canBuildExisting && !dismantling(stack)) return false;
         ItemStack controller = selected(stack, player);
         boolean previewSelected = controller != null && ProjectorBuild.hasPreviewCapacity(player, controller);
         boolean errors = ChannelDataAccessor.hasSubChannel(stack, StructureLibAPI.CHANNEL_SHOW_ERROR);
-        if (target != null && (!player.isSneaking() && (errors || !previewSelected)
-            || player.isSneaking() && (dismantling(stack) || !previewSelected
-                || target instanceof gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase<?>))) {
-            if (player.isSneaking()) {
+        if (target != null && (sneaking || errors || !previewSelected)) {
+            if (sneaking) {
                 if (player instanceof EntityPlayerMP server) {
                     if (ProjectorBuild.startExisting(server, stack, target, x, y, z)) return true;
                     if (dismantling(stack) || mode(stack, "projectorContinuous")) {
@@ -222,7 +224,7 @@ public final class ProjectorItem extends ItemConstructableTrigger {
             }
             return !world.isRemote;
         }
-        if (!previewSelected && !dismantling(stack)) {
+        if (canBuildExisting && !previewSelected && !dismantling(stack)) {
             NATIVE.set(true);
             try {
                 return ConstructableUtility.handle(trigger(stack), player, world, x, y, z, side);
