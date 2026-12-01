@@ -50,6 +50,13 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("gtnr.JointFactoryToolsMixin");
             if (client && nei) mixins.add("gtnr.NonConsumedImportMixin");
         }
+        if (nei && nee
+            && terminalDependencies()
+            && hasVersion("gtnhlib", "0.11.58")
+            && FeatureConfig.enabled("terminalNeiCraftShortcut", true)) {
+            mixins.add("terminal.NeiWirelessCraftRequestMixin");
+            if (client) mixins.add("terminal.NeiWirelessCraftClickMixin");
+        }
         boolean quickTerminal = quickTerminalEnabled();
         boolean presence = client && nei
             && nee
