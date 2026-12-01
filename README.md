@@ -74,7 +74,7 @@ GTNR 0.1.64 已修复直接打开无线二合一接口终端时的崩溃。
 
 ## 矿产一体机
 
-适用于 GTNH 2.9.2、GregTech 5.09.54.277 和 GTNR 0.1.64。客户端和服务端均使用 `config/gtnhadjust-features.properties` 中的 `mineralIntegrator` 开关，默认开启，修改后需重启两端。NEI 面板编译使用该基线的 ModularUI 1.3.4，JAR 放在 `ref/libs/`。
+适用于 GTNH 2.9.2、GregTech 5.09.54.277 和 GTNR 0.1.64、0.1.65。客户端和服务端均使用 `config/gtnhadjust-features.properties` 中的 `mineralIntegrator` 开关，默认开启，修改后需重启两端。NEI 面板编译使用该基线的 ModularUI 1.3.4，JAR 放在 `ref/libs/`。
 
 将一台单方块碎片世界采集器与一台大型矿石处理器在工作台无序合成。机器使用大型矿石处理器的结构形状，支持输入总线、输入仓、输出总线、输出仓、能源仓和 GTNR 参数模块，恰好需要一个普通或特殊能源仓，无需维护仓。基础并行 1、速度 150%、功耗 150%，支持批处理。
 
