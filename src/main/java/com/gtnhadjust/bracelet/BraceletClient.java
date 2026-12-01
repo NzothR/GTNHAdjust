@@ -28,7 +28,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 @SideOnly(Side.CLIENT)
-final class BraceletClient {
+public final class BraceletClient {
 
     private static final Minecraft MC = Minecraft.getMinecraft();
     private static final KeyBinding QUICK = new KeyBinding(

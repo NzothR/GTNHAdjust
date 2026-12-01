@@ -1,4 +1,4 @@
 {
-  "rift.open": {"category": "players", "sounds": ["rift_open"]},
-  "rift.close": {"category": "players", "sounds": ["rift_close"]}
+  "rift.open": {"category": "player", "sounds": ["rift_open"]},
+  "rift.close": {"category": "player", "sounds": ["rift_close"]}
 }

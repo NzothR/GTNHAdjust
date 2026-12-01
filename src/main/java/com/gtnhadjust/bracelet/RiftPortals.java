@@ -37,7 +37,7 @@ import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.NetworkRegistry.TargetPoint;
 
-final class RiftPortals {
+public final class RiftPortals {
 
     static final RiftPortals INSTANCE = new RiftPortals();
     static final int ACTIVE = 0, CLOSE = 1, ARRIVAL = 2, REFRESH = 3;
