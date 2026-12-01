@@ -151,9 +151,10 @@ public final class ProjectorItem extends ItemConstructableTrigger {
     public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
         IConstructable target = at(world, x, y, z);
+        boolean previewSelected = selected(stack, player) != null;
         boolean errors = ChannelDataAccessor.hasSubChannel(stack, StructureLibAPI.CHANNEL_SHOW_ERROR);
-        if (target != null && (!player.isSneaking() && (errors || !hasSelection(stack))
-            || player.isSneaking() && (dismantling(stack) || !hasSelection(stack)))) {
+        if (target != null && (!player.isSneaking() && (errors || !previewSelected)
+            || player.isSneaking() && (dismantling(stack) || !previewSelected))) {
             if (player.isSneaking()) {
                 if (player instanceof EntityPlayerMP server) {
                     if (ProjectorBuild.startExisting(server, stack, target, x, y, z)) return true;
@@ -171,7 +172,7 @@ public final class ProjectorItem extends ItemConstructableTrigger {
                 NATIVE.remove();
             }
         }
-        if (!dismantling(stack) && selected(stack, player) != null) {
+        if (!dismantling(stack) && previewSelected) {
             if (player instanceof EntityPlayerMP server) {
                 ForgeDirection face = ForgeDirection.getOrientation(side);
                 ProjectorBuild
@@ -179,7 +180,7 @@ public final class ProjectorItem extends ItemConstructableTrigger {
             }
             return !world.isRemote;
         }
-        if (!hasSelection(stack) && !dismantling(stack)) {
+        if (!previewSelected && !dismantling(stack)) {
             NATIVE.set(true);
             try {
                 return ConstructableUtility.handle(trigger(stack), player, world, x, y, z, side);
