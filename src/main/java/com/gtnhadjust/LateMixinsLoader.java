@@ -50,13 +50,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("gtnr.JointFactoryToolsMixin");
             if (client && nei) mixins.add("gtnr.NonConsumedImportMixin");
         }
-        if (nei && nee
-            && terminalDependencies()
-            && hasVersion("gtnhlib", "0.11.58")
-            && FeatureConfig.enabled("terminalNeiCraftShortcut", true)) {
-            mixins.add("terminal.NeiWirelessCraftRequestMixin");
-            if (client) mixins.add("terminal.NeiWirelessCraftClickMixin");
-        }
+        if (client && terminalNeiCraftEnabled()) mixins.add("terminal.NeiWirelessMiddleCraftMixin");
         boolean quickTerminal = quickTerminalEnabled();
         boolean presence = client && nei
             && nee
@@ -153,6 +147,12 @@ public class LateMixinsLoader implements ILateMixinLoader {
     static boolean steamGreenhouseEnabled() {
         return hasVersion("sciencenotleisure", GTNL_VERSION) && hasVersion("cropsnh", "2.0.142")
             && FeatureConfig.enabled("steamGreenhouse", true);
+    }
+
+    static boolean terminalNeiCraftEnabled() {
+        return terminalDependencies() && hasVersion("NotEnoughItems", "2.8.176-GTNH")
+            && hasVersion("gtnhlib", "0.11.58")
+            && FeatureConfig.enabled("terminalNeiCraftShortcut", true);
     }
 
     private static boolean terminalDependencies() {

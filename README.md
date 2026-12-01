@@ -32,7 +32,7 @@
 
 GTNR 0.1.64 已修复直接打开无线二合一接口终端时的崩溃。
 
-`terminalNeiCraftShortcut` 允许在 GTNR 无线二合一终端的合成页和接口页，对 NEI 可合成物品按 Alt+左键下单。可合成书签优先下单，其他配方书签沿用自动编码。适用于 GTNR 0.1.64、AE2 rv3-beta-1104-GTNH、NEI 2.8.176-GTNH、NotEnoughEnergistics 1.8.0、GTNHLib 0.11.58。开关默认开启，联机需双端启用并重启。
+`terminalNeiCraftShortcut` 修复 GTNR 无线二合一终端合成页和接口页的 NEI Alt+中键下单，打开 AE 合成数量界面并预填 NEI 物品数量。Alt+左键继续用于原有的书签编码。适用于 GTNR 0.1.64、AE2 rv3-beta-1104-GTNH、NEI 2.8.176-GTNH、GTNHLib 0.11.58。开关默认开启，联机需双端启用并重启。
 
 ## NEI 材料查看与机器书签
 
