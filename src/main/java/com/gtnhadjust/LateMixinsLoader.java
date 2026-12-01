@@ -28,6 +28,12 @@ public class LateMixinsLoader implements ILateMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
+        if (loadedMods.contains("libertas") && hasVersion("libertas", "v1.1.3-2.9.2")
+            && FeatureConfig.enabled("libertasWirelessTemplateStacking", true)) {
+            mixins.add("libertas.EnergyHatchTemplateMixin");
+            mixins.add("libertas.WirelessControlStatusMixin");
+            mixins.add("libertas.LinkedWirelessHatchStatusMixin");
+        }
         boolean client = FMLLaunchHandler.side()
             .isClient();
         if (questAeEnabled()) {

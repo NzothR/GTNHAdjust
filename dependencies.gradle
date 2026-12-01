@@ -1,4 +1,5 @@
 dependencies {
+    compileOnly(rfg.deobf(project.files("ref/libs/libertas-v1.1.3-2.9.2.jar")))
     compileOnly(files("ref/libs/gtnrlib-0.1.40-dev.jar", "ref/libs/ysmu-3.1.jar"))
     compileOnly(rfg.deobf(project.files(
         "ref/libs/BetterQuesting-3.8.94-GTNH.jar",
