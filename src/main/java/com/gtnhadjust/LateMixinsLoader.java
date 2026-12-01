@@ -59,6 +59,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && FeatureConfig.enabled("terminalNeiCraftShortcut", true)) {
             mixins.add("terminal.GtnlWirelessCraftSlotMixin");
         }
+        if (client && supportsGtnr()
+            && hasVersion("appliedenergistics2", "rv3-beta-1104-GTNH")
+            && FeatureConfig.enabled("quickTerminalPinRowsFix", true)) {
+            mixins.add("fix.QuickTerminalPinRowsMixin");
+        }
         boolean quickTerminal = quickTerminalEnabled();
         boolean presence = client && nei
             && nee

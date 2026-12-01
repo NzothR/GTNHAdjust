@@ -34,6 +34,8 @@ GTNR 0.1.64 已修复直接打开无线二合一接口终端时的崩溃。
 
 NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。目录内可虚拟供应的 NC 工具在常驻状态中显示为可用，悬浮提示跳过这些工具的库存检查。GTNR 相关开关在 GTNH 2.9.2 下接受 GTNR 0.1.62 及以上版本，修改开关后重启对应端。
 
+`quickTerminalPinRowsFix` 是 GTNH 2.9.2 下的客户端临时补丁，默认开启。二合一接口终端由 GTNR 的容器同步决定置顶行数，同时继续接收 AE 的置顶物品更新，避免合成期间两个来源反复重建界面并打断搜索输入。适用于 GTNR 0.1.62 及以上与 AE2 rv3-beta-1104-GTNH，在 `config/gtnhadjust-features.properties` 修改开关后重启客户端。
+
 `terminalNeiCraftShortcut` 修复 GTNL 的 NEI Alt+中键下单。GTNR 无线二合一终端的合成页和接口页都用当前终端所在的物品栏或饰品槽打开 AE 合成数量界面。适用于 GTNR 0.1.62 及以上版本、AE2 rv3-beta-1104-GTNH 和 GTNL `0.2.7-dev.dev-290.930.1+38b693dd`、`0.2.7-dev.dev-290.933.1+43512b72`。开关默认开启，由服务端处理，修改后需重启。
 
 ## NEI 材料查看与机器书签
