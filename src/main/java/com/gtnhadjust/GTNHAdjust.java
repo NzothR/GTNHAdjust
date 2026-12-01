@@ -6,6 +6,7 @@ import net.minecraftforge.common.config.Configuration;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.gtnhadjust.bracelet.BraceletNetwork;
 import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.projector.ProjectorRegistration;
@@ -15,6 +16,7 @@ import com.gtnhadjust.terminal.TerminalNotifications;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 
 @Mod(
     modid = "gtnhadjust",
@@ -38,7 +40,10 @@ public class GTNHAdjust {
     public static int projectorBlocks = 1024;
     public static int steamGreenhouseMaxSeeds = 64;
 
+    public static int riftLifetime;
+
     private boolean mineralIntegrator;
+    private boolean riftBracelet;
 
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
@@ -52,6 +57,19 @@ public class GTNHAdjust {
             && FeatureConfig.enabled("patternDeduplication", true);
         terminalDebug = FeatureConfig.enabled("terminalDebug", false);
         debug = FeatureConfig.enabled("debug", false);
+        riftBracelet = FeatureConfig.enabled("riftBracelet", true);
+        if (riftBracelet) {
+            Configuration config = new Configuration(event.getSuggestedConfigurationFile());
+            riftLifetime = config.getInt(
+                "lifetimeTicks",
+                "riftBracelet",
+                200,
+                20,
+                72000,
+                "Maximum rift lifetime in server ticks. Restart after changing.");
+            if (config.hasChanged()) config.save();
+            BraceletNetwork.register();
+        }
         if (LateMixinsLoader.projectorEnabled()) {
             Configuration config = new Configuration(event.getSuggestedConfigurationFile());
             projectorReach = config
@@ -76,6 +94,11 @@ public class GTNHAdjust {
         if (gtnrVirtualTools) MinecraftForge.EVENT_BUS.register(new GtnrToolPatterns());
         if (LateMixinsLoader.quickTerminalEnabled()) TerminalNotifications.init();
         if (LateMixinsLoader.questAeEnabled()) QuestAeNetwork.init(FeatureConfig.enabled("questAeDebug", false));
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        if (riftBracelet) BraceletNetwork.stop();
     }
 
     /** Schedules recipes once both source maps are ready to finish loading. */
