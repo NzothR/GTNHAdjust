@@ -357,11 +357,14 @@ public final class ProjectorBuild {
                     if (shared.placements.stream()
                         .anyMatch(part -> part.plan.accepts(part.cell, player.worldObj)))
                         return positionFailure(player, p, "overlap");
-                } else if (plan.accepts(cell, player.worldObj)) continue;
+                } else if (plan.alreadyPlaced(cell, player, env)) continue;
                 if (!canEdit(player, p, plan.trigger)) return positionFailure(player, p, "protected");
                 Fluid fluid = requiredFluid(plan.blueprint, cell, player.worldObj, plan.trigger, env);
-                if (!replaceable(player, cell.offset(), fluid) && !plan.canReplaceTier(cell, player, env))
-                    return positionFailure(player, p, "blocked");
+                ItemStack tierTarget = null;
+                if (!replaceable(player, p, fluid)) {
+                    tierTarget = plan.replacementTarget(cell, player, env);
+                    if (tierTarget == null) return positionFailure(player, p, "blocked");
+                }
                 if (fluid == net.minecraftforge.fluids.FluidRegistry.WATER && player.worldObj.provider.isHellWorld)
                     return positionFailure(player, p, "fluid_dimension");
                 if (shared != null) {
@@ -383,7 +386,8 @@ public final class ProjectorBuild {
                     } else fluidCounts.put(fluid, remaining - 1000);
                     continue;
                 }
-                BlocksToPlace choices = plan.blueprint.choices(cell, player.worldObj, plan.trigger, env);
+                BlocksToPlace choices = shared == null && tierTarget != null ? BlocksToPlace.create(tierTarget)
+                    : plan.blueprint.choices(cell, player.worldObj, plan.trigger, env);
                 if (choices == null) return "unsupported";
                 IItemSource cellSource = cell.element() == null ? IItemSource.fromPlayer(player) : source;
                 Iterable<ItemStack> variants = choices.getStacks();
@@ -585,7 +589,8 @@ public final class ProjectorBuild {
             boolean controllerPlaced = plan.pin != null && plan.pin.getBoolean("controllerPlaced");
             int before = plan.finished.cardinality();
             if (plan.dismantle) plan.dismantle(player, env, blocks, layers);
-            else if (player.capabilities.isCreativeMode && plan.shared.isEmpty()) plan.creative(player);
+            else if (player.capabilities.isCreativeMode && plan.pin != null && plan.shared.isEmpty())
+                plan.creative(player);
             else if (player.capabilities.isCreativeMode)
                 plan.build(player, env, Integer.MAX_VALUE, Integer.MAX_VALUE, true);
             else plan.build(player, env, blocks, layers, false);
@@ -741,6 +746,24 @@ public final class ProjectorBuild {
             return blueprint.accepts(cell, world, trigger, facing);
         }
 
+        /** Recognizes the selected tier independently of the current machine-wide tier during replacement. */
+        boolean alreadyPlaced(Cell cell, EntityPlayerMP player, AutoPlaceEnvironment env) {
+            World world = player.worldObj;
+            boolean valid = accepts(cell, world);
+            if (pin != null || cell.element() == null || !ProjectorItem.replaceTiers(trigger)) return valid;
+            if (valid) return !canReplaceTier(cell, player, env);
+            ChunkCoordinates p = cell.offset();
+            return HologramReplacement.matchesPlacement(
+                cell.element(),
+                blueprint.probe(),
+                world,
+                p.posX,
+                p.posY,
+                p.posZ,
+                trigger,
+                cell.environment(env));
+        }
+
         /** Selects a contiguous window of unfinished layers, then places every solid before any source liquid. */
         void build(EntityPlayerMP player, AutoPlaceEnvironment env, int maximum, int layers, boolean creative) {
             World world = player.worldObj;
@@ -762,7 +785,7 @@ public final class ProjectorBuild {
                     return;
                 }
                 SharedCell group = shared.get(cell);
-                if (group == null ? accepts(cell, world) : group.accepts(world)) {
+                if (group == null ? alreadyPlaced(cell, player, env) : group.accepts(world)) {
                     if (pin != null && cell.element() == null) pin.setBoolean("controllerPlaced", true);
                     finished.set(i);
                     continue;
@@ -864,7 +887,21 @@ public final class ProjectorBuild {
         }
 
         boolean canReplaceTier(Cell cell, EntityPlayerMP player, AutoPlaceEnvironment env) {
-            return ProjectorBuild.canReplaceTier(blueprint, cell, player, trigger, env);
+            return replacementTarget(cell, player, env) != null;
+        }
+
+        ItemStack replacementTarget(Cell cell, EntityPlayerMP player, AutoPlaceEnvironment env) {
+            if (cell.element() == null) return null;
+            ChunkCoordinates p = cell.offset();
+            return HologramReplacement.replacementTarget(
+                cell.element(),
+                blueprint.probe(),
+                player.worldObj,
+                p.posX,
+                p.posY,
+                p.posZ,
+                trigger,
+                cell.environment(env));
         }
 
         private PlaceResult place(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {

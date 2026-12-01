@@ -195,7 +195,8 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         boolean previewSelected = controller != null && ProjectorBuild.hasPreviewCapacity(player, controller);
         boolean errors = ChannelDataAccessor.hasSubChannel(stack, StructureLibAPI.CHANNEL_SHOW_ERROR);
         if (target != null && (!player.isSneaking() && (errors || !previewSelected)
-            || player.isSneaking() && (dismantling(stack) || !previewSelected))) {
+            || player.isSneaking() && (dismantling(stack) || !previewSelected
+                || target instanceof gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase<?>))) {
             if (player.isSneaking()) {
                 if (player instanceof EntityPlayerMP server) {
                     if (ProjectorBuild.startExisting(server, stack, target, x, y, z)) return true;

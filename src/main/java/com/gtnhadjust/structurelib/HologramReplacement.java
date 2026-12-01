@@ -30,6 +30,8 @@ import com.gtnewhorizon.structurelib.structure.IStructureElement.BlocksToPlace;
 import com.gtnewhorizon.structurelib.structure.IStructureElement.PlaceResult;
 import com.gtnewhorizon.structurelib.structure.IStructureElementChain;
 import com.gtnhadjust.GTNHAdjust;
+import com.gtnhadjust.projector.ProjectorBlueprint;
+import com.gtnhadjust.projector.ProjectorItem;
 
 /** Conservative channel-aware replacement; unknown or stateful block types are never removed. */
 public final class HologramReplacement {
@@ -40,7 +42,7 @@ public final class HologramReplacement {
         int z, ItemStack trigger, AutoPlaceEnvironment env) {
         HologramReplacementContext state = HologramReplacementContext.current();
         if (state == null) return null;
-        ItemStack target = replacement(element, controller, world, x, y, z, trigger, env);
+        ItemStack target = replacementTarget(element, controller, world, x, y, z, trigger, env);
         if (target == null) return null;
         Block old = world.getBlock(x, y, z);
         int oldMeta = world.getBlockMetadata(x, y, z);
@@ -119,46 +121,91 @@ public final class HologramReplacement {
 
     public static <T> boolean canReplace(IStructureElement<T> element, T controller, World world, int x, int y, int z,
         ItemStack trigger, AutoPlaceEnvironment env) {
-        return replacement(element, controller, world, x, y, z, trigger, env) != null;
+        return replacementTarget(element, controller, world, x, y, z, trigger, env) != null;
     }
 
-    private static <T> ItemStack replacement(IStructureElement<T> element, T controller, World world, int x, int y,
+    /** Finds the selected tier block only when the existing block belongs to a different supported tier. */
+    public static <T> ItemStack replacementTarget(IStructureElement<T> element, T controller, World world, int x, int y,
         int z, ItemStack trigger, AutoPlaceEnvironment env) {
-        if (!com.gtnhadjust.projector.ProjectorItem.replaceTiers(trigger)) return null;
-        Collection<String> channels = channels(element);
-        String master = com.gtnhadjust.projector.ProjectorItem.BUILD_SIZE;
-        String channel = channels.size() == 1 ? channels.iterator()
-            .next() : channels.isEmpty() ? master : null;
-        if (channel == null || channel.equals(master) && !ChannelDataAccessor.hasSubChannel(trigger, master))
-            return null;
-        if (!world.blockExists(x, y, z)) return null;
+        if (!ProjectorItem.replaceTiers(trigger) || !ChannelDataAccessor.hasSubChannel(trigger)
+            || !world.blockExists(x, y, z)
+            || world.isAirBlock(x, y, z)
+            || world.getTileEntity(x, y, z) != null) return null;
         Block old = world.getBlock(x, y, z);
-        if (old == null || old == Blocks.air || old.isAir(world, x, y, z)) return null;
-        if (world.getTileEntity(x, y, z) != null || element.couldBeValid(controller, world, x, y, z, trigger))
-            return null;
-        ItemStack target = onlyStack(element.getBlocksToPlace(controller, world, x, y, z, trigger, env));
-        if (target == null || !(target.getItem() instanceof ItemBlock) || target.hasTagCompound()) return null;
+        if (old.getBlockHardness(world, x, y, z) < 0) return null;
+        ItemStack oldStack = placedStack(old, world.getBlockMetadata(x, y, z));
+        if (oldStack == null) return null;
+
+        String master = ProjectorItem.BUILD_SIZE;
+        Collection<String> declared = channels(element);
+        Set<String> selected = new LinkedHashSet<>();
+        ChannelDataAccessor.iterateChannelData(trigger)
+            .forEach(entry -> {
+                String name = entry.getKey();
+                if (name.equals(master) || declared.isEmpty() || declared.contains(name)) selected.add(name);
+            });
+        if (selected.isEmpty()) return null;
+
+        ItemStack target = tierStack(element, controller, world, x, y, z, trigger, env);
+        if (target == null || sameItem(oldStack, target)) return null;
+
         int oldMeta = world.getBlockMetadata(x, y, z);
-        Item oldItem = Item.getItemFromBlock(old);
-        if (oldItem == null || old.getBlockHardness(world, x, y, z) < 0) return null;
-        ItemStack oldStack = new ItemStack(oldItem, 1, old.damageDropped(oldMeta));
-        boolean knownTier = false;
-        for (int tier = 1; tier <= 64; tier++) {
-            ItemStack alternate = trigger.copy();
-            ChannelDataAccessor.setChannelData(alternate, channel, tier);
-            if (channel.equals(master)) alternate.stackSize = tier;
-            if (!element.couldBeValid(controller, world, x, y, z, alternate)) continue;
-            ItemStack expected = onlyStack(element.getBlocksToPlace(controller, world, x, y, z, alternate, env));
-            if (sameItem(expected, oldStack)) {
-                knownTier = true;
-                break;
-            }
-        }
-        if (!knownTier || sameItem(oldStack, target)) return null;
         ArrayList<ItemStack> drops = old.getDrops(world, x, y, z, oldMeta, 0);
         if (drops == null || drops.size() != 1 || drops.get(0).stackSize != 1 || !sameItem(drops.get(0), oldStack))
             return null;
-        return target;
+
+        boolean matchesSelected = element.couldBeValid(controller, world, x, y, z, trigger);
+        for (String channel : selected) {
+            ItemStack alternate = trigger.copy();
+            int current = ChannelDataAccessor.getChannelData(trigger, channel);
+            for (int tier = 1; tier <= 64; tier++) {
+                if (tier == current) continue;
+                ChannelDataAccessor.setChannelData(alternate, channel, tier);
+                if (channel.equals(master)) alternate.stackSize = tier;
+                ItemStack other = tierStack(element, controller, world, x, y, z, alternate, env);
+                if (other == null || sameItem(target, other)) continue;
+                if (sameItem(oldStack, other)
+                    || !matchesSelected && element.couldBeValid(controller, world, x, y, z, alternate)) return target;
+            }
+        }
+        return null;
+    }
+
+    /** A tiered position can offer other materials too. Its hint identifies the channel's canonical block. */
+    private static <T> ItemStack tierStack(IStructureElement<T> element, T controller, World world, int x, int y, int z,
+        ItemStack trigger, AutoPlaceEnvironment env) {
+        BlocksToPlace choices = element.getBlocksToPlace(controller, world, x, y, z, trigger, env);
+        if (choices == null) return null;
+        ItemStack target = onlyStack(choices);
+        if (target == null) {
+            var hint = ProjectorBlueprint.hint(element, controller, world, x, y, z, trigger);
+            if (hint.block == null || hint.block == Blocks.air
+                || Item.getItemFromBlock(hint.block) == null
+                || choices.getPredicate() == null) return null;
+            target = BlocksToPlace.create(hint.block, hint.meta)
+                .getStacks()
+                .iterator()
+                .next();
+            if (!choices.getPredicate()
+                .test(target)) return null;
+        }
+        return target.getItem() instanceof ItemBlock && !target.hasTagCompound() ? target : null;
+    }
+
+    private static ItemStack placedStack(Block block, int meta) {
+        Item item = Item.getItemFromBlock(block);
+        return item == null ? null : new ItemStack(item, 1, block.damageDropped(meta));
+    }
+
+    /** Already installed target blocks remain valid while the controller is between tiers. */
+    public static <T> boolean matchesPlacement(IStructureElement<T> element, T controller, World world, int x, int y,
+        int z, ItemStack trigger, AutoPlaceEnvironment env) {
+        if (!ProjectorItem.replaceTiers(trigger) || !ChannelDataAccessor.hasSubChannel(trigger)
+            || world.isAirBlock(x, y, z)
+            || world.getTileEntity(x, y, z) != null
+            || !element.couldBeValid(controller, world, x, y, z, trigger)) return false;
+        ItemStack old = placedStack(world.getBlock(x, y, z), world.getBlockMetadata(x, y, z));
+        return sameItem(old, tierStack(element, controller, world, x, y, z, trigger, env));
     }
 
     public static Collection<String> channels(IStructureElement<?> element) {
