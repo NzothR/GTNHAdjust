@@ -12,10 +12,13 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.gui.EmptyContainer;
 import com.gtnewhorizon.structurelib.gui.GuiScreenConfigureChannels;
+import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.mixins.projector.ProjectorChannelFields;
 
 final class ProjectorScreen extends GuiScreenConfigureChannels {
@@ -23,6 +26,7 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
     private static final int ROW = 17;
     private final EntityPlayer player;
     private final ItemStack projector;
+    private final int slot;
     private final List<ItemStack> controllers = new ArrayList<>();
     private List<ProjectorBlueprint.Channel> channels = java.util.Collections.emptyList();
     private ItemStack channelTrigger;
@@ -30,8 +34,14 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
     private long inventorySignature;
 
     ProjectorScreen(EntityPlayer player, ItemStack projector) {
-        super(new EmptyContainer(player), projector);
+        this(player, new EmptyContainer(player), projector.copy());
+    }
+
+    // Inventory synchronization can replace the held stack while the channel editor is open.
+    private ProjectorScreen(EntityPlayer player, EmptyContainer container, ItemStack projector) {
+        super(container, projector);
         this.player = player;
+        this.slot = player.inventory.currentItem;
         this.projector = projector;
         if (ProjectorItem.hasSelection(projector)) selected = ProjectorItem.data(projector)
             .getInteger("projectorController");
@@ -65,6 +75,7 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
     protected void actionPerformed(GuiButton button) {
         if (button.id < 100 || button.id > 102) {
             super.actionPerformed(button);
+            if (button.id <= 2) ProjectorRegistration.sendChannels(slot, projector);
             return;
         }
         int mode = button.id - 100;
@@ -75,6 +86,13 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
             .unsetChannelData(projector, "dismantle");
         button.displayString = label(mode);
         ProjectorRegistration.send(ProjectorRegistration.TOGGLE, mode);
+    }
+
+    @Override
+    public void onGuiClosed() {
+        inventorySlots.onContainerClosed(player);
+        Keyboard.enableRepeatEvents(false);
+        if (mc.thePlayer == player) ProjectorRegistration.sendChannels(slot, projector);
     }
 
     @Override
@@ -113,16 +131,25 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
         channelTrigger = ProjectorItem.trigger(projector);
         ItemStack controller = selected < 0 ? null : ProjectorItem.controller(player, selected);
         ProjectorBlueprint plan = ProjectorBlueprint.read(controller, channelTrigger);
-        channels = java.util.Collections.emptyList();
+        channels = new ArrayList<>();
+        addSetting(ProjectorItem.INTERVAL, GTNHAdjust.projectorInterval, 1200);
+        addSetting(ProjectorItem.LAYERS, GTNHAdjust.projectorLayers, 256);
+        addSetting(ProjectorItem.BLOCKS, GTNHAdjust.projectorBlocks, 65536);
+        addSetting(ProjectorItem.REACH, GTNHAdjust.projectorReach, 64);
         if (plan != null) {
             try {
-                channels = plan.channels(player, projector);
+                channels.addAll(plan.channels(player, projector));
             } catch (RuntimeException failure) {
                 if (com.gtnhadjust.GTNHAdjust.debug)
                     com.gtnhadjust.GTNHAdjust.LOG.debug("Could not read projector channels", failure);
             }
         }
         channelScroll = clamp(channelScroll, channels.size());
+    }
+
+    private void addSetting(String name, int fallback, int maximum) {
+        channels
+            .add(new ProjectorBlueprint.Channel(name, null, ProjectorItem.setting(projector, name, fallback, maximum)));
     }
 
     private int left() {
@@ -186,7 +213,11 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
                 ProjectorBlueprint.Channel channel = channels.get(i);
                 ProjectorChannelFields fields = (ProjectorChannelFields) (Object) this;
                 fields.gtnhadjust$value()
-                    .setText(Integer.toString(channel.value()));
+                    .setText(
+                        Integer.toString(
+                            ChannelDataAccessor.hasSubChannel(projector, channel.name())
+                                ? ChannelDataAccessor.getChannelData(projector, channel.name())
+                                : channel.value()));
                 fields.gtnhadjust$key()
                     .setText(channel.name());
             }

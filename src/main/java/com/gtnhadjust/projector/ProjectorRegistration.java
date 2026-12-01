@@ -1,6 +1,8 @@
 package com.gtnhadjust.projector;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -13,12 +15,14 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
 
 import com.gtnewhorizon.structurelib.StructureLibAPI;
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.gui.EmptyContainer;
 import com.gtnhadjust.GTNHAdjust;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.IGuiHandler;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -55,6 +59,7 @@ public final class ProjectorRegistration implements IGuiHandler {
         channel = NetworkRegistry.INSTANCE.newSimpleChannel("gtnha_projector");
         channel.registerMessage(Handler.class, Command.class, 0, Side.SERVER);
         channel.registerMessage(PinSnapshotHandler.class, PinSnapshot.class, 1, Side.CLIENT);
+        channel.registerMessage(ChannelSettingsHandler.class, ChannelSettings.class, 2, Side.SERVER);
         ProjectorRegistration registration = new ProjectorRegistration();
         NetworkRegistry.INSTANCE.registerGuiHandler(GTNHAdjust.instance, registration);
         FMLCommonHandler.instance()
@@ -70,6 +75,14 @@ public final class ProjectorRegistration implements IGuiHandler {
 
     static void send(int type, int value) {
         channel.sendToServer(new Command(type, value));
+    }
+
+    static void sendChannels(int slot, ItemStack stack) {
+        ChannelSettings message = new ChannelSettings();
+        message.slot = slot;
+        ChannelDataAccessor.iterateChannelData(stack)
+            .forEach(entry -> message.values.put(entry.getKey(), entry.getValue()));
+        channel.sendToServer(message);
     }
 
     static void syncPins(EntityPlayerMP player) {
@@ -153,6 +166,51 @@ public final class ProjectorRegistration implements IGuiHandler {
             }
         }
         ProjectorBuild.sync(player);
+    }
+
+    public static class ChannelSettings implements IMessage {
+
+        private final Map<String, Integer> values = new LinkedHashMap<>();
+        private int slot;
+
+        @Override
+        public void fromBytes(ByteBuf buffer) {
+            slot = buffer.readUnsignedByte();
+            int count = ByteBufUtils.readVarShort(buffer);
+            for (int i = 0; i < count; i++) {
+                String key = ByteBufUtils.readUTF8String(buffer);
+                int value = buffer.readInt();
+                if (!key.isEmpty() && key.equals(key.toLowerCase(java.util.Locale.ROOT)) && value > 0)
+                    values.put(key, value);
+            }
+        }
+
+        @Override
+        public void toBytes(ByteBuf buffer) {
+            buffer.writeByte(slot);
+            ByteBufUtils.writeVarShort(buffer, values.size());
+            values.forEach((key, value) -> {
+                ByteBufUtils.writeUTF8String(buffer, key);
+                buffer.writeInt(value);
+            });
+        }
+    }
+
+    public static class ChannelSettingsHandler implements IMessageHandler<ChannelSettings, IMessage> {
+
+        @Override
+        public IMessage onMessage(ChannelSettings message, MessageContext context) {
+            EntityPlayerMP player = context.getServerHandler().playerEntity;
+            PENDING.add(() -> {
+                if (player.isDead || message.slot >= 9) return;
+                ItemStack stack = player.inventory.getStackInSlot(message.slot);
+                if (stack == null || !(stack.getItem() instanceof ProjectorItem)) return;
+                ChannelDataAccessor.wipeChannelData(stack);
+                message.values.forEach((key, value) -> ChannelDataAccessor.setChannelData(stack, key, value));
+                ProjectorBuild.sync(player);
+            });
+            return null;
+        }
     }
 
     public static class Command implements IMessage {

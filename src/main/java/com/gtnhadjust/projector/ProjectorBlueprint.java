@@ -215,7 +215,7 @@ public final class ProjectorBlueprint {
                 .newMetaEntity(null);
             if (!(probe instanceof IConstructable constructable)) return null;
             constructable.construct(trigger, true);
-            if (shape.isEmpty()) return null;
+            if (!hasPlacement(shape)) return null;
             shape.put(new ChunkCoordinates(0, 0, 0), null);
             return new ProjectorBlueprint(controller, probe, shape);
         } catch (RuntimeException failure) {
@@ -232,10 +232,16 @@ public final class ProjectorBlueprint {
         CAPTURE.set(shape);
         try {
             ((IConstructable) controller).construct(trigger, true);
-            return shape.isEmpty() ? null : new ProjectorBlueprint(controller.getStackForm(1), controller, shape);
+            return hasPlacement(shape) ? new ProjectorBlueprint(controller.getStackForm(1), controller, shape) : null;
         } finally {
             CAPTURE.remove();
         }
+    }
+
+    private static boolean hasPlacement(Map<ChunkCoordinates, PieceCell> shape) {
+        return shape.values()
+            .stream()
+            .anyMatch(piece -> piece.element != StructureUtility.isAir());
     }
 
     public static boolean capture(MTEEnhancedMultiBlockBase<?> machine, String piece, int a, int b, int c) {
@@ -259,18 +265,19 @@ public final class ProjectorBlueprint {
                 y = (element.resetB() ? -b : y) + element.getStepB();
                 z = (element.resetC() ? -c : z) + element.getStepC();
             } else {
-                if (element != StructureUtility.isAir() && element != StructureUtility.notAir()
-                    && !(element instanceof IStructureElementCheckOnly<?>)
-                    && !(element instanceof IStructureElementNoPlacement<?>)) {
+                if (element == StructureUtility.isAir()
+                    || element != StructureUtility.notAir() && !(element instanceof IStructureElementCheckOnly<?>)
+                        && !(element instanceof IStructureElementNoPlacement<?>)) {
                     if (shape.size() >= 131072) throw new IllegalArgumentException("Structure exceeds projector limit");
-                    shape.put(
-                        new ChunkCoordinates(x, y, z),
-                        new PieceCell(
-                            (IStructureElement<Object>) element,
-                            definition,
-                            piece,
-                            base,
-                            new int[] { x, y, z }));
+                    ChunkCoordinates position = new ChunkCoordinates(x, y, z);
+                    PieceCell cell = new PieceCell(
+                        (IStructureElement<Object>) element,
+                        definition,
+                        piece,
+                        base,
+                        new int[] { x, y, z });
+                    if (element == StructureUtility.isAir()) shape.putIfAbsent(position, cell);
+                    else shape.put(position, cell);
                 }
                 x++;
             }
@@ -307,6 +314,7 @@ public final class ProjectorBlueprint {
         int left = Integer.MAX_VALUE, bottom = Integer.MAX_VALUE, front = Integer.MAX_VALUE;
         int right = Integer.MIN_VALUE, back = Integer.MIN_VALUE, top = Integer.MIN_VALUE;
         for (var entry : shape.entrySet()) {
+            if (entry.getValue() != null && entry.getValue().element == StructureUtility.isAir()) continue;
             ChunkCoordinates p = entry.getKey();
             int[] out = new int[3];
             facing.getWorldOffset(new int[] { p.posX, p.posY, p.posZ }, out);
@@ -347,12 +355,27 @@ public final class ProjectorBlueprint {
     public List<Cell> placedCells(int x, int y, int z, ExtendedFacing facing) {
         List<Cell> cells = new ArrayList<>();
         for (var entry : shape.entrySet()) {
+            if (entry.getValue() != null && entry.getValue().element == StructureUtility.isAir()) continue;
             ChunkCoordinates p = entry.getKey();
             int[] out = new int[3];
             facing.getWorldOffset(new int[] { p.posX, p.posY, p.posZ }, out);
             cells.add(new Cell(new ChunkCoordinates(x + out[0], y + out[1], z + out[2]), entry.getValue(), facing));
         }
         return cells;
+    }
+
+    /** Explicit air checks participate in overlap validation without becoming placement cells or shifting anchors. */
+    List<ChunkCoordinates> requiredAir(ChunkCoordinates origin, ExtendedFacing facing) {
+        List<ChunkCoordinates> air = new ArrayList<>();
+        for (var entry : shape.entrySet()) {
+            PieceCell piece = entry.getValue();
+            if (piece == null || piece.element != StructureUtility.isAir()) continue;
+            ChunkCoordinates local = entry.getKey();
+            int[] out = new int[3];
+            facing.getWorldOffset(new int[] { local.posX, local.posY, local.posZ }, out);
+            air.add(new ChunkCoordinates(origin.posX + out[0], origin.posY + out[1], origin.posZ + out[2]));
+        }
+        return air;
     }
 
     Object probe() {
