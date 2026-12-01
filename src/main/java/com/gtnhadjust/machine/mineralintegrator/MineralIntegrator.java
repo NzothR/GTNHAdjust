@@ -153,6 +153,16 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     }
 
     @Override
+    protected MineralIntegratorGui getGui() {
+        return new MineralIntegratorGui(this);
+    }
+
+    @Override
+    public boolean showRecipeTextInGUI() {
+        return false;
+    }
+
+    @Override
     protected RecipeThreadProcessingLogic createRecipeThreadProcessingLogic() {
         return new MineralProcessingLogic();
     }
@@ -178,12 +188,10 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         if (!voidMode()) {
             var recipes = MineralRecipes
                 .forDimension(DimensionDef.getDimensionName(getBaseMetaTileEntity().getWorld()));
-            return recipes == null ? CheckRecipeResultRegistry.NO_RECIPE
-                : logic.run(
-                    recipes.recipe(
-                        circuits.iterator()
-                            .next()),
-                    -1);
+            if (recipes == null) return CheckRecipeResultRegistry.NO_RECIPE;
+            int circuit = circuits.iterator()
+                .next();
+            return logic.run(recipes.recipe(circuit), recipes.station(circuit));
         }
         var dimensions = new LinkedHashSet<MineralRecipes.DimensionRecipes>();
         for (ItemStack input : inputs) {

@@ -70,3 +70,16 @@ gtnhadjust.rift.sort.3=收藏优先
 gtnhadjust.rift.drag=按住左键拖动排序
 
 gtnhadjust.libertas.wireless.paused=已暂停 · 请放入 1–64 个同型号能源仓
+gtnhadjust.machine.mineral_integrator.threads.number=线程编号
+gtnhadjust.machine.mineral_integrator.threads.dimension=工作方块
+gtnhadjust.machine.mineral_integrator.threads.mode=工作模式
+gtnhadjust.machine.mineral_integrator.threads.time=剩余/总时间
+gtnhadjust.machine.mineral_integrator.threads.power=耗能
+gtnhadjust.machine.mineral_integrator.threads.parallel=并行数
+gtnhadjust.machine.mineral_integrator.threads.row=线程%s
+gtnhadjust.machine.mineral_integrator.threads.page=%s/%s 页
+gtnhadjust.machine.mineral_integrator.threads.circuit.1=矿粉
+gtnhadjust.machine.mineral_integrator.threads.circuit.2=杂项
+gtnhadjust.machine.mineral_integrator.threads.circuit.3=流体
+gtnhadjust.machine.mineral_integrator.threads.circuit.4=锭
+gtnhadjust.machine.mineral_integrator.threads.circuit.5=宝石

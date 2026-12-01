@@ -70,3 +70,16 @@ gtnhadjust.rift.sort.3=Favorite first
 gtnhadjust.rift.drag=Hold left click to reorder
 
 gtnhadjust.libertas.wireless.paused=Paused - insert 1–64 matching hatches
+gtnhadjust.machine.mineral_integrator.threads.number=Thread
+gtnhadjust.machine.mineral_integrator.threads.dimension=Dimension
+gtnhadjust.machine.mineral_integrator.threads.mode=Mode
+gtnhadjust.machine.mineral_integrator.threads.time=Remaining/Total
+gtnhadjust.machine.mineral_integrator.threads.power=Power
+gtnhadjust.machine.mineral_integrator.threads.parallel=Parallel
+gtnhadjust.machine.mineral_integrator.threads.row=Thread %s
+gtnhadjust.machine.mineral_integrator.threads.page=Page %s/%s
+gtnhadjust.machine.mineral_integrator.threads.circuit.1=Dusts
+gtnhadjust.machine.mineral_integrator.threads.circuit.2=Misc.
+gtnhadjust.machine.mineral_integrator.threads.circuit.3=Fluids
+gtnhadjust.machine.mineral_integrator.threads.circuit.4=Ingots
+gtnhadjust.machine.mineral_integrator.threads.circuit.5=Gems

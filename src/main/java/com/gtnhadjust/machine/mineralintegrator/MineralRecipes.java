@@ -40,6 +40,7 @@ final class MineralRecipes {
         .unmodifiableList(Arrays.asList(map("dimension", false), map("void", true)));
 
     private static final Map<String, DimensionRecipes> DIMENSIONS = new HashMap<>();
+    private static final List<String> STATION_DIMENSIONS = new ArrayList<>();
     private static final Map<StackKey, DimensionRecipes> MARKERS = new HashMap<>();
 
     private MineralRecipes() {}
@@ -78,14 +79,18 @@ final class MineralRecipes {
         return MARKERS.get(new StackKey(marker));
     }
 
+    static String stationDimension(int station) {
+        int index = station / 5;
+        return station >= 0 && index < STATION_DIMENSIONS.size() ? STATION_DIMENSIONS.get(index) : null;
+    }
+
     static void load() {
         FragmentWorldCollectorRecipes.loadRecipes();
         var backend = GTNRRecipeMaps.FRAGMENT_WORLD_COLLECTION_RECIPES.getBackend();
         Map<StackKey, List<Product<ItemStack>>> processed = new HashMap<>();
-        int stationBase = 0;
         for (var dimension : DimensionHelper.getAllDim()) {
-            int dimensionStation = stationBase;
-            stationBase += 5;
+            int dimensionStation = STATION_DIMENSIONS.size() * 5;
+            STATION_DIMENSIONS.add(dimension.fullName());
             var block = ModBlocks.getBlock(dimension.abbr());
             if (block == null) continue;
             ItemStack marker = new ItemStack(block);
