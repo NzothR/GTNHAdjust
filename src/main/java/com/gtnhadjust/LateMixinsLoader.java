@@ -116,6 +116,8 @@ public class LateMixinsLoader implements ILateMixinLoader {
                 mixins.add("gtnr.JointFactoryPlacerMixin");
                 mixins.add("gtnr.JointFactoryPlacerDataMixin");
                 mixins.add("gtnr.JointFactoryThaumcraftMixin");
+                if (client && nei && Loader.isModLoaded("appliedenergistics2"))
+                    mixins.add("terminal.QuickTerminalFactoryThaumcraftMixin");
             }
         }
         if (client && nei && Loader.isModLoaded("gregtech")) {

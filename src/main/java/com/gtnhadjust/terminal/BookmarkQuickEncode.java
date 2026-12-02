@@ -14,6 +14,7 @@ import com.glodblock.github.common.item.ItemFluidDrop;
 import com.glodblock.github.common.item.ItemFluidPacket;
 import com.glodblock.github.util.Util;
 import com.gtnhadjust.GTNHAdjust;
+import com.gtnhadjust.LateMixinsLoader;
 import com.xyp.gtneverreset.client.gui.QuickEncodingTerminalGui;
 import com.xyp.gtneverreset.common.me.PatternRecipeMap;
 import com.xyp.gtneverreset.common.packet.RecipeTransferPayload;
@@ -56,6 +57,9 @@ public final class BookmarkQuickEncode {
             }
             RecipeHandlerRef ref = RecipeHandlerRef.of(clicked.recipeId);
             IRecipeHandler handler = ref == null ? null : ref.handler;
+            if (LateMixinsLoader.jointFactoryThaumcraftEnabled()
+                && FactoryThaumcraftIngredients.isFactoryRecipe(handler))
+                inputs.removeIf(item -> FactoryThaumcraftIngredients.isAspectDisplay(oneRecipe(item)));
             String identifier = handler == null ? "" : handler.getOverlayIdentifier();
             String mode = identifier == null ? "" : identifier.toLowerCase(Locale.ROOT);
             boolean crafting = "crafting".equals(mode) || "crafting2x2".equals(mode)
