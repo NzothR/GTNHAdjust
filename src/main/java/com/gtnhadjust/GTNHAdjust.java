@@ -9,6 +9,8 @@ import org.apache.logging.log4j.Logger;
 import com.gtnhadjust.bracelet.BraceletNetwork;
 import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
+import com.gtnhadjust.machine.solararray.SolarEnergyArray;
+import com.gtnhadjust.machine.windturbine.WindTurbine;
 import com.gtnhadjust.projector.ProjectorCut;
 import com.gtnhadjust.projector.ProjectorRegistration;
 import com.gtnhadjust.quest.QuestAeNetwork;
@@ -20,6 +22,7 @@ import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
+import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.versioning.VersionParser;
@@ -30,7 +33,7 @@ import cpw.mods.fml.common.versioning.VersionRange;
     name = "GTNH Adjust",
     version = Tags.VERSION,
     acceptableRemoteVersions = "*",
-    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry")
+    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft")
 public class GTNHAdjust {
 
     private static final VersionRange INTEGRATOR_GTNR_VERSIONS = VersionParser.parseRange("[0.1.62,)");
@@ -53,6 +56,8 @@ public class GTNHAdjust {
 
     private boolean mineralIntegrator;
     private boolean riftBracelet;
+    private WindTurbine windTurbine;
+    private SolarEnergyArray solarEnergyArray;
 
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
@@ -61,6 +66,11 @@ public class GTNHAdjust {
         mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && integratorGtnrSupported()
             && hasVersion("gregtech", "5.09.54.277");
         if (mineralIntegrator) MineralIntegrator.register();
+        if (hasVersion("gregtech", "5.09.54.277")) {
+            if (Loader.isModLoaded("IC2") && Loader.isModLoaded("dreamcraft")
+                && FeatureConfig.enabled("windTurbine", true)) windTurbine = new WindTurbine();
+            if (FeatureConfig.enabled("solarEnergyArray", true)) solarEnergyArray = new SolarEnergyArray();
+        }
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
         patternDeduplication = LateMixinsLoader.quickTerminalEnabled()
             && FeatureConfig.enabled("patternDeduplication", true);
@@ -110,6 +120,13 @@ public class GTNHAdjust {
     public void serverStopped(FMLServerStoppedEvent event) {
         ProjectorCut.stop();
         if (riftBracelet) BraceletNetwork.stop();
+    }
+
+    /** Registers generator recipes after their ingredients, before recipe loading completes. */
+    @Mod.EventHandler
+    public void postInit(FMLPostInitializationEvent event) {
+        if (windTurbine != null) windTurbine.registerRecipe();
+        if (solarEnergyArray != null) solarEnergyArray.registerRecipe();
     }
 
     /** Registers recipes after the modpack has initialized its items and recipe maps. */

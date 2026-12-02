@@ -106,3 +106,21 @@ gtnhadjust.projector.operation_error=Projector operation interrupted: %s. See th
 gtnhadjust.projector.placement_rejected=The structure rejected placement at %s, %s, %s.
 
 gtnhadjust.thaumometer.ae_result=ME network scan complete. New scan entries: .
+
+gtnhadjust.generator.wind=Large Wind Turbine
+gtnhadjust.generator.wind.rotors=Place an IC2 or GT++ kinetic wind rotor in the controller slot.
+gtnhadjust.generator.wind.power=The rotor sets the power multiplier. Wind varies from 0.5 to 1.5 every 30 seconds.
+gtnhadjust.generator.wind.mode=Use wire cutters to toggle wireless output. Wireless mode can run without a dynamo hatch.
+gtnhadjust.generator.wind.casings=Plascrete blocks in the base
+gtnhadjust.generator.solar=Solar Energy Array
+gtnhadjust.generator.solar.power=Generates in all weather and at all hours. Base power is (2³¹−1)² EU/t.
+gtnhadjust.generator.solar.mode=Insert an Astral Array Fabricator in the controller to enable wireless output without a dynamo hatch.
+gtnhadjust.generator.solar.casings=Computer casings in the base
+gtnhadjust.generator.controller=Multiblock controller
+gtnhadjust.generator.maintenance=The structure requires exactly one maintenance hatch.
+gtnhadjust.generator.dynamo=Wired mode requires exactly one dynamo hatch.
+gtnhadjust.generator.output=Actual output: %s EU/t
+gtnhadjust.generator.wireless=Output mode: Wireless
+gtnhadjust.generator.wired=Output mode: Dynamo hatch
+gtnhadjust.generator.problems=Maintenance issues: %s
+gtnhadjust.generator.wind.factor=Wind factor: %s

@@ -18,7 +18,7 @@ final class FeatureConfig {
         "terminalNeiCraftShortcut", "bookmarkMachineGroups", "hideGtnlShimmerRecipes", "hideGtnrDisassemblerRecipes",
         "cropBreeder", "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
         "jointFactoryAlloyMixing", "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes",
-        "jointFactoryFluidExtraction", "thaumometerAeScan" };
+        "jointFactoryFluidExtraction", "thaumometerAeScan", "windTurbine", "solarEnergyArray" };
     private static Properties switches;
 
     private FeatureConfig() {}

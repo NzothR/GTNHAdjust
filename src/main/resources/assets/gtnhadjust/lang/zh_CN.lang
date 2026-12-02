@@ -106,3 +106,21 @@ gtnhadjust.projector.operation_error=投影仪施工中断：%s。详情见服�
 gtnhadjust.projector.placement_rejected=结构规则拒绝在 %s, %s, %s 放置方块。
 
 gtnhadjust.thaumometer.ae_result=AE 网络扫描完成，本次新增  种扫描记录。
+
+gtnhadjust.generator.wind=大型风力发电机
+gtnhadjust.generator.wind.rotors=将 IC2 或 GT++ 风力动能转子放入控制器槽。
+gtnhadjust.generator.wind.power=发电倍率由转子决定，风力系数每 30 秒在 0.5 到 1.5 之间刷新。
+gtnhadjust.generator.wind.mode=用剪线钳切换无线输出，无线模式可省去动力仓。
+gtnhadjust.generator.wind.casings=底座的塑性混凝土方块
+gtnhadjust.generator.solar=大型太阳能阵列
+gtnhadjust.generator.solar.power=全天候发电，基础功率为 (2³¹−1)² EU/t。
+gtnhadjust.generator.solar.mode=将星体阵列构造器放入控制器槽即可启用无线输出，并可省去动力仓。
+gtnhadjust.generator.solar.casings=底座的电子计算机械方块
+gtnhadjust.generator.controller=多方块控制器
+gtnhadjust.generator.maintenance=结构需要恰好一个维护仓。
+gtnhadjust.generator.dynamo=有线模式需要恰好一个动力仓。
+gtnhadjust.generator.output=实际输出：%s EU/t
+gtnhadjust.generator.wireless=输出模式：无线
+gtnhadjust.generator.wired=输出模式：动力仓
+gtnhadjust.generator.problems=维护问题：%s
+gtnhadjust.generator.wind.factor=风力系数：%s

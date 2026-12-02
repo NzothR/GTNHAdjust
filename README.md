@@ -2,6 +2,17 @@
 
 当前开发基线为 GTNH 2.9.2。 Mixin 在启动时按所需模组、功能开关和运行端加载。文中列出的依赖版本是开发基线。
 
+## 大型风力发电机与大型太阳能阵列
+
+两台机器来自万宁鸿蒙 [EyeOfHarmonyBuffer Update29x](https://github.com/SafariXiu/EyeOfHarmonyBuffer/tree/Update29x)，保留上游多方块结构和装配机配方。用多方块全息投影仪查看结构或辅助施工。两台机器都需要一个维护仓。有线模式需要一个普通或多安／激光动力仓，实际输出受动力仓储量和传输能力限制。无线模式把电量计入控制器所有者所在的 GT 无线电网。
+
+- **大型风力发电机**（23 × 60 × 23）。HV 装配机需要 64 个塑性混凝土方块、64 个 HV 电动马达和 1 个任意 HV 电路板。控制器接受 IC2 的木、铁、钢、碳转子及 GT++ 的四种高阶动能转子，倍率分别为 1、4、8、16、32、64、128、256。理论功率为 2,097,152 EU/t × 转子倍率 × 风力系数，风力系数每 30 秒在 0.5 到 1.5 之间刷新。用剪线钳切换无线输出。机器运行时，客户端通过 GregTech 的控制器渲染接口播放原版叶片动画。
+- **大型太阳能阵列**（31 × 13 × 32）。UV 装配机需要 16 个致密太阳能级硅板、16 个 UV 电路板、HV／EV／IV／LuV 太阳能板各 64 个，以及 4,608 mB 焊锡合金。全天候以 (2³¹−1)² EU/t 的理论功率发电。控制器插入星体阵列构造器时切到无线输出，取出后恢复动力仓输出。
+
+适配 GTNH 2.9.2 的 GregTech 5.09.54.277 和 StructureLib 1.4.47。风机另用 IC2 2.2.828-experimental 的转子和 GTNewHorizonsCoreMod 2.9.106 的电路板。两台机器都由 GTNH Adjust 注册。联机时两端使用相同的 `config/gtnhadjust-features.properties` 设置，`windTurbine` 和 `solarEnergyArray` 分别控制对应机器，默认开启，修改后重启客户端和服务端。无线入账诊断沿用默认关闭的 `debug` 开关。
+
+移植来源为 EyeOfHarmonyBuffer 提交 `608bc30bd31cdad2878816007a20247c7a0b38e1`。移植代码、结构及风机模型和贴图遵循上游 GPL-3.0，许可全文随 JAR 提供于 `META-INF/LICENSE-EyeOfHarmonyBuffer.txt`。
+
 ## YSMU × GTNRLib 第一人称手臂
 
 使用 YSMU 自定义模型时，GTNRLib 的第一人称持物动画会渲染该模型的手臂。未选择模型或关闭 YSMU 自定义手臂时，沿用 GTNRLib 的原有渲染。
