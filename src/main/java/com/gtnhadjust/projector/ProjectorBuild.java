@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemBlock;
@@ -20,6 +21,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
@@ -712,6 +714,30 @@ public final class ProjectorBuild {
         }
     }
 
+    private static final class ReservedSource implements IItemSource {
+
+        private final IItemSource source;
+        private final ItemStack reserved;
+        private boolean filteredAvailable;
+        private boolean extracted;
+
+        ReservedSource(IItemSource source, ItemStack reserved) {
+            this.source = source;
+            this.reserved = reserved;
+        }
+
+        @Override
+        public Map<ItemStack, Integer> take(Predicate<ItemStack> predicate, boolean simulate, int count) {
+            Map<ItemStack, Integer> result = source
+                .take(item -> same(item, reserved) && predicate.test(item), simulate, count);
+            if (result.isEmpty() && simulate && !filteredAvailable)
+                filteredAvailable = !source.take(predicate, true, count)
+                    .isEmpty();
+            if (!simulate && !result.isEmpty()) extracted = true;
+            return result;
+        }
+    }
+
     private static final class Plan {
 
         final ProjectorBlueprint blueprint;
@@ -837,13 +863,32 @@ public final class ProjectorBuild {
                     missing = true;
                     break;
                 }
-                PlaceResult result = creative ? placeCreative(player, env, cell, group) : place(player, env, cell);
+                List<IChatComponent> details = new ArrayList<>();
+                PlaceResult result = creative ? placeCreative(player, env, cell, group)
+                    : place(player, env.withChatter(details::add), cell);
                 if (result != PlaceResult.ACCEPT && result != PlaceResult.ACCEPT_STOP
-                    && (result != PlaceResult.SKIP || !accepts(cell, world))) {
+                    && (result != PlaceResult.SKIP
+                        || !(group == null ? alreadyPlaced(cell, player, env) : group.accepts(world)))) {
                     if (!checkMissing(player, env, cell)) {
-                        positionFailure(player, cell.offset(), "placement_rejected");
+                        for (IChatComponent detail : details) player.addChatMessage(detail);
+                        ChunkCoordinates p = cell.offset();
+                        player.addChatMessage(
+                            new ChatComponentTranslation(
+                                "gtnhadjust.projector.placement_result",
+                                p.posX,
+                                p.posY,
+                                p.posZ,
+                                result.name()));
                         missing = true;
                     }
+                    if (GTNHAdjust.debug) GTNHAdjust.LOG.info(
+                        "Projector placement {} at {}, {}, {} (block {}:{})",
+                        result,
+                        cell.offset().posX,
+                        cell.offset().posY,
+                        cell.offset().posZ,
+                        world.getBlock(cell.offset().posX, cell.offset().posY, cell.offset().posZ),
+                        world.getBlockMetadata(cell.offset().posX, cell.offset().posY, cell.offset().posZ));
                     break;
                 }
                 if (group != null && !group.accepts(world)) {
@@ -945,12 +990,36 @@ public final class ProjectorBuild {
             BlocksToPlace choices = blueprint.choices(cell, world, trigger, env);
             if (choices == null) return PlaceResult.REJECT;
             ItemStack allocation = shared.containsKey(cell) ? shared.get(cell).item : reserved.get(cell);
-            AutoPlaceEnvironment actual = allocation == null ? placement
-                : placement.withSource(
-                    (predicate, simulate, count) -> env.getSource()
-                        .take(item -> same(item, allocation) && predicate.test(item), simulate, count));
-            return cell.element()
-                .survivalPlaceBlock(blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, actual);
+            if (allocation == null) return cell.element()
+                .survivalPlaceBlock(blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, placement);
+
+            // A chained element may advertise several candidates but request a different branch at placement time.
+            // Retry only when the reservation blocked a real request and the first attempt changed nothing.
+            Block before = world.getBlock(p.posX, p.posY, p.posZ);
+            int meta = world.getBlockMetadata(p.posX, p.posY, p.posZ);
+            List<IChatComponent> reservationDetails = new ArrayList<>();
+            ReservedSource reservedSource = new ReservedSource(env.getSource(), allocation);
+            PlaceResult result = cell.element()
+                .survivalPlaceBlock(
+                    blueprint.probe(),
+                    world,
+                    p.posX,
+                    p.posY,
+                    p.posZ,
+                    trigger,
+                    placement.withSource(reservedSource)
+                        .withChatter(reservationDetails::add));
+            if ((result == PlaceResult.REJECT || result == PlaceResult.REJECT_CONTINUE) && !shared.containsKey(cell)
+                && reservedSource.filteredAvailable
+                && !reservedSource.extracted
+                && before == world.getBlock(p.posX, p.posY, p.posZ)
+                && meta == world.getBlockMetadata(p.posX, p.posY, p.posZ)) {
+                reserved.remove(cell);
+                return cell.element()
+                    .survivalPlaceBlock(blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, placement);
+            }
+            reservationDetails.forEach(env.getChatter());
+            return result;
         }
 
         /** Creative shared builds place cells individually to preserve the agreed block at each overlap. */
