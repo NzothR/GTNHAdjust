@@ -2,9 +2,11 @@ package com.gtnhadjust.projector;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import net.minecraft.block.Block;
@@ -37,6 +39,7 @@ import gregtech.common.tileentities.machines.IDualInputHatch;
 public final class ProjectorBlueprint {
 
     private static final ThreadLocal<Map<ChunkCoordinates, PieceCell>> CAPTURE = new ThreadLocal<>();
+    private static final ThreadLocal<Set<ChunkCoordinates>> CHECKED = new ThreadLocal<>();
     private static final ThreadLocal<Hint> HINT = new ThreadLocal<>();
     private static final ForgeDirection[] FACINGS = { ForgeDirection.NORTH, ForgeDirection.EAST, ForgeDirection.SOUTH,
         ForgeDirection.WEST };
@@ -418,6 +421,29 @@ public final class ProjectorBlueprint {
             .couldBeValid(probe, world, p.posX, p.posY, p.posZ, trigger)
             && cell.element()
                 .check(probe, world, p.posX, p.posY, p.posZ);
+    }
+
+    /** Captures only pieces that the controller itself accepted after rebuilding its hatch lists. */
+    static Set<ChunkCoordinates> checkedCutCells(MTEEnhancedMultiBlockBase<?> machine) {
+        if (!machine.mMachine) return java.util.Collections.emptySet();
+        Set<ChunkCoordinates> checked = new HashSet<>();
+        CHECKED.set(checked);
+        try {
+            if (!machine.checkStructure(true, machine.getBaseMetaTileEntity())) checked.clear();
+            return checked;
+        } finally {
+            CHECKED.remove();
+        }
+    }
+
+    /** The GT center walker visits a piece only after the native structure check succeeds. */
+    public static void recordCheckedCell(IStructureElement<?> element, World world, int x, int y, int z) {
+        Set<ChunkCoordinates> checked = CHECKED.get();
+        if (checked != null && element != StructureUtility.notAir()
+            && element != StructureUtility.isAir()
+            && !(element instanceof IStructureElementCheckOnly<?>)
+            && world.blockExists(x, y, z)
+            && !world.isAirBlock(x, y, z)) checked.add(new ChunkCoordinates(x, y, z));
     }
 
     /** Cut uses channels to select geometry and validates installed blocks independently of build material choices. */

@@ -291,18 +291,22 @@ public final class ProjectorCut {
                     .getItemDamage());
             job.setTag("trigger", triggerData);
             job.setTag("source", location(player.dimension, new ChunkCoordinates(x, y, z), facing));
+            Set<ChunkCoordinates> checked = ProjectorBlueprint.checkedCutCells(machine);
             NBTTagList entries = new NBTTagList();
             Set<ChunkCoordinates> visited = new HashSet<>();
             for (ProjectorBlueprint.Cell cell : blueprint.cutCells(x, y, z, facing)) {
                 ChunkCoordinates p = cell.offset();
                 if (!visited.add(p)) continue;
                 require(world.blockExists(p.posX, p.posY, p.posZ), p, "cut_source_unloaded");
+                boolean nativeCheck = !checked.isEmpty() && cell.element() != null;
+                if (nativeCheck && !checked.contains(p)) continue;
                 require(!reserved(player.dimension, p), p, "cut_reserved");
                 Block block = block(world, p);
-                if (block == Blocks.air && cell.element() != null && blueprint.acceptsCut(cell, world, trigger, facing))
-                    continue;
+                if (!nativeCheck && block == Blocks.air
+                    && cell.element() != null
+                    && blueprint.acceptsCut(cell, world, trigger, facing)) continue;
                 require(
-                    block != Blocks.air && blueprint.acceptsCut(cell, world, trigger, facing),
+                    block != Blocks.air && (nativeCheck || blueprint.acceptsCut(cell, world, trigger, facing)),
                     p,
                     "cut_source_shape");
                 permission(player, stack, world, p, true);

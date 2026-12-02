@@ -134,6 +134,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         if (projectorEnabled()) {
             mixins.add("projector.ProjectorStructureCaptureMixin");
+            mixins.add("projector.ProjectorCheckedPieceMixin");
             mixins.add("projector.ProjectorWrapperCaptureMixin");
             mixins.add("projector.ProjectorHintCaptureMixin");
             mixins.add("projector.ProjectorPlacementEnvironment");
