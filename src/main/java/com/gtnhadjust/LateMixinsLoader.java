@@ -27,6 +27,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("libertas.WirelessControlStatusMixin");
             mixins.add("libertas.LinkedWirelessHatchStatusMixin");
         }
+        if (thaumometerAeScanEnabled()) {
+            mixins.add("thaumcraft.ThaumometerAeScanMixin");
+            mixins.add("thaumcraft.ThaumcraftScannedItemsAccessor");
+        }
         boolean client = FMLLaunchHandler.side()
             .isClient();
         if (questAeEnabled()) {
@@ -149,6 +153,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
 
     static boolean quickTerminalEnabled() {
         return terminalDependencies() && FeatureConfig.enabled("quickTerminal", true);
+    }
+
+    static boolean thaumometerAeScanEnabled() {
+        return Loader.isModLoaded("Thaumcraft") && Loader.isModLoaded("appliedenergistics2")
+            && FeatureConfig.enabled("thaumometerAeScan", true);
     }
 
     static boolean projectorEnabled() {

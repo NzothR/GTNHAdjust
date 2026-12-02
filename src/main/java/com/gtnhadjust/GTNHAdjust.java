@@ -14,6 +14,7 @@ import com.gtnhadjust.projector.ProjectorRegistration;
 import com.gtnhadjust.quest.QuestAeNetwork;
 import com.gtnhadjust.recipe.CarpenterRecipes;
 import com.gtnhadjust.terminal.TerminalNotifications;
+import com.gtnhadjust.thaumcraft.AeThaumometerScan;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Mod;
@@ -56,6 +57,7 @@ public class GTNHAdjust {
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        if (LateMixinsLoader.thaumometerAeScanEnabled()) AeThaumometerScan.register();
         mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && integratorGtnrSupported()
             && hasVersion("gregtech", "5.09.54.277");
         if (mineralIntegrator) MineralIntegrator.register();

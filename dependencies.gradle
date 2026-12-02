@@ -3,7 +3,8 @@ dependencies {
     compileOnly(files("ref/libs/gtnrlib-0.1.40-dev.jar", "ref/libs/ysmu-3.1.jar"))
     compileOnly(rfg.deobf(project.files(
         "ref/libs/BetterQuesting-3.8.94-GTNH.jar",
-        "ref/libs/gregtech-5.09.54.277.jar"
+        "ref/libs/gregtech-5.09.54.277.jar",
+        "ref/libs/Thaumcraft-1.7.10-4.2.3.5.jar"
     )))
     compileOnly(files(
         "ref/libs/appliedenergistics2-rv3-beta-1104-GTNH.jar",

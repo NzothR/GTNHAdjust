@@ -104,3 +104,5 @@ gtnhadjust.projector.cut_resume_source=Previous relocation can be resumed. Sneak
 gtnhadjust.projector.cut_resumed=Source and destination verified. Resuming the previous relocation.
 gtnhadjust.projector.operation_error=Projector operation interrupted: %s. See the server log for details.
 gtnhadjust.projector.placement_rejected=The structure rejected placement at %s, %s, %s.
+
+gtnhadjust.thaumometer.ae_result=ME network scan complete. New scan entries: .
