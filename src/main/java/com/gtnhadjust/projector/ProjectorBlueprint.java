@@ -420,6 +420,14 @@ public final class ProjectorBlueprint {
                 .check(probe, world, p.posX, p.posY, p.posZ);
     }
 
+    /** Cut uses channels to select geometry and validates installed blocks independently of build material choices. */
+    boolean acceptsCut(Cell cell, World world, ItemStack trigger, ExtendedFacing facing) {
+        ChunkCoordinates p = cell.offset();
+        return cell.element() == null ? accepts(cell, world, trigger, facing)
+            : cell.element()
+                .check(probe, world, p.posX, p.posY, p.posZ);
+    }
+
     public static ItemStack first(BlocksToPlace choices) {
         if (choices == null || choices.getStacks() == null) return null;
         for (ItemStack stack : choices.getStacks()) if (stack != null) return stack;

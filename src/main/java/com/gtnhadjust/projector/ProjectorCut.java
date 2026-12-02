@@ -277,6 +277,10 @@ public final class ProjectorCut {
                 .toString();
             job.setString("token", token);
             job.setInteger("phase", SCAN);
+            job.setBoolean(
+                "working",
+                machine.getBaseMetaTileEntity()
+                    .isAllowedToWork());
             job.setInteger(
                 "id",
                 machine.getStackForm(1)
@@ -288,12 +292,15 @@ public final class ProjectorCut {
             for (ProjectorBlueprint.Cell cell : blueprint.cutCells(x, y, z, facing)) {
                 ChunkCoordinates p = cell.offset();
                 if (!visited.add(p)) continue;
-                require(world.blockExists(p.posX, p.posY, p.posZ), p);
-                require(!reserved(player.dimension, p), p);
+                require(world.blockExists(p.posX, p.posY, p.posZ), p, "cut_source_unloaded");
+                require(!reserved(player.dimension, p), p, "cut_reserved");
                 Block block = block(world, p);
-                if (block == Blocks.air && cell.element() != null && blueprint.accepts(cell, world, trigger, facing))
+                if (block == Blocks.air && cell.element() != null && blueprint.acceptsCut(cell, world, trigger, facing))
                     continue;
-                require(block != Blocks.air && blueprint.accepts(cell, world, trigger, facing), p);
+                require(
+                    block != Blocks.air && blueprint.acceptsCut(cell, world, trigger, facing),
+                    p,
+                    "cut_source_shape");
                 permission(player, stack, world, p, true);
                 NBTTagCompound entry = new NBTTagCompound();
                 int[] local = new int[3];
@@ -361,10 +368,11 @@ public final class ProjectorCut {
             WorldServer world = (WorldServer) player.worldObj;
             for (NBTTagCompound entry : entries(job)) {
                 ChunkCoordinates p = position(target, entry);
-                require(world.blockExists(p.posX, p.posY, p.posZ) && block(world, p) == Blocks.air, p);
-                require(!reserved(player.dimension, p), p);
+                require(world.blockExists(p.posX, p.posY, p.posZ), p, "cut_target_unloaded");
+                require(block(world, p) == Blocks.air, p, "cut_target_block");
+                require(!reserved(player.dimension, p), p, "cut_reserved");
                 permission(player, stack, world, p, false);
-                require(empty(world, p), p);
+                require(empty(world, p), p, "cut_entity");
             }
             job.setTag("target", target);
             phase(job, PINNED);
@@ -420,7 +428,10 @@ public final class ProjectorCut {
                 && ProjectorItem.data(held)
                     .hasKey(VIEW))
                 sync(player, held, job);
-            if (job.getInteger("phase") == FAILED && stack == null) return;
+            if (job.getInteger("phase") == FAILED) {
+                recoverCompletedCancellation(player, stack, job);
+                return;
+            }
             if (stack == null) {
                 // A crash can save the journal before the projector's inventory slot.
                 if (held != null && held.getItem() instanceof ProjectorItem
@@ -446,14 +457,51 @@ public final class ProjectorCut {
                 advance(player, stack, job);
             } catch (RuntimeException conflict) {
                 if (journal == null) throw new IllegalStateException("Could not persist the relocation", conflict);
-                job.setString("error", String.valueOf(conflict.getMessage()));
-                GTNHAdjust.LOG
-                    .warn("Projector relocation {} interrupted: {}", job.getString("token"), job.getString("error"));
+                job.setString("error", describe(conflict));
+                GTNHAdjust.LOG.warn(
+                    "Projector relocation {} interrupted: {}",
+                    job.getString("token"),
+                    job.getString("error"),
+                    conflict);
                 phase(job, FAILED);
                 sync(player, stack, job);
                 throw new IllegalStateException(job.getString("error"), conflict);
             }
         });
+    }
+
+    /** 0.3.12 could fail while clearing a singleton set after the cancellation had already saved. */
+    private static void recoverCompletedCancellation(EntityPlayerMP player, ItemStack stack, NBTTagCompound job) {
+        if (job.hasKey("target") || !"null".equals(job.getString("error"))) return;
+        List<NBTTagCompound> cells = entries(job);
+        if (cells.stream()
+            .noneMatch(ProjectorCut::hatch)
+            || cells.stream()
+                .anyMatch(
+                    entry -> entry.hasKey("pending") || entry.getInteger("state") != (hatch(entry) ? DEPLOYED : SOURCE))
+            || !available(job)) return;
+
+        NBTTagCompound source = job.getCompoundTag("source");
+        WorldServer world = world(source);
+        for (NBTTagCompound entry : cells) {
+            try {
+                verifyBlock(world, position(source, entry), entry);
+            } catch (IllegalStateException changed) {
+                return;
+            }
+        }
+
+        // The chunks were already saved. A restored machine may have resumed normal work in the meantime.
+        journal().removeTag(key(player));
+        save();
+        if (stack != null) {
+            ProjectorItem.data(stack)
+                .setBoolean(MODE, false);
+            ProjectorItem.data(stack)
+                .removeTag("cutToken");
+            sync(player, stack, new NBTTagCompound());
+        }
+        ProjectorBuild.message(player, "cut_cancelled");
     }
 
     /** Commits each world batch before advancing the persisted cursor. A split save is treated as a conflict. */
@@ -555,7 +603,7 @@ public final class ProjectorCut {
                 WorldServer world = moved ? to : from;
                 ChunkCoordinates p = point(moved ? target : source);
                 IGregTechTileEntity machine = controllerTile(world, p);
-                if (!moved && job.getBoolean("working") && !machine.isAllowedToWork()) {
+                if (!moved && wasWorking(job) && !machine.isAllowedToWork()) {
                     machine = (IGregTechTileEntity) restoreTile(world, p, snapshotController(world, p, job));
                 }
                 machine.onMachineBlockUpdate();
@@ -728,12 +776,23 @@ public final class ProjectorCut {
         }
     }
 
+    private static boolean wasWorking(NBTTagCompound job) {
+        if (job.hasKey("working")) return job.getBoolean("working");
+        return entries(job).stream()
+            .filter(ProjectorCut::controller)
+            .findFirst()
+            .map(
+                entry -> !entry.getCompoundTag("tile")
+                    .getBoolean("mWorks"))
+            .orElse(false);
+    }
+
     private static NBTTagCompound snapshotController(WorldServer world, ChunkCoordinates p, NBTTagCompound job) {
         TileEntity tile = world.getTileEntity(p.posX, p.posY, p.posZ);
         require(tile instanceof IGregTechTileEntity gt && !gt.isActive(), p);
         NBTTagCompound snapshot = new NBTTagCompound();
         tile.writeToNBT(snapshot);
-        snapshot.setBoolean("mWorks", !job.getBoolean("working"));
+        snapshot.setBoolean("mWorks", !wasWorking(job));
         return snapshot;
     }
 
@@ -808,7 +867,6 @@ public final class ProjectorCut {
         } catch (Exception error) {
             throw new IllegalStateException("Could not save projector cut chunks", error);
         }
-        touched.clear();
     }
 
     private static NBTTagCompound payload(NBTTagCompound job, NBTTagCompound entry, boolean moved) {
@@ -964,14 +1022,37 @@ public final class ProjectorCut {
         if (!valid) throw new IllegalStateException(p.posX + ", " + p.posY + ", " + p.posZ);
     }
 
+    private static void require(boolean valid, ChunkCoordinates p, String reason) {
+        if (!valid) throw new CutConflict(reason, p);
+    }
+
+    private static String describe(RuntimeException error) {
+        return error.getMessage() == null ? error.getClass()
+            .getSimpleName() : error.getMessage();
+    }
+
+    private static final class CutConflict extends IllegalStateException {
+
+        final String reason;
+
+        CutConflict(String reason, ChunkCoordinates p) {
+            super(p.posX + ", " + p.posY + ", " + p.posZ);
+            this.reason = reason;
+        }
+    }
+
     private static void guard(EntityPlayerMP player, Runnable action) {
         try {
             action.run();
-        } catch (RuntimeException error) {
+        } catch (CutConflict error) {
             player.addChatMessage(
                 new net.minecraft.util.ChatComponentTranslation(
-                    "gtnhadjust.projector.cut_conflict",
-                    String.valueOf(error.getMessage())));
+                    "gtnhadjust.projector." + error.reason,
+                    error.getMessage()));
+            if (GTNHAdjust.debug) GTNHAdjust.LOG.debug("Projector cut {}: {}", error.reason, error.getMessage());
+        } catch (RuntimeException error) {
+            player.addChatMessage(
+                new net.minecraft.util.ChatComponentTranslation("gtnhadjust.projector.cut_conflict", describe(error)));
             if (GTNHAdjust.debug) GTNHAdjust.LOG.debug("Projector cut conflict", error);
         }
     }
@@ -996,13 +1077,13 @@ public final class ProjectorCut {
     private static void permission(EntityPlayerMP player, ItemStack stack, WorldServer world, ChunkCoordinates p,
         boolean removing) {
         int x = p.posX, y = p.posY, z = p.posZ;
-        require(world.canMineBlock(player, x, y, z) && player.canPlayerEdit(x, y, z, 1, stack), p);
+        require(world.canMineBlock(player, x, y, z) && player.canPlayerEdit(x, y, z, 1, stack), p, "cut_permission");
         checkingPermission = true;
         try {
             BlockEvent event = removing
                 ? new BlockEvent.BreakEvent(x, y, z, world, block(world, p), world.getBlockMetadata(x, y, z), player)
                 : new BlockEvent.PlaceEvent(BlockSnapshot.getBlockSnapshot(world, x, y, z), Blocks.air, player);
-            require(!MinecraftForge.EVENT_BUS.post(event), p);
+            require(!MinecraftForge.EVENT_BUS.post(event), p, "cut_permission");
         } finally {
             checkingPermission = false;
         }
