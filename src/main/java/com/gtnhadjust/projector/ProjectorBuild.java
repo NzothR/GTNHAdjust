@@ -28,6 +28,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizon.structurelib.StructureLibAPI;
+import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment;
@@ -49,7 +50,10 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
+import gregtech.api.metatileentity.implementations.MTEHatchMuffler;
 import gregtech.api.util.GTUtility;
+import gregtech.common.blocks.ItemMachines;
+import gregtech.common.misc.GTStructureChannels;
 
 public final class ProjectorBuild {
 
@@ -402,10 +406,12 @@ public final class ProjectorBuild {
                     List<ItemStack> common = shared.commonChoices(player.worldObj, env, source, choices);
                     if (common.isEmpty()) return positionFailure(player, p, "overlap");
                     variants = common;
-                } else if (variants == null) variants = cellSource.take(choices.getPredicate(), true, Integer.MAX_VALUE)
-                    .keySet();
+                } else if (variants == null || !variants.iterator()
+                    .hasNext())
+                    variants = cellSource.take(choices.getPredicate(), true, Integer.MAX_VALUE)
+                        .keySet();
                 boolean reserved = false;
-                for (ItemStack variant : variants) {
+                for (ItemStack variant : preferHigherMufflers(variants)) {
                     if (variant == null || !(variant.getItem() instanceof ItemBlock)) continue;
                     if (!checkMaterials) {
                         if (shared.item == null) shared.item = variant;
@@ -436,6 +442,30 @@ public final class ProjectorBuild {
         for (var entry : missing.entrySet())
             ProjectorRegistration.sendMissing(player, entry.getKey(), entry.getValue());
         return shortfall ? "materials" : null;
+    }
+
+    private static int mufflerTier(ItemStack item) {
+        return item != null && item.getItem() instanceof ItemMachines
+            && ItemMachines.getMetaTileEntity(item) instanceof MTEHatchMuffler muffler ? muffler.getTierForStructure()
+                : -1;
+    }
+
+    /** Sorts the muffler alternatives without changing the order of different material categories. */
+    private static List<ItemStack> preferHigherMufflers(Iterable<ItemStack> variants) {
+        List<ItemStack> ordered = new ArrayList<>();
+        List<ItemStack> mufflers = new ArrayList<>();
+        for (ItemStack item : variants) {
+            ordered.add(item);
+            if (mufflerTier(item) >= 0) mufflers.add(item);
+        }
+        mufflers.sort(
+            Comparator.comparingInt(ProjectorBuild::mufflerTier)
+                .reversed());
+        int next = 0;
+        for (int i = 0; i < ordered.size(); i++) {
+            if (mufflerTier(ordered.get(i)) >= 0) ordered.set(i, mufflers.get(next++));
+        }
+        return ordered;
     }
 
     private static final Set<String> ORDINARY_HATCHES = new HashSet<>(
@@ -990,6 +1020,8 @@ public final class ProjectorBuild {
             BlocksToPlace choices = blueprint.choices(cell, world, trigger, env);
             if (choices == null) return PlaceResult.REJECT;
             ItemStack allocation = shared.containsKey(cell) ? shared.get(cell).item : reserved.get(cell);
+            PlaceResult muffler = placeMuffler(cell, world, placement, choices, allocation);
+            if (muffler != null) return muffler;
             if (allocation == null) return cell.element()
                 .survivalPlaceBlock(blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, placement);
 
@@ -1019,6 +1051,68 @@ public final class ProjectorBuild {
                     .survivalPlaceBlock(blueprint.probe(), world, p.posX, p.posY, p.posZ, trigger, placement);
             }
             reservationDetails.forEach(env.getChatter());
+            return result;
+        }
+
+        /** A muffler is selected from the slot's live stock, then placed by its original hatch element. */
+        private PlaceResult placeMuffler(Cell cell, World world, AutoPlaceEnvironment placement, BlocksToPlace choices,
+            ItemStack allocation) {
+            if (allocation != null && mufflerTier(allocation) < 0 || choices.getPredicate() == null) return null;
+            IItemSource source = placement.getSource();
+            Predicate<ItemStack> accepted = choices.getPredicate();
+            List<ItemStack> candidates;
+            if (shared.containsKey(cell)) {
+                if (allocation == null) return null;
+                candidates = java.util.Collections.singletonList(allocation);
+            } else if (allocation == null) {
+                // With no preflight reservation, keep the element's normal priority between casings and hatch types.
+                if (choices.getStacks() != null) {
+                    for (ItemStack item : choices.getStacks()) if (mufflerTier(item) < 0) return null;
+                }
+                List<ItemStack> stock = new ArrayList<>(
+                    source.take(accepted, true, Integer.MAX_VALUE)
+                        .keySet());
+                if (stock.isEmpty() || stock.stream()
+                    .anyMatch(item -> mufflerTier(item) < 0)) return null;
+                candidates = preferHigherMufflers(stock);
+            } else {
+                candidates = preferHigherMufflers(
+                    source.take(item -> mufflerTier(item) >= 0 && accepted.test(item), true, Integer.MAX_VALUE)
+                        .keySet());
+            }
+            if (candidates.isEmpty()) return null;
+
+            ItemStack hatchTrigger = trigger;
+            if (!GTStructureChannels.HATCH.hasValue(trigger)) {
+                hatchTrigger = trigger.copy();
+                ChannelDataAccessor.setChannelData(hatchTrigger, GTStructureChannels.HATCH.get(), 1);
+            }
+            ChunkCoordinates p = cell.offset();
+            Block before = world.getBlock(p.posX, p.posY, p.posZ);
+            int meta = world.getBlockMetadata(p.posX, p.posY, p.posZ);
+            PlaceResult result = PlaceResult.REJECT;
+            List<IChatComponent> details = new ArrayList<>();
+            for (ItemStack candidate : candidates) {
+                details.clear();
+                ReservedSource candidateSource = new ReservedSource(source, candidate);
+                result = cell.element()
+                    .survivalPlaceBlock(
+                        blueprint.probe(),
+                        world,
+                        p.posX,
+                        p.posY,
+                        p.posZ,
+                        hatchTrigger,
+                        placement.withSource(candidateSource)
+                            .withChatter(details::add));
+                if ((result != PlaceResult.REJECT && result != PlaceResult.REJECT_CONTINUE) || candidateSource.extracted
+                    || before != world.getBlock(p.posX, p.posY, p.posZ)
+                    || meta != world.getBlockMetadata(p.posX, p.posY, p.posZ)) {
+                    details.forEach(placement.getChatter());
+                    return result;
+                }
+            }
+            details.forEach(placement.getChatter());
             return result;
         }
 
