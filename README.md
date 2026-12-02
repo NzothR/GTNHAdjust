@@ -12,7 +12,7 @@
 
 兼容 GTNH 2.9.2 的 GregTech 5.09.54.277、GTNR 0.1.62 及以上、GTNL `0.2.7-dev.dev-290.935.1+82e9a42c`、MobsInfo 0.6.2、Ender IO 和 Libertas 1.1.3。功能开关 `advancedMagicSpawner` 位于 `config/gtnhadjust-features.properties`，默认开启，联机时两端使用相同设置并重启。
 
-超生高速掉落诊断在相同文件中通过 `highwayDropTrace=true` 开启，默认关闭。该诊断匹配 GregTech 5.09.54.277 和上述 GTNL 构建，在产出发生的一端重启后生效。日志里搜索 `[HighwayDrops]`，`roll` 记录生物、并行、耐久品候选、概率和抽取结果，`eject` 记录交给输出总线的耐久品及事务实际接收的数量。
+超生高速掉落诊断在相同文件中通过 `highwayDropTrace=true` 开启，默认关闭。该诊断匹配 GregTech 5.09.54.277 和上述 GTNL 构建，在产出发生的一端重启后生效。日志里搜索 `[HighwayDrops]`，`roll` 记录生物、并行、耐久品候选、概率和抽取结果，`eject` 记录交给输出总线的耐久品及事务实际接收的数量。 0.3.18 修复了开启诊断时，GT 输出路径无法加载诊断类而导致的崩溃。
 
 ## 大型风力发电机与大型太阳能阵列
 

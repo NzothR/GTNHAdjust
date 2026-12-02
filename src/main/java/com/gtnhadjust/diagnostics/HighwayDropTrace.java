@@ -1,4 +1,4 @@
-package com.gtnhadjust.mixins.gtnl;
+package com.gtnhadjust.diagnostics;
 
 import java.util.LinkedHashMap;
 import java.util.List;

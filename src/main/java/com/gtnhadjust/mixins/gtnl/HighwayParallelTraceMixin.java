@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.gtnhadjust.diagnostics.HighwayDropTrace;
 import com.science.gtnl.common.machine.multiblock.wireless.HighwayToHell;
 import com.science.gtnl.utils.recipes.GTNLParallelHelper;
 
