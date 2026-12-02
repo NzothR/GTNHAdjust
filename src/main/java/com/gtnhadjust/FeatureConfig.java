@@ -18,8 +18,8 @@ final class FeatureConfig {
         "terminalNeiCraftShortcut", "bookmarkMachineGroups", "hideGtnlShimmerRecipes", "hideGtnrDisassemblerRecipes",
         "cropBreeder", "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
         "jointFactoryAlloyMixing", "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes",
-        "jointFactoryFluidExtraction", "thaumometerAeScan", "windTurbine", "solarEnergyArray", "advancedMagicSpawner",
-        "knowledgeFragmentBatch" };
+        "jointFactoryFluidExtraction", "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray",
+        "advancedMagicSpawner", "knowledgeFragmentBatch" };
     private static Properties switches;
 
     private FeatureConfig() {}

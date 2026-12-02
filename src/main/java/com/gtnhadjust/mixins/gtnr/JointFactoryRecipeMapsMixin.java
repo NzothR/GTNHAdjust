@@ -1,6 +1,7 @@
 package com.gtnhadjust.mixins.gtnr;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -34,6 +35,14 @@ public abstract class JointFactoryRecipeMapsMixin {
             }
             if (LateMixinsLoader.jointFactoryFluidExtractionEnabled()
                 && !maps.contains(RecipeMaps.fluidExtractionRecipes)) maps.add(RecipeMaps.fluidExtractionRecipes);
+            if (LateMixinsLoader.jointFactoryThaumcraftEnabled()) {
+                for (RecipeMap<?> map : Arrays.asList(
+                    GTNLRecipeMaps.IndustrialCrucibleRecipes,
+                    GTNLRecipeMaps.IndustrialInfusionCraftingRecipes,
+                    GTNLRecipeMaps.IndustrialShapedArcaneCraftingRecipes)) {
+                    if (!maps.contains(map)) maps.add(map);
+                }
+            }
             gtnhadjust$recipeMaps = Collections.unmodifiableList(maps);
         }
         cir.setReturnValue(gtnhadjust$recipeMaps);

@@ -107,9 +107,16 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("terminal.BookmarkStructureCaptureMixin");
         }
         boolean gtnr = Loader.isModLoaded("gtneverreset");
-        if (gtnr && Loader.isModLoaded("gregtech")
-            && (jointFactoryAlloyMixingEnabled() || jointFactoryFluidExtractionEnabled())) {
-            mixins.add("gtnr.JointFactoryRecipeMapsMixin");
+        if (gtnr && Loader.isModLoaded("gregtech")) {
+            boolean factoryThaumcraft = jointFactoryThaumcraftEnabled();
+            if (jointFactoryAlloyMixingEnabled() || jointFactoryFluidExtractionEnabled() || factoryThaumcraft) {
+                mixins.add("gtnr.JointFactoryRecipeMapsMixin");
+            }
+            if (factoryThaumcraft) {
+                mixins.add("gtnr.JointFactoryPlacerMixin");
+                mixins.add("gtnr.JointFactoryPlacerDataMixin");
+                mixins.add("gtnr.JointFactoryThaumcraftMixin");
+            }
         }
         if (client && nei && Loader.isModLoaded("gregtech")) {
             if (Loader.isModLoaded("sciencenotleisure") && FeatureConfig.enabled("hideGtnlShimmerRecipes", true))
@@ -180,6 +187,13 @@ public class LateMixinsLoader implements ILateMixinLoader {
 
     public static boolean jointFactoryAlloyMixingEnabled() {
         return FeatureConfig.enabled("jointFactoryAlloyMixing", true) && Loader.isModLoaded("sciencenotleisure");
+    }
+
+    /** Enables the three Thaumcraft modes together with their shared recipe validation. */
+    public static boolean jointFactoryThaumcraftEnabled() {
+        return FeatureConfig.enabled("jointFactoryThaumcraft", true) && Loader.isModLoaded("sciencenotleisure")
+            && Loader.isModLoaded("Thaumcraft")
+            && Loader.isModLoaded("thaumicenergistics");
     }
 
     public static boolean jointFactoryFluidExtractionEnabled() {
