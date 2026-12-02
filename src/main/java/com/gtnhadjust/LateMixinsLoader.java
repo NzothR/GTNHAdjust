@@ -120,11 +120,6 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("gtnr.CropBreedingRulesMixin");
             mixins.add("gtnr.LargeCropBreederMixin");
         }
-        if (highwayDropTraceEnabled()) {
-            mixins.add("gtnl.HighwayParallelTraceMixin");
-            mixins.add("gtnl.HighwayEjectionTraceMixin");
-            mixins.add("gtnl.HighwayOutputTransactionTraceMixin");
-        }
         if (steamGreenhouseEnabled()) {
             mixins.add("gtnl.SteamGreenhouseCapacityMixin");
             if (client) mixins.add("gtnl.SteamGreenhouseGuiMixin");
@@ -168,16 +163,6 @@ public class LateMixinsLoader implements ILateMixinLoader {
     static boolean projectorEnabled() {
         return Loader.isModLoaded("structurelib") && Loader.isModLoaded("gregtech")
             && FeatureConfig.enabled("betterProjector", true);
-    }
-
-    private static boolean highwayDropTraceEnabled() {
-        if (!FeatureConfig.enabled("highwayDropTrace", false)) return false;
-        var mods = Loader.instance()
-            .getIndexedModList();
-        var gt = mods.get("gregtech");
-        var gtnl = mods.get("sciencenotleisure");
-        if (gt == null || gtnl == null || !"5.09.54.277".equals(gt.getVersion())) return false;
-        return "0.2.7-dev.dev-290.935.1+82e9a42c".equals(gtnl.getVersion());
     }
 
     static boolean steamGreenhouseEnabled() {

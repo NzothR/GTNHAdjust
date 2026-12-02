@@ -40,7 +40,6 @@ final class FeatureConfig {
                 for (String key : DEFAULT_ON) properties.setProperty(key, "true");
                 properties.setProperty("terminalDebug", "false");
                 properties.setProperty("debug", "false");
-                properties.setProperty("highwayDropTrace", "false");
                 properties.setProperty("questAeDebug", "false");
                 try (OutputStream output = Files.newOutputStream(file)) {
                     properties.store(output, "GTNH Adjust feature switches. Restart after changing a switch.");

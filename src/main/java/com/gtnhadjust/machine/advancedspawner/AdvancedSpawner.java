@@ -12,6 +12,7 @@ import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 import static gregtech.api.util.GTStructureUtility.ofHatchAdder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -236,16 +237,34 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
         return mob.hashCode() & Integer.MAX_VALUE;
     }
 
+    /** Filters outputs before capacity checks and keeps each remaining stack paired with its original chance. */
     private static GTRecipe runtimeRecipe(GTRecipe source, int bonus) {
         GTRecipe recipe = source.copy();
         recipe.mInputs = GTValues.emptyItemStackArray;
         recipe.mEUt = RECIPE_EUT;
+        var outputs = new ArrayList<ItemStack>(recipe.mOutputs.length);
         int[] chances = new int[recipe.mOutputs.length];
-        for (int i = 0; i < chances.length; i++) {
-            chances[i] = Math.min(10_000, source.getOutputChance(i) + bonus);
+        for (int i = 0; i < recipe.mOutputs.length; i++) {
+            ItemStack output = recipe.mOutputs[i];
+            if (output == null || excludesDrop(output)) continue;
+            chances[outputs.size()] = Math.min(10_000, source.getOutputChance(i) + bonus);
+            outputs.add(output);
         }
-        recipe.setOutputChances(chances);
+        recipe.mOutputs = outputs.toArray(new ItemStack[0]);
+        recipe.setOutputChances(Arrays.copyOf(chances, outputs.size()));
         return recipe;
+    }
+
+    /** Detects both vanilla/Forge durability and GT tool stats, plus applied or stored enchantments. */
+    private static boolean excludesDrop(ItemStack stack) {
+        if (stack.getMaxDamage() > 0 || stack.getItem()
+            .getMaxDamage() > 0 || stack.getItem() == Items.enchanted_book) return true;
+        if (!stack.hasTagCompound()) return false;
+        var tag = stack.getTagCompound();
+        return tag.hasKey("GT.ToolStats", 10) || tag.getTagList("ench", 10)
+            .tagCount() > 0
+            || tag.getTagList("StoredEnchantments", 10)
+                .tagCount() > 0;
     }
 
     private int voltageBonus() {
