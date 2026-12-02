@@ -124,3 +124,5 @@ gtnhadjust.generator.wireless=Output mode: Wireless
 gtnhadjust.generator.wired=Output mode: Dynamo hatch
 gtnhadjust.generator.problems=Maintenance issues: %s
 gtnhadjust.generator.wind.factor=Wind factor: %s
+
+gtnhadjust.machine.advanced_spawner=Advanced Magic Spawner

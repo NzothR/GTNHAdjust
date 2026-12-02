@@ -12,12 +12,15 @@ import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThr
 import gregtech.api.util.GTRecipe;
 
 /** Plans new starts while GTNR owns running tasks and their saved outputs. */
-final class MineralThreadScheduler {
+public final class MineralThreadScheduler {
 
     private int nextStation = -1;
 
-    /** Reserves power for one parallel on as many free threads as possible, then balances extra parallels. */
-    Launch next(List<Choice> choices, List<RecipeThreadTask> tasks, int threadLimit, int parallelLimit,
+    /**
+     * Reserves power for one parallel on as many free threads as possible, then balances extra parallels.
+     * A zero base duration means all tasks are unbatched and their saved parallel counts are already exact.
+     */
+    public Launch next(List<Choice> choices, List<RecipeThreadTask> tasks, int threadLimit, int parallelLimit,
         int baseDuration, long power) {
         if (choices.isEmpty() || power <= 0) return null;
         long cheapest = choices.stream()
@@ -31,8 +34,8 @@ final class MineralThreadScheduler {
             freeThreads--;
             if (!task.isFinished()) {
                 // Batch mode adds sequential work to both count and duration.
-                long parallel = Math
-                    .max(1, Math.round((double) task.getParallels() * baseDuration / task.getDuration()));
+                long parallel = baseDuration == 0 ? task.getParallels()
+                    : Math.max(1, Math.round((double) task.getParallels() * baseDuration / task.getDuration()));
                 running.merge(task.getStation(), parallel, Long::sum);
             }
         }
@@ -68,7 +71,7 @@ final class MineralThreadScheduler {
         return new Launch(first.choice, 1 + (int) ((first.extra + first.threads - 1L) / first.threads));
     }
 
-    void started(Choice choice) {
+    public void started(Choice choice) {
         nextStation = choice.station();
     }
 
@@ -128,10 +131,10 @@ final class MineralThreadScheduler {
     }
 
     @Desugar
-    record Choice(int station, GTRecipe recipe, long cost) {}
+    public record Choice(int station, GTRecipe recipe, long cost) {}
 
     @Desugar
-    record Launch(Choice choice, int parallel) {}
+    public record Launch(Choice choice, int parallel) {}
 
     private static final class Allocation {
 

@@ -8,6 +8,7 @@ import org.apache.logging.log4j.Logger;
 
 import com.gtnhadjust.bracelet.BraceletNetwork;
 import com.gtnhadjust.compat.GtnrToolPatterns;
+import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.solararray.SolarEnergyArray;
 import com.gtnhadjust.machine.windturbine.WindTurbine;
@@ -33,7 +34,7 @@ import cpw.mods.fml.common.versioning.VersionRange;
     name = "GTNH Adjust",
     version = Tags.VERSION,
     acceptableRemoteVersions = "*",
-    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft")
+    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas")
 public class GTNHAdjust {
 
     private static final VersionRange INTEGRATOR_GTNR_VERSIONS = VersionParser.parseRange("[0.1.62,)");
@@ -55,6 +56,7 @@ public class GTNHAdjust {
     public static int riftLifetime;
 
     private boolean mineralIntegrator;
+    private boolean advancedSpawner;
     private boolean riftBracelet;
     private WindTurbine windTurbine;
     private SolarEnergyArray solarEnergyArray;
@@ -66,6 +68,13 @@ public class GTNHAdjust {
         mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && integratorGtnrSupported()
             && hasVersion("gregtech", "5.09.54.277");
         if (mineralIntegrator) MineralIntegrator.register();
+        advancedSpawner = FeatureConfig.enabled("advancedMagicSpawner", true) && integratorGtnrSupported()
+            && hasVersion("gregtech", "5.09.54.277")
+            && Loader.isModLoaded("sciencenotleisure")
+            && Loader.isModLoaded("mobsinfo")
+            && Loader.isModLoaded("EnderIO")
+            && Loader.isModLoaded("libertas");
+        if (advancedSpawner) AdvancedSpawner.register();
         if (hasVersion("gregtech", "5.09.54.277")) {
             if (Loader.isModLoaded("IC2") && Loader.isModLoaded("dreamcraft")
                 && FeatureConfig.enabled("windTurbine", true)) windTurbine = new WindTurbine();
@@ -125,6 +134,7 @@ public class GTNHAdjust {
     /** Registers generator recipes after their ingredients, before recipe loading completes. */
     @Mod.EventHandler
     public void postInit(FMLPostInitializationEvent event) {
+        if (advancedSpawner) AdvancedSpawner.registerRecipe();
         if (windTurbine != null) windTurbine.registerRecipe();
         if (solarEnergyArray != null) solarEnergyArray.registerRecipe();
     }

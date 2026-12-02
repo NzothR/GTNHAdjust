@@ -18,7 +18,7 @@ final class FeatureConfig {
         "terminalNeiCraftShortcut", "bookmarkMachineGroups", "hideGtnlShimmerRecipes", "hideGtnrDisassemblerRecipes",
         "cropBreeder", "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
         "jointFactoryAlloyMixing", "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes",
-        "jointFactoryFluidExtraction", "thaumometerAeScan", "windTurbine", "solarEnergyArray" };
+        "jointFactoryFluidExtraction", "thaumometerAeScan", "windTurbine", "solarEnergyArray", "advancedMagicSpawner" };
     private static Properties switches;
 
     private FeatureConfig() {}
@@ -40,6 +40,7 @@ final class FeatureConfig {
                 for (String key : DEFAULT_ON) properties.setProperty(key, "true");
                 properties.setProperty("terminalDebug", "false");
                 properties.setProperty("debug", "false");
+                properties.setProperty("highwayDropTrace", "false");
                 properties.setProperty("questAeDebug", "false");
                 try (OutputStream output = Files.newOutputStream(file)) {
                     properties.store(output, "GTNH Adjust feature switches. Restart after changing a switch.");

@@ -124,3 +124,5 @@ gtnhadjust.generator.wireless=输出模式：无线
 gtnhadjust.generator.wired=输出模式：动力仓
 gtnhadjust.generator.problems=维护问题：%s
 gtnhadjust.generator.wind.factor=风力系数：%s
+
+gtnhadjust.machine.advanced_spawner=进阶神奇的刷怪笼
