@@ -272,6 +272,10 @@ public final class ProjectorBuild {
         return true;
     }
 
+    static boolean busy(EntityPlayerMP player) {
+        return JOBS.containsKey(player);
+    }
+
     static boolean hasPreviewCapacity(EntityPlayer player, ItemStack controller) {
         int remaining = ProjectorItem.count(player, controller);
         NBTTagList pins = pins(player);

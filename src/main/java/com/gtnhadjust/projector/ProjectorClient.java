@@ -47,6 +47,9 @@ public final class ProjectorClient {
         "item.gtnhadjust.betterProjector.name");
     private final Map<String, Preview> previews = new LinkedHashMap<>();
     private net.minecraft.world.World previewWorld;
+    private static String cutToken = "";
+    private static int[] cutGeometry = new int[0];
+    private static long cutReceived;
 
     static void register() {
         ProjectorClient client = new ProjectorClient();
@@ -60,6 +63,15 @@ public final class ProjectorClient {
     static void receivePins(NBTTagList pins) {
         Minecraft mc = Minecraft.getMinecraft();
         mc.func_152344_a(() -> { if (mc.thePlayer != null) ProjectorBuild.replaceClientPins(mc.thePlayer, pins); });
+    }
+
+    static void receiveCut(String token, int[] geometry) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            cutToken = token;
+            cutGeometry = geometry;
+            cutReceived = System.nanoTime();
+        });
     }
 
     static GuiScreen screen(EntityPlayer player, ItemStack stack) {
@@ -90,6 +102,10 @@ public final class ProjectorClient {
 
         // Consume the click before StructureLib can pick or wipe channels.
         event.setCanceled(true);
+        if (ProjectorCut.enabled(stack)) {
+            ProjectorRegistration.send(ProjectorRegistration.CLEAR_PIN, 0);
+            return;
+        }
         if (!ProjectorItem.dismantling(stack) && ProjectorBuild.pins(mc.thePlayer)
             .tagCount() > 0) ProjectorRegistration.send(ProjectorRegistration.CLEAR_PIN, 0);
     }
@@ -158,9 +174,28 @@ public final class ProjectorClient {
                 pin.hasKey("viewer"),
                 true);
         }
+        boolean cutting = ProjectorCut.enabled(stack);
+        NBTTagCompound cut = ProjectorCut.view(stack);
+        NBTTagCompound cutTarget = cut.getCompoundTag("target");
         ItemStack selected = ProjectorItem.selected(stack, player);
-        MovingObjectPosition hit = selected == null || !ProjectorBuild.hasPreviewCapacity(player, selected) ? null
-            : ProjectorItem.aim(player, stack);
+        if (cutting && selected != null && cut.hasKey("target") && cutTarget.getInteger("dim") == player.dimension) {
+            preview(
+                visible,
+                player,
+                selected,
+                ProjectorCut.trigger(stack),
+                ProjectorCut.coordinates(cutTarget.getIntArray("anchor")),
+                cutTarget.getInteger("rotation"),
+                cutTarget.getInteger("corner"),
+                cutTarget.getBoolean("mirror"),
+                cutTarget.getInteger("viewer"),
+                cutTarget.getInteger("roll"),
+                true,
+                true);
+        }
+        MovingObjectPosition hit = selected == null
+            || (cutting ? cut.hasKey("target") : !ProjectorBuild.hasPreviewCapacity(player, selected)) ? null
+                : ProjectorItem.aim(player, stack);
         if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
             ChunkCoordinates anchor = ProjectorItem.anchor(hit);
             int viewer = ProjectorItem.facingPlayer(player, anchor);
@@ -168,7 +203,7 @@ public final class ProjectorClient {
                 visible,
                 player,
                 selected,
-                ProjectorItem.trigger(stack),
+                cutting ? ProjectorCut.trigger(stack) : ProjectorItem.trigger(stack),
                 anchor,
                 (viewer + ProjectorItem.yaw(stack)) & 3,
                 ProjectorItem.mode(stack, "projectorRight") ? 1 : 0,
@@ -180,7 +215,11 @@ public final class ProjectorClient {
         }
         previews.clear();
         previews.putAll(visible);
-        if (visible.isEmpty()) return;
+        NBTTagCompound source = cut.getCompoundTag("source");
+        boolean showSource = cutting && selected != null
+            && cut.hasKey("source")
+            && source.getInteger("dim") == player.dimension;
+        if (visible.isEmpty() && !showSource) return;
         net.minecraft.entity.Entity camera = mc.renderViewEntity;
         double x = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * partial;
         double y = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * partial;
@@ -221,6 +260,26 @@ public final class ProjectorClient {
             }
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glColor4f(1F, 0.1F, 0.1F, 0.95F);
+            if (showSource) {
+                var origin = ProjectorCut.point(source);
+                if (cutToken.equals(cut.getString("token"))) {
+                    var blocks = cutGhosts(ProjectorCut.facing(source), origin);
+                    int highest = blocks.stream()
+                        .mapToInt(ghost -> ghost.p.posY)
+                        .max()
+                        .orElse(origin.posY);
+                    int scanned = (int) ((System.nanoTime() - cutReceived) / 55_000_000L);
+                    for (Ghost ghost : blocks) {
+                        ChunkCoordinates p = ghost.p;
+                        if (p.posY < highest - scanned || !player.worldObj.blockExists(p.posX, p.posY, p.posZ)
+                            || player.worldObj.isAirBlock(p.posX, p.posY, p.posZ)) continue;
+                        RenderGlobal.drawOutlinedBoundingBox(
+                            AxisAlignedBB.getBoundingBox(p.posX, p.posY, p.posZ, p.posX + 1, p.posY + 1, p.posZ + 1)
+                                .expand(0.003, 0.003, 0.003),
+                            -1);
+                    }
+                }
+            }
             for (Preview preview : visible.values()) {
                 for (ChunkCoordinates p : preview.obstructions(player)) {
                     RenderGlobal.drawOutlinedBoundingBox(
@@ -239,7 +298,14 @@ public final class ProjectorClient {
         ChunkCoordinates anchor, int rotation, int corner, boolean mirror, int viewer, int roll, boolean gridCorner,
         boolean fixed) {
         if (controller == null) return;
-        String key = controller.getItemDamage() + ":"
+        ItemStack held = player.getHeldItem();
+        String token = held != null && ProjectorCut.enabled(held) ? ProjectorCut.view(held)
+            .getString("token") : "";
+        boolean cut = !token.isEmpty();
+        if (cut && !token.equals(cutToken)) return;
+        String key = token + ":"
+            + controller.getItemDamage()
+            + ":"
             + trigger.getTagCompound()
             + ":"
             + anchor
@@ -263,10 +329,10 @@ public final class ProjectorClient {
             if (blueprint == null) return;
             var layout = blueprint
                 .layout(anchor.posX, anchor.posY, anchor.posZ, rotation, mirror, corner, viewer, roll, gridCorner);
-            List<Ghost> blocks = new ArrayList<>();
+            List<Ghost> blocks = cut ? cutGhosts(layout.facing(), layout.controller()) : new ArrayList<>();
             AutoPlaceEnvironment env = AutoPlaceEnvironment
                 .fromLegacy((p, simulate, count) -> java.util.Collections.emptyMap(), player, c -> {});
-            for (var cell : layout.cells()) {
+            if (!cut) for (var cell : layout.cells()) {
                 ItemStack choice = ProjectorBlueprint.first(blueprint.choices(cell, player.worldObj, trigger, env));
                 if (choice == null) {
                     if (cell.element() != null) {
@@ -291,6 +357,24 @@ public final class ProjectorClient {
             preview = new Preview(blueprint, layout, blocks, fixed, trigger, env);
         }
         visible.put(key, preview);
+    }
+
+    /** Uses the captured blocks rather than the material choices from the ordinary projection. */
+    private static List<Ghost> cutGhosts(com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing,
+        ChunkCoordinates origin) {
+        List<Ghost> blocks = new ArrayList<>(cutGeometry.length / 4);
+        int[] offset = new int[3], local = new int[3];
+        for (int i = 0; i < cutGeometry.length; i += 4) {
+            System.arraycopy(cutGeometry, i, local, 0, 3);
+            facing.getWorldOffset(local, offset);
+            int block = cutGeometry[i + 3];
+            blocks.add(
+                new Ghost(
+                    new ChunkCoordinates(origin.posX + offset[0], origin.posY + offset[1], origin.posZ + offset[2]),
+                    Block.getBlockById(block >>> 4),
+                    block & 15));
+        }
+        return blocks;
     }
 
     private static final class Preview {

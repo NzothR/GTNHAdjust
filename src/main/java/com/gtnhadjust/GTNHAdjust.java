@@ -9,6 +9,7 @@ import org.apache.logging.log4j.Logger;
 import com.gtnhadjust.bracelet.BraceletNetwork;
 import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
+import com.gtnhadjust.projector.ProjectorCut;
 import com.gtnhadjust.projector.ProjectorRegistration;
 import com.gtnhadjust.quest.QuestAeNetwork;
 import com.gtnhadjust.recipe.CarpenterRecipes;
@@ -71,6 +72,7 @@ public class GTNHAdjust {
             if (config.hasChanged()) config.save();
             BraceletNetwork.register();
         }
+        ProjectorCut.registerBlock();
         if (LateMixinsLoader.projectorEnabled()) {
             Configuration config = new Configuration(event.getSuggestedConfigurationFile());
             projectorReach = config
@@ -99,6 +101,7 @@ public class GTNHAdjust {
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        ProjectorCut.stop();
         if (riftBracelet) BraceletNetwork.stop();
     }
 

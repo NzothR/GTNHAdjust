@@ -38,7 +38,8 @@ import io.netty.buffer.ByteBuf;
 public final class ProjectorRegistration implements IGuiHandler {
 
     static final int SELECT = 0, TOGGLE = 1, ROTATE = 2, PIN = 3, CLEAR_PIN = 4;
-    static final String[] MODES = { "projectorDismantle", "projectorContinuous", "projectorReplace" };
+    static final String[] MODES = { "projectorDismantle", "projectorContinuous", "projectorReplace",
+        ProjectorCut.MODE };
     private static final ConcurrentLinkedQueue<Runnable> PENDING = new ConcurrentLinkedQueue<>();
     private static SimpleNetworkWrapper channel;
 
@@ -68,6 +69,11 @@ public final class ProjectorRegistration implements IGuiHandler {
         FMLCommonHandler.instance()
             .bus()
             .register(new ProjectorBuild());
+        ProjectorCut cut = new ProjectorCut();
+        FMLCommonHandler.instance()
+            .bus()
+            .register(cut);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(cut);
         if (FMLCommonHandler.instance()
             .getSide()
             .isClient()) ProjectorClient.register();
@@ -91,6 +97,13 @@ public final class ProjectorRegistration implements IGuiHandler {
             "pins",
             ProjectorBuild.pins(player)
                 .copy());
+        channel.sendTo(message, player);
+    }
+
+    static void syncCut(EntityPlayerMP player, String token, int[] geometry) {
+        PinSnapshot message = new PinSnapshot();
+        message.data.setString("cutToken", token);
+        message.data.setIntArray("cutGeometry", geometry);
         channel.sendTo(message, player);
     }
 
@@ -127,11 +140,17 @@ public final class ProjectorRegistration implements IGuiHandler {
         NBTTagCompound data = ProjectorItem.data(stack);
         switch (command.type) {
             case SELECT -> {
+                if (ProjectorCut.enabled(stack)) return;
                 if (command.value >= 0 && ProjectorItem.controller(player, command.value) == null) return;
                 ProjectorItem.selectController(stack, command.value);
             }
             case TOGGLE -> {
                 if (command.value < 0 || command.value >= MODES.length) return;
+                if (command.value == 3) {
+                    ProjectorCut.toggle(player, stack);
+                    return;
+                }
+                if (ProjectorCut.enabled(stack)) return;
                 String key = MODES[command.value];
                 data.setBoolean(key, command.value == 2 ? !ProjectorItem.replaceTiers(stack) : !data.getBoolean(key));
                 if (command.value == 0) com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor
@@ -140,7 +159,7 @@ public final class ProjectorRegistration implements IGuiHandler {
             case ROTATE -> {
                 ItemStack controller = ProjectorItem.selected(stack, player);
                 if (controller == null || ProjectorItem.dismantling(stack)
-                    || !ProjectorBuild.hasPreviewCapacity(player, controller)) return;
+                    || (!ProjectorCut.enabled(stack) && !ProjectorBuild.hasPreviewCapacity(player, controller))) return;
                 switch (command.value) {
                     case 0 -> data.setInteger("projectorYaw", (ProjectorItem.yaw(stack) + 1) & 3);
                     case 1 -> data.setBoolean("projectorMirror", !data.getBoolean("projectorMirror"));
@@ -155,10 +174,12 @@ public final class ProjectorRegistration implements IGuiHandler {
                 if (ProjectorItem.dismantling(stack) || ProjectorItem.selected(stack, player) == null) return;
                 MovingObjectPosition hit = ProjectorItem.aim(player, stack);
                 if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK)
-                    ProjectorBuild.pin(player, stack, ProjectorItem.anchor(hit));
+                    if (ProjectorCut.enabled(stack)) ProjectorCut.pin(player, stack, ProjectorItem.anchor(hit));
+                    else ProjectorBuild.pin(player, stack, ProjectorItem.anchor(hit));
             }
             case CLEAR_PIN -> {
-                if (!ProjectorItem.dismantling(stack)) ProjectorBuild.clearAimedPin(player, stack);
+                if (ProjectorCut.enabled(stack)) ProjectorCut.clear(player, stack);
+                else if (!ProjectorItem.dismantling(stack)) ProjectorBuild.clearAimedPin(player, stack);
                 return;
             }
             default -> {
@@ -266,7 +287,9 @@ public final class ProjectorRegistration implements IGuiHandler {
 
         @Override
         public IMessage onMessage(PinSnapshot message, MessageContext context) {
-            ProjectorClient.receivePins(message.data.getTagList("pins", 10));
+            if (message.data.hasKey("cutToken"))
+                ProjectorClient.receiveCut(message.data.getString("cutToken"), message.data.getIntArray("cutGeometry"));
+            else ProjectorClient.receivePins(message.data.getTagList("pins", 10));
             return null;
         }
     }

@@ -83,3 +83,13 @@ gtnhadjust.machine.mineral_integrator.threads.circuit.2=Misc.
 gtnhadjust.machine.mineral_integrator.threads.circuit.3=Fluids
 gtnhadjust.machine.mineral_integrator.threads.circuit.4=Ingots
 gtnhadjust.machine.mineral_integrator.threads.circuit.5=Gems
+
+tile.gtnhadjust.projector_cut_placeholder.name=Relocation Placeholder
+gtnhadjust.projector.cut=Cut
+gtnhadjust.projector.cut_locked=Relocation is locked. Middle-click to clear a destination preview before construction starts.
+gtnhadjust.projector.cut_wait=Cut mode will activate after the current build finishes.
+gtnhadjust.projector.cut_unloaded=Some chunks required for relocation are not loaded.
+gtnhadjust.projector.cut_conflict=Projector relocation conflict: %s
+gtnhadjust.projector.cut_done=Relocation complete. Structure check requested.
+gtnhadjust.projector.cut_cancelled=Cut cancelled. Hatches were restored to their original positions.
+gtnhadjust.projector.cut_pending_patterns=A pattern hatch still has crafting inputs or pending refunds. Wait for its tasks to finish.

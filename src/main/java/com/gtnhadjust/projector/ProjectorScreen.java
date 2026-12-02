@@ -51,10 +51,10 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
     public void initGui() {
         super.initGui();
         sideWidth = Math.min(132, Math.max(39, getGuiLeft() - 6));
-        int left = Math.max(2, getGuiLeft() + getXSize() - 204);
-        for (int i = 0; i < 3; i++) {
+        int left = Math.max(2, getGuiLeft() + getXSize() - 272);
+        for (int i = 0; i < 4; i++) {
             addButton(
-                new GuiButton(100 + i, left + ((i + 2) % 3) * 68, Math.max(0, getGuiTop() - 19), 67, 17, label(i)));
+                new GuiButton(100 + i, left + ((i + 2) % 4) * 68, Math.max(0, getGuiTop() - 19), 67, 17, label(i)));
         }
         rebuildControllers();
         rebuildChannels();
@@ -67,18 +67,23 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
     private String label(int mode) {
         boolean enabled = mode == 2 ? ProjectorItem.replaceTiers(projector)
             : ProjectorItem.mode(projector, ProjectorRegistration.MODES[mode]);
-        String name = mode == 0 ? "dismantle" : mode == 1 ? "continuous" : "replace";
+        String name = mode == 0 ? "dismantle" : mode == 1 ? "continuous" : mode == 2 ? "replace" : "cut";
         return (enabled ? "§a✓ " : "□ ") + text(name);
     }
 
     @Override
     protected void actionPerformed(GuiButton button) {
-        if (button.id < 100 || button.id > 102) {
+        if (button.id < 100 || button.id > 103) {
             super.actionPerformed(button);
             if (button.id <= 2) ProjectorRegistration.sendChannels(slot, projector);
             return;
         }
         int mode = button.id - 100;
+        if (mode == 3) {
+            ProjectorRegistration.send(ProjectorRegistration.TOGGLE, mode);
+            return;
+        }
+        if (ProjectorCut.enabled(projector)) return;
         String key = ProjectorRegistration.MODES[mode];
         var data = ProjectorItem.data(projector);
         data.setBoolean(key, mode == 2 ? !ProjectorItem.replaceTiers(projector) : !data.getBoolean(key));
@@ -98,6 +103,32 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
     @Override
     public void updateScreen() {
         super.updateScreen();
+        ItemStack held = player.inventory.getStackInSlot(slot);
+        if (held != null && held.getItem() instanceof ProjectorItem
+            && ProjectorCut.enabled(held) != ProjectorCut.enabled(projector)) {
+            ProjectorItem.data(projector)
+                .setBoolean(ProjectorCut.MODE, ProjectorCut.enabled(held));
+            if (ProjectorCut.enabled(held)) {
+                ProjectorItem.selectController(projector, -1);
+                selected = -1;
+            }
+            for (Object entry : buttonList) {
+                GuiButton button = (GuiButton) entry;
+                if (button.id >= 100 && button.id <= 103) button.displayString = label(button.id - 100);
+            }
+            rebuildChannels();
+        }
+        if (held != null && held.getItem() instanceof ProjectorItem
+            && ProjectorCut.enabled(held)
+            && !ProjectorCut.view(held)
+                .equals(ProjectorCut.view(projector))) {
+            ProjectorItem.data(projector)
+                .setTag(
+                    ProjectorCut.VIEW,
+                    ProjectorCut.view(held)
+                        .copy());
+            rebuildChannels();
+        }
         if (inventorySignature != signature()) {
             rebuildControllers();
             rebuildChannels();
@@ -129,7 +160,8 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
 
     private void rebuildChannels() {
         channelTrigger = ProjectorItem.trigger(projector);
-        ItemStack controller = selected < 0 ? null : ProjectorItem.controller(player, selected);
+        ItemStack controller = ProjectorCut.enabled(projector) ? ProjectorItem.selected(projector, player)
+            : selected < 0 ? null : ProjectorItem.controller(player, selected);
         ProjectorBlueprint plan = ProjectorBlueprint.read(controller, channelTrigger);
         channels = new ArrayList<>();
         addSetting(ProjectorItem.INTERVAL, GTNHAdjust.projectorInterval, 1200);
@@ -195,6 +227,7 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
     @Override
     protected void mouseClicked(int x, int y, int button) {
         if (button == 0 && over(x, y, left())) {
+            if (ProjectorCut.enabled(projector)) return;
             int i = machineScroll + (y - top()) / ROW;
             if (i < controllers.size()) {
                 int id = controllers.get(i)

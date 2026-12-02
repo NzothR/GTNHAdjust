@@ -367,6 +367,13 @@ public final class ProjectorBlueprint {
         return cells;
     }
 
+    /** The source constructor describes the surrounding pieces; include the actual controller as cargo. */
+    List<Cell> cutCells(int x, int y, int z, ExtendedFacing facing) {
+        List<Cell> cells = placedCells(x, y, z, facing);
+        cells.add(0, new Cell(new ChunkCoordinates(x, y, z), null, facing));
+        return cells;
+    }
+
     /** Explicit air checks participate in overlap validation without becoming placement cells or shifting anchors. */
     List<ChunkCoordinates> requiredAir(ChunkCoordinates origin, ExtendedFacing facing) {
         List<ChunkCoordinates> air = new ArrayList<>();

@@ -83,3 +83,13 @@ gtnhadjust.machine.mineral_integrator.threads.circuit.2=杂项
 gtnhadjust.machine.mineral_integrator.threads.circuit.3=流体
 gtnhadjust.machine.mineral_integrator.threads.circuit.4=锭
 gtnhadjust.machine.mineral_integrator.threads.circuit.5=宝石
+
+tile.gtnhadjust.projector_cut_placeholder.name=搬迁占位
+gtnhadjust.projector.cut=剪切
+gtnhadjust.projector.cut_locked=搬迁尚未结束。若只固定了目标投影，可先按中键清除目标。
+gtnhadjust.projector.cut_wait=现有施工结束后开启剪切模式。
+gtnhadjust.projector.cut_unloaded=搬迁涉及的区块尚未全部加载。
+gtnhadjust.projector.cut_conflict=剪切搬迁遇到冲突：%s
+gtnhadjust.projector.cut_done=搬迁完成，已触发结构成型检查。
+gtnhadjust.projector.cut_cancelled=已取消剪切，舱室已放回原处。
+gtnhadjust.projector.cut_pending_patterns=样板舱仍有合成输入或待退回的材料，请等待任务结束。

@@ -42,6 +42,11 @@ public final class ProjectorItem extends ItemConstructableTrigger {
     }
 
     static ItemStack selected(ItemStack projector, EntityPlayer player) {
+        if (ProjectorCut.enabled(projector) && ProjectorCut.view(projector)
+            .hasKey("id"))
+            return ProjectorRegistration.controllerStack(
+                ProjectorCut.view(projector)
+                    .getInteger("id"));
         NBTTagCompound tag = projector.getTagCompound();
         if (tag == null || !tag.hasKey("projectorController", 3)) return null;
         return controller(player, tag.getInteger("projectorController"));
@@ -115,8 +120,9 @@ public final class ProjectorItem extends ItemConstructableTrigger {
     }
 
     static boolean dismantling(ItemStack stack) {
-        return mode(stack, "projectorDismantle") || ChannelDataAccessor.hasSubChannel(stack, "dismantle")
-            && ChannelDataAccessor.getChannelData(stack, "dismantle") == 1;
+        return !ProjectorCut.enabled(stack)
+            && (mode(stack, "projectorDismantle") || ChannelDataAccessor.hasSubChannel(stack, "dismantle")
+                && ChannelDataAccessor.getChannelData(stack, "dismantle") == 1);
     }
 
     public static boolean nativeActive() {
@@ -206,6 +212,15 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         float hitX, float hitY, float hitZ) {
         IConstructable target = at(world, x, y, z);
         boolean sneaking = player.isSneaking();
+        if (ProjectorCut.enabled(stack)) {
+            if (player instanceof EntityPlayerMP server) {
+                if (sneaking && !ProjectorCut.view(stack)
+                    .hasKey("id")) ProjectorCut.scan(server, stack, target, x, y, z);
+                else if (sneaking) ProjectorCut.start(server, stack);
+                else ProjectorCut.pin(server, stack, anchor(x, y, z, side, hitX, hitY, hitZ));
+            }
+            return !world.isRemote;
+        }
         // Existing-machine construction depends on the editor selection, even without available preview capacity.
         boolean canBuildExisting = !sneaking || !hasSelection(stack);
         if (target != null && !canBuildExisting && !dismantling(stack)) return false;
@@ -256,6 +271,8 @@ public final class ProjectorItem extends ItemConstructableTrigger {
         if (getMovingObjectPositionFromPlayer(world, player, false) != null) return stack;
         if (!player.isSneaking()) {
             if (!world.isRemote) player.openGui(GTNHAdjust.instance, 0, world, player.inventory.currentItem, 0, 0);
+        } else if (ProjectorCut.enabled(stack)) {
+            if (player instanceof EntityPlayerMP server) ProjectorCut.start(server, stack);
         } else {
             MovingObjectPosition hit = aim(player, stack);
             if (hit == null || at(world, hit.blockX, hit.blockY, hit.blockZ) == null
