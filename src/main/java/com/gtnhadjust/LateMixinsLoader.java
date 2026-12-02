@@ -67,6 +67,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && FeatureConfig.enabled("quickTerminalPinRowsFix", true)) {
             mixins.add("fix.QuickTerminalPinRowsMixin");
         }
+        if (Loader.isModLoaded("gtneverreset") && Loader.isModLoaded("appliedenergistics2")
+            && FeatureConfig.enabled("matrixPatternRecovery", true)) {
+            mixins.add("fix.MatrixPatternDecodeMixin");
+            mixins.add("fix.MatrixPatternRetryMixin");
+        }
         boolean quickTerminal = quickTerminalEnabled();
         boolean presence = client && nei
             && nee
