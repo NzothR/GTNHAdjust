@@ -13,6 +13,8 @@ import net.minecraft.nbt.NBTSizeTracker;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 
 import com.gtnewhorizon.structurelib.StructureLibAPI;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
@@ -33,6 +35,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import gregtech.api.GregTechAPI;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
+import gregtech.api.util.GTUtility;
 import io.netty.buffer.ByteBuf;
 
 public final class ProjectorRegistration implements IGuiHandler {
@@ -104,6 +107,25 @@ public final class ProjectorRegistration implements IGuiHandler {
         PinSnapshot message = new PinSnapshot();
         message.data.setString("cutToken", token);
         message.data.setIntArray("cutGeometry", geometry);
+        channel.sendTo(message, player);
+    }
+
+    /** Sends identities so the receiving client can resolve modded display names and translations. */
+    static void sendMissing(EntityPlayerMP player, Object material, int count) {
+        NBTTagCompound missing = new NBTTagCompound();
+        missing.setInteger("count", count);
+        if (material instanceof GTUtility.ItemId item) {
+            missing.setTag(
+                "item",
+                item.getItemStack()
+                    .writeToNBT(new NBTTagCompound()));
+        } else if (material instanceof Fluid fluid) {
+            missing.setString("fluid", FluidRegistry.getFluidName(fluid));
+        } else {
+            missing.setString("description", (String) material);
+        }
+        PinSnapshot message = new PinSnapshot();
+        message.data.setTag("missing", missing);
         channel.sendTo(message, player);
     }
 
@@ -287,7 +309,8 @@ public final class ProjectorRegistration implements IGuiHandler {
 
         @Override
         public IMessage onMessage(PinSnapshot message, MessageContext context) {
-            if (message.data.hasKey("cutToken"))
+            if (message.data.hasKey("missing")) ProjectorClient.receiveMissing(message.data.getCompoundTag("missing"));
+            else if (message.data.hasKey("cutToken"))
                 ProjectorClient.receiveCut(message.data.getString("cutToken"), message.data.getIntArray("cutGeometry"));
             else ProjectorClient.receivePins(message.data.getTagList("pins", 10));
             return null;

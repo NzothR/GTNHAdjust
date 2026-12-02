@@ -343,7 +343,7 @@ public final class ProjectorBuild {
         AutoPlaceEnvironment env = environment(player, source);
         Map<GTUtility.ItemId, Integer> itemCounts = new HashMap<>();
         Map<Fluid, Integer> fluidCounts = new HashMap<>();
-        Map<String, Integer> missing = new java.util.LinkedHashMap<>();
+        Map<Object, Integer> missing = new java.util.LinkedHashMap<>();
         boolean shortfall = false;
         for (Plan plan : plans) {
             for (Cell cell : plan.cells) {
@@ -387,7 +387,7 @@ public final class ProjectorBuild {
                         f -> ProjectorFluids.available(player, new FluidStack(f, 1000), Integer.MAX_VALUE));
                     if (remaining < 1000) {
                         shortfall = true;
-                        missing.merge(fluidName(fluid), 1, Integer::sum);
+                        missing.merge(fluid, 1, Integer::sum);
                     } else fluidCounts.put(fluid, remaining - 1000);
                     continue;
                 }
@@ -426,12 +426,13 @@ public final class ProjectorBuild {
                 }
                 if (checkMaterials && !reserved) {
                     shortfall = true;
-                    String name = missingName(plan, cell, shared == null ? choices.getStacks() : variants);
-                    if (name != null) missing.merge(name, 1, Integer::sum);
+                    Object material = missingMaterial(plan, cell, shared == null ? choices.getStacks() : variants);
+                    if (material != null) missing.merge(material, 1, Integer::sum);
                 }
             }
         }
-        for (var entry : missing.entrySet()) reportMissing(player, entry.getKey(), entry.getValue());
+        for (var entry : missing.entrySet())
+            ProjectorRegistration.sendMissing(player, entry.getKey(), entry.getValue());
         return shortfall ? "materials" : null;
     }
 
@@ -445,7 +446,7 @@ public final class ProjectorBuild {
             "MTEHatchDynamo",
             "MTEHatchMaintenance"));
 
-    private static String missingName(Plan plan, Cell cell, Iterable<ItemStack> choices) {
+    private static Object missingMaterial(Plan plan, Cell cell, Iterable<ItemStack> choices) {
         boolean ordinary = false;
         if (choices != null) for (ItemStack item : choices) {
             if (item == null || !(item.getItem() instanceof ItemBlock)) continue;
@@ -458,21 +459,12 @@ public final class ProjectorBuild {
                     continue;
                 }
             }
-            return item.getDisplayName();
+            return GTUtility.ItemId.create(item);
         }
         if (ordinary || cell.element() == null) return null;
         var descriptions = cell.element()
             .getDescription(plan.blueprint.probe());
-        return descriptions == null || descriptions.isEmpty() ? null
-            : net.minecraft.util.StatCollector.translateToLocal(descriptions.get(0));
-    }
-
-    private static String fluidName(Fluid fluid) {
-        return fluid.getLocalizedName(new FluidStack(fluid, 1000)) + " (1000 mB)";
-    }
-
-    private static void reportMissing(EntityPlayerMP player, String name, int count) {
-        player.addChatMessage(new ChatComponentTranslation("gtnhadjust.projector.missing", name, count));
+        return descriptions == null || descriptions.isEmpty() ? null : descriptions.get(0);
     }
 
     private static int count(IItemSource source, Predicate<ItemStack> predicate) {
@@ -869,10 +861,10 @@ public final class ProjectorBuild {
                     p.posZ,
                     trigger,
                     cell.environment(env));
-            String name;
+            Object material;
             if (fluid != null) {
                 if (ProjectorFluids.take(player, new FluidStack(fluid, 1000), true)) return;
-                name = fluidName(fluid);
+                material = fluid;
             } else {
                 if (choices == null || choices.getPredicate() == null) return;
                 IItemSource source = cell.element() == null ? IItemSource.fromPlayer(player) : env.getSource();
@@ -881,13 +873,13 @@ public final class ProjectorBuild {
                     item -> choices.getPredicate()
                         .test(item) && (allocation == null || same(item, allocation)),
                     true) != null) return;
-                name = missingName(
+                material = missingMaterial(
                     this,
                     cell,
                     allocation == null ? choices.getStacks() : java.util.Collections.singletonList(allocation));
             }
             missing = true;
-            if (name != null) reportMissing(player, name, 1);
+            if (material != null) ProjectorRegistration.sendMissing(player, material, 1);
             else message(player, "paused");
         }
 

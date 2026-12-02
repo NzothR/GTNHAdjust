@@ -11,18 +11,23 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
@@ -63,6 +68,27 @@ public final class ProjectorClient {
     static void receivePins(NBTTagList pins) {
         Minecraft mc = Minecraft.getMinecraft();
         mc.func_152344_a(() -> { if (mc.thePlayer != null) ProjectorBuild.replaceClientPins(mc.thePlayer, pins); });
+    }
+
+    static void receiveMissing(NBTTagCompound missing) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.thePlayer == null) return;
+            String name;
+            if (missing.hasKey("item")) {
+                ItemStack item = ItemStack.loadItemStackFromNBT(missing.getCompoundTag("item"));
+                if (item == null) return;
+                name = item.getDisplayName();
+            } else if (missing.hasKey("fluid")) {
+                String id = missing.getString("fluid");
+                Fluid fluid = FluidRegistry.getFluid(id);
+                name = (fluid == null ? id : fluid.getLocalizedName(new FluidStack(fluid, 1000))) + " (1000 mB)";
+            } else {
+                name = I18n.format(missing.getString("description"));
+            }
+            mc.thePlayer.addChatMessage(
+                new ChatComponentTranslation("gtnhadjust.projector.missing", name, missing.getInteger("count")));
+        });
     }
 
     static void receiveCut(String token, int[] geometry) {
