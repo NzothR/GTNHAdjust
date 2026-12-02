@@ -73,6 +73,7 @@ public final class ProjectorBuild {
 
     @SubscribeEvent
     public void onLogout(cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.player instanceof EntityPlayerMP player) endJob(player);
         SERVER_PINS.remove(event.player.getUniqueID());
     }
 
@@ -195,7 +196,7 @@ public final class ProjectorBuild {
                 return true;
             });
             if (job.plans.stream()
-                .allMatch(Plan::done)) JOBS.remove(player);
+                .allMatch(Plan::done)) endJob(player);
         }
         ProjectorRegistration.syncPins(player);
     }
@@ -311,7 +312,7 @@ public final class ProjectorBuild {
             JOBS.put(player, job);
             if (ready(player, stack)) tick(player, job);
         } catch (RuntimeException error) {
-            JOBS.remove(player);
+            endJob(player);
             fail(player, error);
         }
     }
@@ -581,15 +582,22 @@ public final class ProjectorBuild {
         if (player.isDead || player.dimension != job.dimension
             || !hasProjector(player, job.stack)
             || !job.continuous && !job.existing && (!player.isUsingItem() || !player.isSneaking())) {
-            JOBS.remove(player);
+            endJob(player);
             return;
         }
         if (!ready(player, job.stack)) return;
         try {
             tick(player, job);
         } catch (RuntimeException error) {
-            JOBS.remove(player);
+            endJob(player);
             fail(player, error);
+        }
+    }
+
+    private static void endJob(EntityPlayerMP player) {
+        Job job = JOBS.remove(player);
+        if (job != null) {
+            for (Plan plan : job.plans) plan.notifyStructureUpdate();
         }
     }
 
@@ -625,6 +633,7 @@ public final class ProjectorBuild {
             else plan.build(player, env, blocks, layers, false);
             boolean advanced = plan.finished.cardinality() != before;
             plan.paused = !plan.done() && (plan.missing || !advanced);
+            if (plan.done() || plan.paused) plan.notifyStructureUpdate();
             if (plan.paused && !plan.missing) message(player, "paused");
             if (plan.pin != null && controllerPlaced != plan.pin.getBoolean("controllerPlaced")) pinsChanged = true;
             if (plan.done() && plan.pin != null) {
@@ -641,11 +650,11 @@ public final class ProjectorBuild {
         sync(player);
         if (job.plans.stream()
             .allMatch(Plan::done)) {
-            JOBS.remove(player);
+            endJob(player);
             message(player, job.plans.get(0).dismantle ? "removed" : "complete");
         } else if (job.plans.stream()
             .allMatch(plan -> plan.done() || plan.paused) || job.existing && !job.continuous) {
-                JOBS.remove(player);
+                endJob(player);
             }
     }
 
@@ -783,6 +792,7 @@ public final class ProjectorBuild {
         int cursor;
         boolean missing;
         boolean paused;
+        boolean structureUpdatePending;
 
         Plan(ProjectorBlueprint blueprint, List<Cell> cells, ItemStack trigger, ChunkCoordinates controller,
             ExtendedFacing facing, NBTTagCompound pin, boolean dismantle) {
@@ -921,6 +931,10 @@ public final class ProjectorBuild {
                         world.getBlockMetadata(cell.offset().posX, cell.offset().posY, cell.offset().posZ));
                     break;
                 }
+                if (result == PlaceResult.ACCEPT || result == PlaceResult.ACCEPT_STOP) {
+                    changed++;
+                    if (!creative && pin == null) structureUpdatePending = true;
+                }
                 if (group != null && !group.accepts(world)) {
                     positionFailure(player, cell.offset(), "overlap");
                     missing = true;
@@ -928,12 +942,27 @@ public final class ProjectorBuild {
                 }
                 if (pin != null && cell.element() == null && accepts(cell, world))
                     pin.setBoolean("controllerPlaced", true);
-                if (result != PlaceResult.SKIP) changed++;
                 finished.set(i);
             }
             cursor = finished.nextClearBit(cursor);
-            if (changed > 0 && pin == null && blueprint.probe() instanceof MTEEnhancedMultiBlockBase<?>machine)
+            if (creative && changed > 0
+                && pin == null
+                && blueprint.probe() instanceof MTEEnhancedMultiBlockBase<?>machine)
                 machine.checkStructure(true, machine.getBaseMetaTileEntity());
+        }
+
+        /** Lets GregTech schedule a single refresh when this survival build stops modifying the machine. */
+        void notifyStructureUpdate() {
+            if (!structureUpdatePending) return;
+            structureUpdatePending = false;
+            if (!(blueprint.probe() instanceof MTEEnhancedMultiBlockBase<?>machine)) return;
+            IGregTechTileEntity base = machine.getBaseMetaTileEntity();
+            if (base == null) return;
+            World world = base.getWorld();
+            int x = controller.posX, y = controller.posY, z = controller.posZ;
+            if (world != null && world.blockExists(x, y, z) && world.getTileEntity(x, y, z) == base) {
+                machine.onMachineBlockUpdate();
+            }
         }
 
         private boolean checkMissing(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {
