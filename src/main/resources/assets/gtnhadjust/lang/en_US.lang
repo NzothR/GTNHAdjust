@@ -126,3 +126,10 @@ gtnhadjust.generator.problems=Maintenance issues: %s
 gtnhadjust.generator.wind.factor=Wind factor: %s
 
 gtnhadjust.machine.advanced_spawner=Advanced Magic Spawner
+gtnhadjust.machine.advanced_spawner.threads.page=Page %s/%s
+gtnhadjust.machine.advanced_spawner.threads.number=Thread
+gtnhadjust.machine.advanced_spawner.threads.mob=Mob
+gtnhadjust.machine.advanced_spawner.threads.time=Elapsed/Total
+gtnhadjust.machine.advanced_spawner.threads.power=Power
+gtnhadjust.machine.advanced_spawner.threads.parallel=Parallel
+gtnhadjust.machine.advanced_spawner.threads.row=Thread %s

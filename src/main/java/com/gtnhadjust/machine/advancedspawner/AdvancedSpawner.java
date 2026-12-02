@@ -200,10 +200,8 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
         var choices = new ArrayList<MineralThreadScheduler.Choice>();
         long cost = Math.max(1, (long) Math.ceil(RECIPE_EUT * getEUtMultiplier()));
         for (GTRecipe source : getRecipeMap().getAllRecipes()) {
-            if (!source.mEnabled || source.mFakeRecipe || source.mInputs.length == 0) continue;
-            ItemStack marker = source.mInputs[0];
-            if (marker == null || marker.getItem() != poweredSpawner) continue;
-            String mob = mobId(marker);
+            if (!source.mEnabled || source.mFakeRecipe) continue;
+            String mob = recipeMob(source);
             if (mobs.remove(mob)) {
                 choices.add(new MineralThreadScheduler.Choice(station(mob), source, cost));
             }
@@ -235,6 +233,31 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
     private static int station(String mob) {
         // A stable value keeps saved tasks associated with the same mob after reload.
         return mob.hashCode() & Integer.MAX_VALUE;
+    }
+
+    private static String recipeMob(GTRecipe recipe) {
+        if (recipe.mInputs.length == 0) return null;
+        ItemStack marker = recipe.mInputs[0];
+        return marker != null && marker.getItem() == poweredSpawner ? mobId(marker) : null;
+    }
+
+    /** Resolves saved task stations even when their original carriers have been removed. */
+    String mobForStation(int taskStation) {
+        for (GTRecipe recipe : getRecipeMap().getAllRecipes()) {
+            String mob = recipeMob(recipe);
+            if (mob != null && !mob.isEmpty() && station(mob) == taskStation) return mob;
+        }
+        return "";
+    }
+
+    @Override
+    protected AdvancedSpawnerGui getGui() {
+        return new AdvancedSpawnerGui(this);
+    }
+
+    @Override
+    public boolean showRecipeTextInGUI() {
+        return false;
     }
 
     /** Filters outputs before capacity checks and keeps each remaining stack paired with its original chance. */

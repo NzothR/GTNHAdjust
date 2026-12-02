@@ -126,3 +126,10 @@ gtnhadjust.generator.problems=维护问题：%s
 gtnhadjust.generator.wind.factor=风力系数：%s
 
 gtnhadjust.machine.advanced_spawner=进阶神奇的刷怪笼
+gtnhadjust.machine.advanced_spawner.threads.page=页 %s/%s
+gtnhadjust.machine.advanced_spawner.threads.number=线程
+gtnhadjust.machine.advanced_spawner.threads.mob=生物
+gtnhadjust.machine.advanced_spawner.threads.time=已用/总耗时
+gtnhadjust.machine.advanced_spawner.threads.power=耗能
+gtnhadjust.machine.advanced_spawner.threads.parallel=并行
+gtnhadjust.machine.advanced_spawner.threads.row=线程%s
