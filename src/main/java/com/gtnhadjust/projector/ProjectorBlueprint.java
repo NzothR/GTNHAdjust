@@ -2,6 +2,7 @@ package com.gtnhadjust.projector;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -199,6 +200,7 @@ public final class ProjectorBlueprint {
     private final ItemStack controller;
     private final Object probe;
     private final Map<ChunkCoordinates, PieceCell> shape;
+    private final Map<ChunkCoordinates, InstalledHatch> acceptedHatches = new HashMap<>();
 
     private ProjectorBlueprint(ItemStack controller, Object probe, Map<ChunkCoordinates, PieceCell> shape) {
         this.controller = controller;
@@ -402,6 +404,37 @@ public final class ProjectorBlueprint {
             .getBlocksToPlace(probe, world, p.posX, p.posY, p.posZ, trigger, cell.environment(env));
     }
 
+    /** Reuses the full machine check for existing hatches before a build starts. */
+    void rememberInstalledHatches(MTEEnhancedMultiBlockBase<?> machine) {
+        World world = machine.getBaseMetaTileEntity()
+            .getWorld();
+        for (ChunkCoordinates p : checkedCells(machine)) {
+            if (world.getTileEntity(p.posX, p.posY, p.posZ) instanceof IGregTechTileEntity tile
+                && isHatch(tile.getMetaTileEntity())) {
+                acceptedHatches.put(p, new InstalledHatch(tile));
+            }
+        }
+    }
+
+    private static boolean isHatch(IMetaTileEntity meta) {
+        return meta instanceof MTEHatch || meta instanceof IDualInputHatch;
+    }
+
+    private static final class InstalledHatch {
+
+        private final IMetaTileEntity meta;
+        private final ForgeDirection front;
+
+        InstalledHatch(IGregTechTileEntity tile) {
+            meta = tile.getMetaTileEntity();
+            front = tile.getFrontFacing();
+        }
+
+        boolean matches(IGregTechTileEntity tile) {
+            return meta == tile.getMetaTileEntity() && front == tile.getFrontFacing();
+        }
+    }
+
     /** Installed hatches use the position's structure check rather than its auto-placement quota. */
     boolean accepts(Cell cell, World world, ItemStack trigger, ExtendedFacing facing) {
         ChunkCoordinates p = cell.offset();
@@ -413,9 +446,16 @@ public final class ProjectorBlueprint {
                 && machine.getExtendedFacing() == facing;
         }
         if (world.getTileEntity(p.posX, p.posY, p.posZ) instanceof IGregTechTileEntity tile) {
-            IMetaTileEntity meta = tile.getMetaTileEntity();
-            if (meta instanceof MTEHatch || meta instanceof IDualInputHatch) return cell.element()
-                .check(probe, world, p.posX, p.posY, p.posZ);
+            if (isHatch(tile.getMetaTileEntity())) {
+                InstalledHatch accepted = acceptedHatches.get(p);
+                if (accepted != null && accepted.matches(tile)) return true;
+
+                // Checking a hatch may add it to a single-slot list. Keep a successful result for this plan.
+                if (!cell.element()
+                    .check(probe, world, p.posX, p.posY, p.posZ)) return false;
+                acceptedHatches.put(p, new InstalledHatch(tile));
+                return true;
+            }
         }
         return cell.element()
             .couldBeValid(probe, world, p.posX, p.posY, p.posZ, trigger)
@@ -424,7 +464,7 @@ public final class ProjectorBlueprint {
     }
 
     /** Captures only pieces that the controller itself accepted after rebuilding its hatch lists. */
-    static Set<ChunkCoordinates> checkedCutCells(MTEEnhancedMultiBlockBase<?> machine) {
+    static Set<ChunkCoordinates> checkedCells(MTEEnhancedMultiBlockBase<?> machine) {
         if (!machine.mMachine) return java.util.Collections.emptySet();
         Set<ChunkCoordinates> checked = new HashSet<>();
         CHECKED.set(checked);

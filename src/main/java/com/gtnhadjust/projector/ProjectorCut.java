@@ -291,7 +291,7 @@ public final class ProjectorCut {
                     .getItemDamage());
             job.setTag("trigger", triggerData);
             job.setTag("source", location(player.dimension, new ChunkCoordinates(x, y, z), facing));
-            Set<ChunkCoordinates> checked = ProjectorBlueprint.checkedCutCells(machine);
+            Set<ChunkCoordinates> checked = ProjectorBlueprint.checkedCells(machine);
             NBTTagList entries = new NBTTagList();
             Set<ChunkCoordinates> visited = new HashSet<>();
             for (ProjectorBlueprint.Cell cell : blueprint.cutCells(x, y, z, facing)) {

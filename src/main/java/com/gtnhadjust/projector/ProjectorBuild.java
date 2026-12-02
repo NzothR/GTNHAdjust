@@ -253,6 +253,7 @@ public final class ProjectorBuild {
             }
             ExtendedFacing facing = machine.getExtendedFacing();
             boolean dismantle = ProjectorItem.dismantling(stack);
+            if (!dismantle) blueprint.rememberInstalledHatches(machine);
             start(
                 player,
                 stack,
