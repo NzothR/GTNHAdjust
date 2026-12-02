@@ -19,7 +19,7 @@ final class FeatureConfig {
         "cropBreeder", "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
         "jointFactoryAlloyMixing", "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes",
         "jointFactoryFluidExtraction", "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray",
-        "advancedMagicSpawner", "knowledgeFragmentBatch", "matrixPatternRecovery" };
+        "advancedMagicSpawner", "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix" };
     private static Properties switches;
 
     private FeatureConfig() {}

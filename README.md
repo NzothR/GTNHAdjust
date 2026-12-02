@@ -177,3 +177,7 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 手持知识碎片潜行右键，一次使用手中最多 64 个。每个碎片仍分别为六种基础要素各随机提供 1–2 点。普通右键使用一个，创造模式保留碎片。
 
 适用于 GTNH 2.9.2 和 Thaumcraft 4.2.3.5。`config/gtnhadjust-features.properties` 中的 `knowledgeFragmentBatch` 默认开启，联机时两端使用相同设置并重启。
+
+### Warp Ward Ring 放置崩溃修复
+
+`warpWardRingChatFix` 默认开启。适用于 GTNH 2.9.2 下 NHUtilities 1.7.0 与 WarpTheory 1.5.11-GTNH 的组合。当 WarpTheory 缺少旧版聊天格式类时，戒指的扣扭曲提示改用原版紫色斜体格式，保留原有触发概率和扣除逻辑。联机由服务端处理，单人游戏由客户端内置服务端处理。在 `config/gtnhadjust-features.properties` 修改开关后，重启运行世界的一端。

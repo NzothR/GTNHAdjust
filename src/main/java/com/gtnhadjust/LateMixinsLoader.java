@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import net.minecraft.launchwrapper.Launch;
+
 import com.gtnewhorizon.gtnhmixins.ILateMixinLoader;
 import com.gtnewhorizon.gtnhmixins.LateMixin;
 
@@ -22,6 +24,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
+        if (loadedMods.contains("NHUtilities") && loadedMods.contains("WarpTheory")
+            && FeatureConfig.enabled("warpWardRingChatFix", true)
+            && Launch.classLoader.getResource("shukaro/warptheory/util/FormatCodes.class") == null) {
+            mixins.add("fix.WarpWardRingChatMixin");
+        }
         if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasWirelessTemplateStacking", true)) {
             mixins.add("libertas.EnergyHatchTemplateMixin");
             mixins.add("libertas.WirelessControlStatusMixin");
