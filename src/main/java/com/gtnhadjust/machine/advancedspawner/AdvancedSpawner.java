@@ -59,6 +59,7 @@ import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.OverclockCalculator;
+import gregtech.api.util.ParallelHelper;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.production.turbines.MTELargerTurbineBaseLegacy;
 
@@ -219,8 +220,7 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
                 return remainingPower() < cost ? CheckRecipeResultRegistry.insufficientPower(cost) : result;
 
             var choice = launch.choice();
-            logic.setMaxParallelSupplier(launch::parallel);
-            result = logic.run(runtimeRecipe(choice.recipe(), chanceBonus), choice.station());
+            result = logic.run(runtimeRecipe(choice.recipe(), chanceBonus), launch);
             if (result.wasSuccessful()) {
                 scheduler.started(choice);
                 return result;
@@ -320,11 +320,6 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
     }
 
     @Override
-    public boolean supportsBatchMode() {
-        return false;
-    }
-
-    @Override
     public boolean supportsSingleRecipeLocking() {
         return false;
     }
@@ -376,9 +371,14 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
 
         private GTRecipe selected;
         private int station;
+        private long powerBudget;
+        private int simultaneousParallels;
 
-        private CheckRecipeResult run(GTRecipe recipe, int station) {
-            this.station = station;
+        private CheckRecipeResult run(GTRecipe recipe, MineralThreadScheduler.Launch launch) {
+            station = launch.choice()
+                .station();
+            powerBudget = launch.powerBudget();
+            setMaxParallelSupplier(launch::parallel);
             selected = recipe;
             try {
                 setInputItems();
@@ -400,11 +400,53 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
             return Stream.of(selected);
         }
 
+        /** Keeps the saved task and GUI count at the actual simultaneous parallel, before batch repeats. */
+        @Override
+        public int getCurrentParallels() {
+            return simultaneousParallels;
+        }
+
+        @Override
+        @Nonnull
+        protected CheckRecipeResult applyRecipe(@Nonnull GTRecipe recipe, @Nonnull ParallelHelper helper,
+            @Nonnull OverclockCalculator calculator, @Nonnull CheckRecipeResult result) {
+            simultaneousParallels = calculator.getCurrentParallel();
+            return super.applyRecipe(recipe, helper, calculator, result);
+        }
+
         @Override
         @Nonnull
         protected OverclockCalculator createOverclockCalculator(@Nonnull GTRecipe recipe) {
-            return super.createOverclockCalculator(recipe).setUnlimitedTierSkips()
-                .setNoOverclock(true);
+            long budget = powerBudget;
+            return new OverclockCalculator() {
+
+                @Override
+                public double calculateMultiplierUnderOneTick() {
+                    // The scheduler has already assigned the simultaneous parallel limit.
+                    return 1;
+                }
+
+                @Override
+                protected void calculateOverclock() {
+                    // The helper has resolved the actual parallel against output capacity before calling this.
+                    double basePower = recipeEUt * parallel * eutModifier;
+                    int limit = 0;
+                    while (limit < GTValues.V.length - 1
+                        && Math.ceil(basePower * GTUtility.powInt(eutIncreasePerOC, limit + 1)) <= budget) {
+                        limit++;
+                    }
+                    setMaxOverclocks(limit);
+                    super.calculateOverclock();
+                }
+            }.setRecipeEUt(recipe.mEUt)
+                .setEUt(availableVoltage)
+                .setAmperage(availableAmperage)
+                .setDuration(recipe.mDuration)
+                .setDurationModifier(speedBoost)
+                .setEUtDiscount(euModifier)
+                .setAmperageOC(false)
+                .setDurationDecreasePerOC(overClockTimeReduction)
+                .setEUtIncreasePerOC(overClockPowerIncrease);
         }
     }
 }

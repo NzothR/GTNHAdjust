@@ -18,7 +18,7 @@ public final class MineralThreadScheduler {
 
     /**
      * Reserves power for one parallel on as many free threads as possible, then balances extra parallels.
-     * A zero base duration means all tasks are unbatched and their saved parallel counts are already exact.
+     * A zero base duration means the saved counts already represent simultaneous parallels.
      */
     public Launch next(List<Choice> choices, List<RecipeThreadTask> tasks, int threadLimit, int parallelLimit,
         int baseDuration, long power) {
@@ -41,6 +41,8 @@ public final class MineralThreadScheduler {
         }
         int starts = (int) Math.min(freeThreads, power / cheapest);
         if (starts <= 0) return null;
+        // The first launch may spend the remainder after reserving a start for each other thread.
+        long launchPower = power - (starts - 1L) * cheapest;
 
         List<Allocation> allocations = new ArrayList<>(choices.size());
         for (Choice choice : choices) {
@@ -59,7 +61,7 @@ public final class MineralThreadScheduler {
             }
             if (first == null) {
                 first = best;
-                if (parallelLimit == 1) return new Launch(first.choice, 1);
+                if (parallelLimit == 1) return new Launch(first.choice, 1, launchPower);
             }
             cursor = best.choice.station();
             best.threads++;
@@ -68,7 +70,7 @@ public final class MineralThreadScheduler {
         }
 
         if (parallelLimit > 1 && power >= cheapest) balance(allocations, parallelLimit, power);
-        return new Launch(first.choice, 1 + (int) ((first.extra + first.threads - 1L) / first.threads));
+        return new Launch(first.choice, 1 + (int) ((first.extra + first.threads - 1L) / first.threads), launchPower);
     }
 
     public void started(Choice choice) {
@@ -134,7 +136,7 @@ public final class MineralThreadScheduler {
     public record Choice(int station, GTRecipe recipe, long cost) {}
 
     @Desugar
-    public record Launch(Choice choice, int parallel) {}
+    public record Launch(Choice choice, int parallel, long powerBudget) {}
 
     private static final class Allocation {
 
