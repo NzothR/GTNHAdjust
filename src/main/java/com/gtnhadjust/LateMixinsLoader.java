@@ -50,6 +50,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         boolean client = FMLLaunchHandler.side()
             .isClient();
+        if (client && loadedMods.contains("betterquesting")
+            && FeatureConfig.enabled("questSearchMissingEntryFix", true)) {
+            mixins.add("quest.QuestSearchMixin");
+        }
         if (questAeEnabled()) {
             mixins.add("quest.TaskRetrievalMixin");
             if (client) mixins.add("quest.QuestScreenMixin");

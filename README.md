@@ -41,6 +41,10 @@
 
 新增编译依赖来自 GTNH 2.9.2 开发实例，版本见 `dependencies.gradle`，JAR 放在 `ref/libs/`。
 
+## BetterQuesting 任务搜索断线修复
+
+`questSearchMissingEntryFix` 默认开启，适用于 GTNH 2.9.2 的 BetterQuesting 3.8.94-GTNH。任务搜索会跳过客户端任务库中找不到对应任务的章节条目，让普通关键词和 `@complete` 搜索继续运行。此开关只在客户端生效，通过 `config/gtnhadjust-features.properties` 修改后重启客户端。
+
 ## GTNR 装配矩阵样板读档
 
 `matrixPatternRecovery` 让装配矩阵用副本解码 AE2 样板，防止读档期间暂时查不到配方时把库存里的样板标记为失效。主机加载后第 20 刻重新校验并刷新 ME 样板发布。对已经带失效标记的普通 AE2 合成样板，当前配方的产物种类、数量和 NBT 全部与原编码一致时，才清除旧标记。恢复数量可通过默认关闭的 `debug` 开关记录。
