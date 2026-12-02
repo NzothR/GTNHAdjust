@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.EntityPlayer;
@@ -21,9 +22,14 @@ import com.gtnewhorizon.structurelib.gui.GuiScreenConfigureChannels;
 import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.mixins.projector.ProjectorChannelFields;
 
-final class ProjectorScreen extends GuiScreenConfigureChannels {
+import codechicken.nei.api.INEIGuiHandler;
+import cpw.mods.fml.common.Optional;
+
+@Optional.Interface(modid = "NotEnoughItems", iface = "codechicken.nei.api.INEIGuiHandler")
+final class ProjectorScreen extends GuiScreenConfigureChannels implements INEIGuiHandler {
 
     private static final int ROW = 17;
+    private static final int MODE_COUNT = 4, MODE_WIDTH = 67, MODE_STEP = 68, MODE_HEIGHT = 17;
     private final EntityPlayer player;
     private final ItemStack projector;
     private final int slot;
@@ -51,13 +57,39 @@ final class ProjectorScreen extends GuiScreenConfigureChannels {
     public void initGui() {
         super.initGui();
         sideWidth = Math.min(132, Math.max(39, getGuiLeft() - 6));
-        int left = Math.max(2, getGuiLeft() + getXSize() - 272);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < MODE_COUNT; i++) {
             addButton(
-                new GuiButton(100 + i, left + ((i + 2) % 4) * 68, Math.max(0, getGuiTop() - 19), 67, 17, label(i)));
+                new GuiButton(
+                    100 + i,
+                    modeLeft() + ((i + 2) % MODE_COUNT) * MODE_STEP,
+                    modeTop(),
+                    MODE_WIDTH,
+                    MODE_HEIGHT,
+                    label(i)));
         }
         rebuildControllers();
         rebuildChannels();
+    }
+
+    /** NEI uses the same screen-space exclusion callback for the item and bookmark grids. */
+    @Override
+    public boolean hideItemPanelSlot(GuiContainer gui, int x, int y, int w, int h) {
+        if (gui != this) return false;
+        return overlaps(x, y, w, h, left(), getGuiTop(), sideWidth, getYSize())
+            || overlaps(x, y, w, h, right(), getGuiTop(), sideWidth, getYSize())
+            || overlaps(x, y, w, h, modeLeft(), modeTop(), (MODE_COUNT - 1) * MODE_STEP + MODE_WIDTH, MODE_HEIGHT);
+    }
+
+    private static boolean overlaps(int x, int y, int w, int h, int left, int top, int width, int height) {
+        return x < left + width && x + w > left && y < top + height && y + h > top;
+    }
+
+    private int modeLeft() {
+        return Math.max(2, getGuiLeft() + getXSize() - MODE_COUNT * MODE_STEP);
+    }
+
+    private int modeTop() {
+        return Math.max(0, getGuiTop() - MODE_HEIGHT - 2);
     }
 
     private static String text(String key) {
