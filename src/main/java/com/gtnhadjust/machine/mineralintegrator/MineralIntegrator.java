@@ -28,6 +28,7 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructa
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.gtnhadjust.machine.ThreadOverclockCalculator;
 import com.xyp.gtneverreset.common.machine.hatch.ParameterModuleHatch;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.CrossRecipeMultiblockBase;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadProcessingLogic;
@@ -191,7 +192,11 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             if (recipes == null) return CheckRecipeResultRegistry.NO_RECIPE;
             int circuit = circuits.iterator()
                 .next();
-            return logic.run(recipes.recipe(circuit), recipes.station(circuit));
+            return logic.run(
+                recipes.recipe(circuit),
+                recipes.station(circuit),
+                availableThreadPower(),
+                parameterModule(MachineModuleType.Overclock) != null);
         }
         var dimensions = new LinkedHashSet<MineralRecipes.DimensionRecipes>();
         for (ItemStack input : inputs) {
@@ -236,7 +241,11 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             }
             var choice = launch.choice();
             logic.setMaxParallelSupplier(launch::parallel);
-            result = logic.run(choice.recipe(), choice.station());
+            result = logic.run(
+                choice.recipe(),
+                choice.station(),
+                launch.powerBudget(),
+                parameterModule(MachineModuleType.Overclock) != null);
             if (result.wasSuccessful()) {
                 scheduler.started(choice);
                 return result;
@@ -271,11 +280,6 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     @Override
     protected int getThreadModuleBonus() {
         return voidMode() ? super.getThreadModuleBonus() : 0;
-    }
-
-    @Override
-    public int getParameterModuleLimit(MachineModuleType type) {
-        return type == MachineModuleType.Overclock ? 0 : super.getParameterModuleLimit(type);
     }
 
     @Override
@@ -350,10 +354,14 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
 
         private GTRecipe selected;
         private int station;
+        private long powerBudget;
+        private boolean overclock;
 
-        private CheckRecipeResult run(@Nullable GTRecipe recipe, int station) {
+        private CheckRecipeResult run(@Nullable GTRecipe recipe, int station, long powerBudget, boolean overclock) {
             if (recipe == null) return CheckRecipeResultRegistry.NO_RECIPE;
             this.station = station;
+            this.powerBudget = powerBudget;
+            this.overclock = overclock;
             selected = recipe;
             try {
                 setInputItems();
@@ -378,8 +386,20 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         @Override
         @Nonnull
         protected OverclockCalculator createOverclockCalculator(@Nonnull GTRecipe recipe) {
-            return super.createOverclockCalculator(recipe).setUnlimitedTierSkips()
-                .setNoOverclock(true);
+            if (!overclock) {
+                return super.createOverclockCalculator(recipe).setUnlimitedTierSkips()
+                    .setNoOverclock(true);
+            }
+            return new ThreadOverclockCalculator(powerBudget).setRecipeEUt(recipe.mEUt)
+                .setEUt(availableVoltage)
+                .setAmperage(availableAmperage)
+                .setDuration(recipe.mDuration)
+                .setDurationModifier(speedBoost)
+                .setEUtDiscount(euModifier)
+                .setAmperageOC(false)
+                .setUnlimitedTierSkips()
+                .setDurationDecreasePerOC(overClockTimeReduction)
+                .setEUtIncreasePerOC(overClockPowerIncrease);
         }
     }
 }

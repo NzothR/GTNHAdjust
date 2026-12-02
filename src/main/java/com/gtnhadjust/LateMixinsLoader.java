@@ -128,7 +128,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
         boolean gtnr = Loader.isModLoaded("gtneverreset");
         if (gtnr && Loader.isModLoaded("gregtech")) {
             boolean factoryThaumcraft = jointFactoryThaumcraftEnabled();
-            if (jointFactoryAlloyMixingEnabled() || jointFactoryFluidExtractionEnabled() || factoryThaumcraft) {
+            if (FeatureConfig.enabled("hadronRefineryRecipes", true)) {
+                mixins.add("gtnr.HadronRefineryRecipeMapsMixin");
+            }
+            if (factoryThaumcraft) {
                 mixins.add("gtnr.JointFactoryRecipeMapsMixin");
             }
             if (factoryThaumcraft) {
@@ -206,10 +209,6 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && Loader.isModLoaded("gregtech");
     }
 
-    public static boolean jointFactoryAlloyMixingEnabled() {
-        return FeatureConfig.enabled("jointFactoryAlloyMixing", true) && Loader.isModLoaded("sciencenotleisure");
-    }
-
     /** Enables the three Thaumcraft modes together with their shared recipe validation. */
     public static boolean jointFactoryThaumcraftEnabled() {
         return FeatureConfig.enabled("jointFactoryThaumcraft", true) && Loader.isModLoaded("sciencenotleisure")
@@ -217,8 +216,9 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && Loader.isModLoaded("thaumicenergistics");
     }
 
-    public static boolean jointFactoryFluidExtractionEnabled() {
-        return FeatureConfig.enabled("jointFactoryFluidExtraction", true);
+    /** Number of retired mode slots in pre-0.3.28 factory saves. */
+    public static int legacyJointFactoryModeCount() {
+        return (FeatureConfig.enabled("jointFactoryAlloyMixing", true) && Loader.isModLoaded("sciencenotleisure") ? 1
+            : 0) + (FeatureConfig.enabled("jointFactoryFluidExtraction", true) ? 1 : 0);
     }
-
 }

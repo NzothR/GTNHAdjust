@@ -33,13 +33,13 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructa
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.gtnhadjust.machine.ThreadOverclockCalculator;
 import com.gtnhadjust.machine.mineralintegrator.MineralThreadScheduler;
 import com.science.gtnl.common.material.GTNLRecipeMaps;
 import com.xyp.gtneverreset.common.machine.hatch.ParameterModuleHatch;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.CrossRecipeMultiblockBase;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadProcessingLogic;
 import com.xyp.gtneverreset.common.machine.tooltip.StructureTooltipHooks;
-import com.xyp.gtneverreset.utils.enums.MachineModuleType;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
@@ -310,11 +310,6 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
     }
 
     @Override
-    public int getParameterModuleLimit(MachineModuleType type) {
-        return type == MachineModuleType.Overclock ? 0 : super.getParameterModuleLimit(type);
-    }
-
-    @Override
     public boolean supportsInputSeparation() {
         return false;
     }
@@ -418,27 +413,7 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
         @Nonnull
         protected OverclockCalculator createOverclockCalculator(@Nonnull GTRecipe recipe) {
             long budget = powerBudget;
-            return new OverclockCalculator() {
-
-                @Override
-                public double calculateMultiplierUnderOneTick() {
-                    // The scheduler has already assigned the simultaneous parallel limit.
-                    return 1;
-                }
-
-                @Override
-                protected void calculateOverclock() {
-                    // The helper has resolved the actual parallel against output capacity before calling this.
-                    double basePower = recipeEUt * parallel * eutModifier;
-                    int limit = 0;
-                    while (limit < GTValues.V.length - 1
-                        && Math.ceil(basePower * GTUtility.powInt(eutIncreasePerOC, limit + 1)) <= budget) {
-                        limit++;
-                    }
-                    setMaxOverclocks(limit);
-                    super.calculateOverclock();
-                }
-            }.setRecipeEUt(recipe.mEUt)
+            return new ThreadOverclockCalculator(budget).setRecipeEUt(recipe.mEUt)
                 .setEUt(availableVoltage)
                 .setAmperage(availableAmperage)
                 .setDuration(recipe.mDuration)
