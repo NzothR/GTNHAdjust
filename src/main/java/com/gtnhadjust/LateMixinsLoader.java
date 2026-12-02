@@ -31,6 +31,9 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("thaumcraft.ThaumometerAeScanMixin");
             mixins.add("thaumcraft.ThaumcraftScannedItemsAccessor");
         }
+        if (loadedMods.contains("Thaumcraft") && FeatureConfig.enabled("knowledgeFragmentBatch", true)) {
+            mixins.add("thaumcraft.KnowledgeFragmentBatchMixin");
+        }
         boolean client = FMLLaunchHandler.side()
             .isClient();
         if (questAeEnabled()) {

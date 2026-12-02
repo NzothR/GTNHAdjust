@@ -159,3 +159,9 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 手持魔导透镜潜行右键已上线的方块型 ME 接口，扫描接口本身和该网络中实际存有的未扫描物品。支持 AE2 的 ME 接口和 GTNL 超级二合一接口方块。扫描按神秘时代原有的物品识别和要素前置要求分批处理，完成后汇报新增记录数。需要有该网络的取出权限，扫描过程不取出物品。
 
 适用于 GTNH 2.9.2、Thaumcraft 4.2.3.5 和 AE2 rv3-beta-1104-GTNH。GTNL 为可选，已核对 `0.2.7-dev.dev-290.935.1+82e9a42c` 的超级二合一接口。开关 `thaumometerAeScan` 位于 `config/gtnhadjust-features.properties`，默认开启，联机时两端使用相同设置并重启。构建使用 `ref/libs/Thaumcraft-1.7.10-4.2.3.5.jar`。
+
+## 知识碎片批量使用
+
+手持知识碎片潜行右键，一次使用手中最多 64 个。每个碎片仍分别为六种基础要素各随机提供 1–2 点。普通右键使用一个，创造模式保留碎片。
+
+适用于 GTNH 2.9.2 和 Thaumcraft 4.2.3.5。`config/gtnhadjust-features.properties` 中的 `knowledgeFragmentBatch` 默认开启，联机时两端使用相同设置并重启。
