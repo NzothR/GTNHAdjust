@@ -247,6 +247,10 @@ public final class ProjectorCut {
     static void scan(EntityPlayerMP player, ItemStack stack, IConstructable target, int x, int y, int z) {
         guard(player, () -> {
             NBTTagCompound previous = job(player);
+            if (failedOnOrdinaryBlock(previous)) {
+                resumeOrdinaryBlockFailure(player, stack, previous, new ChunkCoordinates(x, y, z));
+                return;
+            }
             if (previous.hasKey("token") && previous.getInteger("phase") != FAILED) {
                 ProjectorBuild.message(player, "cut_locked");
                 return;
@@ -504,6 +508,58 @@ public final class ProjectorCut {
         ProjectorBuild.message(player, "cut_cancelled");
     }
 
+    /** Recognizes the old casing deployment failure without reopening unrelated or archived jobs. */
+    private static boolean failedOnOrdinaryBlock(NBTTagCompound job) {
+        if (job.getInteger("phase") != FAILED || !job.hasKey("target")) return false;
+        NBTTagCompound target = job.getCompoundTag("target");
+        for (NBTTagCompound entry : entries(job)) {
+            if (entry.hasKey("tile") || entry.getInteger("pending") != PLACED) continue;
+            if (coordinateText(position(target, entry)).equals(job.getString("error"))) return true;
+        }
+        return false;
+    }
+
+    /** Reconciles the interrupted batch on a copy before reattaching the player's only current record. */
+    private static void resumeOrdinaryBlockFailure(EntityPlayerMP player, ItemStack stack, NBTTagCompound failed,
+        ChunkCoordinates clicked) {
+        NBTTagCompound source = failed.getCompoundTag("source");
+        ChunkCoordinates origin = point(source);
+        if (source.getInteger("dim") != player.dimension || !origin.equals(clicked)) {
+            player.addChatMessage(
+                new net.minecraft.util.ChatComponentTranslation(
+                    "gtnhadjust.projector.cut_resume_source",
+                    coordinateText(origin),
+                    source.getInteger("dim")));
+            return;
+        }
+        if (!available(failed)) {
+            ProjectorBuild.message(player, "cut_unloaded");
+            return;
+        }
+        NBTTagCompound job = (NBTTagCompound) failed.copy();
+        NBTTagCompound target = job.getCompoundTag("target");
+        for (NBTTagCompound entry : entries(job)) {
+            require(
+                !reserved(source.getInteger("dim"), position(source, entry)),
+                position(source, entry),
+                "cut_reserved");
+            require(
+                !reserved(target.getInteger("dim"), position(target, entry)),
+                position(target, entry),
+                "cut_reserved");
+        }
+        recoverBatch(job, entries(job), world(source), world(target));
+        job.setInteger("phase", MOVE);
+        verify(job);
+        job.removeTag("error");
+        journal().setTag(key(player), job);
+        save();
+        ProjectorItem.data(stack)
+            .setString("cutToken", job.getString("token"));
+        sync(player, stack, job);
+        ProjectorBuild.message(player, "cut_resumed");
+    }
+
     /** Commits each world batch before advancing the persisted cursor. A split save is treated as a conflict. */
     private static void advance(EntityPlayerMP player, ItemStack stack, NBTTagCompound job) {
         var source = job.getCompoundTag("source");
@@ -513,7 +569,7 @@ public final class ProjectorCut {
         List<NBTTagCompound> cells = entries(job);
         Set<Chunk> sourceChunks = new HashSet<>();
         Set<Chunk> targetChunks = new HashSet<>();
-        recoverBatch(job, cells, from, to);
+        if (recoverBatch(job, cells, from, to)) save();
         verify(job);
         switch (job.getInteger("phase")) {
             case SCAN, MARKING -> {
@@ -642,7 +698,8 @@ public final class ProjectorCut {
     }
 
     /** Accepts only one exact before/after location for each interrupted operation. */
-    private static void recoverBatch(NBTTagCompound job, List<NBTTagCompound> cells, WorldServer from, WorldServer to) {
+    private static boolean recoverBatch(NBTTagCompound job, List<NBTTagCompound> cells, WorldServer from,
+        WorldServer to) {
         NBTTagCompound source = job.getCompoundTag("source"), target = job.getCompoundTag("target");
         boolean changed = false;
         for (NBTTagCompound entry : cells) {
@@ -670,7 +727,7 @@ public final class ProjectorCut {
             entry.removeTag("pending");
             changed = true;
         }
-        if (changed) save();
+        return changed;
     }
 
     private static void deploy(NBTTagCompound job, NBTTagCompound entry, WorldServer from, WorldServer to,
@@ -870,6 +927,8 @@ public final class ProjectorCut {
     }
 
     private static NBTTagCompound payload(NBTTagCompound job, NBTTagCompound entry, boolean moved) {
+        // A casing or world fluid has block state only; an empty compound is not tile data.
+        if (!entry.hasKey("tile")) return null;
         NBTTagCompound result = (NBTTagCompound) entry.getCompoundTag("tile")
             .copy();
         NBTTagCompound from = job.getCompoundTag("source"), to = moved ? job.getCompoundTag("target") : from;
@@ -1018,8 +1077,12 @@ public final class ProjectorCut {
         return (Block) Block.blockRegistry.getObject(entry.getString("block"));
     }
 
+    private static String coordinateText(ChunkCoordinates p) {
+        return p.posX + ", " + p.posY + ", " + p.posZ;
+    }
+
     private static void require(boolean valid, ChunkCoordinates p) {
-        if (!valid) throw new IllegalStateException(p.posX + ", " + p.posY + ", " + p.posZ);
+        if (!valid) throw new IllegalStateException(coordinateText(p));
     }
 
     private static void require(boolean valid, ChunkCoordinates p, String reason) {

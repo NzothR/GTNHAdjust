@@ -100,3 +100,5 @@ gtnhadjust.projector.cut_source_shape=源方块不符合该位置的结构检查
 gtnhadjust.projector.cut_target_block=目标需要为空，当前位置已有方块：%s
 gtnhadjust.projector.cut_entity=该位置有实体挡住：%s
 gtnhadjust.projector.cut_permission=没有编辑该位置的权限：%s
+gtnhadjust.projector.cut_resume_source=上一次搬迁仍可恢复，请潜行右键源主机 %1$s（维度 %2$d）。
+gtnhadjust.projector.cut_resumed=源端和目标端核对成功，继续上一次搬迁。

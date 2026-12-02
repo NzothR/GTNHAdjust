@@ -100,3 +100,5 @@ gtnhadjust.projector.cut_source_shape=Source block fails the machine's structure
 gtnhadjust.projector.cut_target_block=Destination must be empty, but a block occupies: %s
 gtnhadjust.projector.cut_entity=An entity is blocking this position: %s
 gtnhadjust.projector.cut_permission=No permission to edit this position: %s
+gtnhadjust.projector.cut_resume_source=Previous relocation can be resumed. Sneak-right-click the source controller at %1$s (dimension %2$d).
+gtnhadjust.projector.cut_resumed=Source and destination verified. Resuming the previous relocation.
