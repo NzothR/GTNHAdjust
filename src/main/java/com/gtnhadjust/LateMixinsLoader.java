@@ -17,6 +17,7 @@ import cpw.mods.fml.relauncher.FMLLaunchHandler;
 public class LateMixinsLoader implements ILateMixinLoader {
 
     private static final VersionRange GTNR_292_VERSIONS = VersionParser.parseRange("[0.1.62,)");
+    private static final VersionRange GTNR_NEI_CRAFT_VERSIONS = VersionParser.parseRange("(0.1.62,)");
     private static final String GTNL_VERSION = "0.2.7-dev.dev-290.930.1+38b693dd";
 
     @Override
@@ -59,10 +60,8 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("gtnr.JointFactoryToolsMixin");
             if (client && nei) mixins.add("gtnr.NonConsumedImportMixin");
         }
-        if (terminalDependencies()
-            && (hasVersion("sciencenotleisure", GTNL_VERSION)
-                || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.933.1+43512b72")
-                || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.935.1+82e9a42c"))
+        if (loadedMods.contains("sciencenotleisure") && loadedMods.contains("appliedenergistics2")
+            && supportsGtnr(GTNR_NEI_CRAFT_VERSIONS)
             && FeatureConfig.enabled("terminalNeiCraftShortcut", true)) {
             mixins.add("terminal.GtnlWirelessCraftSlotMixin");
         }
@@ -189,10 +188,14 @@ public class LateMixinsLoader implements ILateMixinLoader {
 
     /** GTNR 0.1.62 introduced the GTNH 2.9.2 compatibility baseline. */
     static boolean supportsGtnr() {
+        return supportsGtnr(GTNR_292_VERSIONS);
+    }
+
+    private static boolean supportsGtnr(VersionRange versions) {
         ModContainer mod = Loader.instance()
             .getIndexedModList()
             .get("gtneverreset");
-        return mod != null && GTNR_292_VERSIONS.containsVersion(mod.getProcessedVersion());
+        return mod != null && versions.containsVersion(mod.getProcessedVersion());
     }
 
     static boolean hasVersion(String modId, String version) {
