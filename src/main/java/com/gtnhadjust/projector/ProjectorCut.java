@@ -415,9 +415,16 @@ public final class ProjectorCut {
                 if (!hatch(entry)) permission(player, stack, world(source), position(source, entry), true);
                 permission(player, stack, world(target), position(target, entry), false);
             }
+            job.setInteger("interval", moveInterval(stack));
+            NEXT_BATCH.remove(player);
             phase(job, MOVE);
             sync(player, stack, job);
         });
+    }
+
+    /** The interval controls timing only; the scanned geometry remains fixed. */
+    private static int moveInterval(ItemStack stack) {
+        return ProjectorItem.setting(stack, ProjectorItem.INTERVAL, GTNHAdjust.projectorInterval, 1200);
     }
 
     @SubscribeEvent
@@ -427,9 +434,11 @@ public final class ProjectorCut {
         if (held != null && held.getItem() instanceof ProjectorItem
             && ProjectorItem.mode(held, "cutPending")
             && !ProjectorBuild.busy(player)) enter(player, held);
-        if (player.ticksExisted % 10 != 0) return;
         guard(player, () -> {
             NBTTagCompound job = job(player);
+            boolean moving = job.getInteger("phase") == MOVE;
+            if (moving ? player.ticksExisted < NEXT_BATCH.getOrDefault(player, 0) : player.ticksExisted % 10 != 0)
+                return;
             ItemStack stack = tool(player, job);
             if (held != null && held.getItem() instanceof ProjectorItem
                 && held != stack
@@ -454,14 +463,17 @@ public final class ProjectorCut {
             }
             sync(player, stack, job);
             int phase = job.getInteger("phase");
-            if (phase == MOVE && player.ticksExisted < NEXT_BATCH.getOrDefault(player, 0)) return;
             if (phase != SCAN && phase != MARKING
                 && phase != MOVE
                 && phase != CANCEL
                 && phase != FINISH
                 && phase != CANCEL_FINISH || !available(job)) return;
             try {
-                if (phase == MOVE) NEXT_BATCH.put(player, player.ticksExisted + GTNHAdjust.projectorInterval);
+                if (phase == MOVE) {
+                    int interval = stack != null ? moveInterval(stack)
+                        : job.hasKey("interval") ? job.getInteger("interval") : GTNHAdjust.projectorInterval;
+                    NEXT_BATCH.put(player, player.ticksExisted + interval);
+                }
                 advance(player, stack, job);
             } catch (RuntimeException conflict) {
                 if (journal == null) throw new IllegalStateException("Could not persist the relocation", conflict);
@@ -554,10 +566,12 @@ public final class ProjectorCut {
         }
         recoverBatch(job, entries(job), world(source), world(target));
         job.setInteger("phase", MOVE);
+        job.setInteger("interval", moveInterval(stack));
         verify(job);
         job.removeTag("error");
         journal().setTag(key(player), job);
         save();
+        NEXT_BATCH.remove(player);
         ProjectorItem.data(stack)
             .setString("cutToken", job.getString("token"));
         sync(player, stack, job);
