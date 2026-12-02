@@ -61,7 +61,8 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         if (terminalDependencies()
             && (hasVersion("sciencenotleisure", GTNL_VERSION)
-                || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.933.1+43512b72"))
+                || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.933.1+43512b72")
+                || hasVersion("sciencenotleisure", "0.2.7-dev.dev-290.935.1+82e9a42c"))
             && FeatureConfig.enabled("terminalNeiCraftShortcut", true)) {
             mixins.add("terminal.GtnlWirelessCraftSlotMixin");
         }
