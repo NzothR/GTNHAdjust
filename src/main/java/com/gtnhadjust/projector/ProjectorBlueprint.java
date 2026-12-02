@@ -29,13 +29,17 @@ import com.gtnewhorizon.structurelib.structure.IStructureElement.BlocksToPlace;
 import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.IStructureElementNoPlacement;
 import com.gtnewhorizon.structurelib.structure.StructureUtility;
+import com.science.gtnl.common.machine.hatch.CustomFluidHatch;
 
+import cpw.mods.fml.common.Loader;
+import gregtech.api.enums.MetaTileEntityIDs;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.common.blocks.ItemMachines;
 import gregtech.common.tileentities.machines.IDualInputHatch;
+import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase;
 
 public final class ProjectorBlueprint {
 
@@ -451,8 +455,7 @@ public final class ProjectorBlueprint {
                 if (accepted != null && accepted.matches(tile)) return true;
 
                 // Checking a hatch may add it to a single-slot list. Keep a successful result for this plan.
-                if (!cell.element()
-                    .check(probe, world, p.posX, p.posY, p.posZ)) return false;
+                if (!checkInstalledHatch(cell, world, tile)) return false;
                 acceptedHatches.put(p, new InstalledHatch(tile));
                 return true;
             }
@@ -461,6 +464,20 @@ public final class ProjectorBlueprint {
             .couldBeValid(probe, world, p.posX, p.posY, p.posZ, trigger)
             && cell.element()
                 .check(probe, world, p.posX, p.posY, p.posZ);
+    }
+
+    /** Steam adders reject already populated input lists, even while validating an existing block. */
+    private boolean checkInstalledHatch(Cell cell, World world, IGregTechTileEntity tile) {
+        Object context = probe;
+        if (probe instanceof MTESteamMultiBlockBase<?>steam
+            && (tile.getMetaTileID() == MetaTileEntityIDs.Hatch_Input_Steam.ID
+                || (Loader.isModLoaded("sciencenotleisure") && tile.getMetaTileEntity() instanceof CustomFluidHatch))) {
+            // Validate this slot with the same controller type and empty registration lists.
+            context = steam.newMetaEntity(null);
+        }
+        ChunkCoordinates p = cell.offset();
+        return cell.element()
+            .check(context, world, p.posX, p.posY, p.posZ);
     }
 
     /** Captures only pieces that the controller itself accepted after rebuilding its hatch lists. */
@@ -489,9 +506,11 @@ public final class ProjectorBlueprint {
     /** Cut uses channels to select geometry and validates installed blocks independently of build material choices. */
     boolean acceptsCut(Cell cell, World world, ItemStack trigger, ExtendedFacing facing) {
         ChunkCoordinates p = cell.offset();
-        return cell.element() == null ? accepts(cell, world, trigger, facing)
-            : cell.element()
-                .check(probe, world, p.posX, p.posY, p.posZ);
+        if (cell.element() == null) return accepts(cell, world, trigger, facing);
+        if (world.getTileEntity(p.posX, p.posY, p.posZ) instanceof IGregTechTileEntity tile
+            && isHatch(tile.getMetaTileEntity())) return checkInstalledHatch(cell, world, tile);
+        return cell.element()
+            .check(probe, world, p.posX, p.posY, p.posZ);
     }
 
     public static ItemStack first(BlocksToPlace choices) {
