@@ -17,9 +17,12 @@ import com.gtnhadjust.terminal.TerminalNotifications;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
+import cpw.mods.fml.common.versioning.VersionParser;
+import cpw.mods.fml.common.versioning.VersionRange;
 
 @Mod(
     modid = "gtnhadjust",
@@ -28,6 +31,8 @@ import cpw.mods.fml.common.event.FMLServerStoppedEvent;
     acceptableRemoteVersions = "*",
     dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry")
 public class GTNHAdjust {
+
+    private static final VersionRange INTEGRATOR_GTNR_VERSIONS = VersionParser.parseRange("[0.1.62,)");
 
     @Mod.Instance("gtnhadjust")
     public static GTNHAdjust instance;
@@ -51,8 +56,8 @@ public class GTNHAdjust {
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && LateMixinsLoader.supportsGtnr()
-            && LateMixinsLoader.hasVersion("gregtech", "5.09.54.277");
+        mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && integratorGtnrSupported()
+            && hasVersion("gregtech", "5.09.54.277");
         if (mineralIntegrator) MineralIntegrator.register();
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
         patternDeduplication = LateMixinsLoader.quickTerminalEnabled()
@@ -108,10 +113,24 @@ public class GTNHAdjust {
     /** Registers recipes after the modpack has initialized its items and recipe maps. */
     @Mod.EventHandler
     public void loadComplete(FMLLoadCompleteEvent event) {
-        if (Loader.isModLoaded("Forestry") && LateMixinsLoader.hasVersion("gregtech", "5.09.54.277")
+        if (Loader.isModLoaded("Forestry") && hasVersion("gregtech", "5.09.54.277")
             && FeatureConfig.enabled("carpenterRecipes", true)) {
             CarpenterRecipes.register();
         }
         if (mineralIntegrator) MineralIntegrator.scheduleRecipes();
+    }
+
+    private static boolean integratorGtnrSupported() {
+        ModContainer mod = Loader.instance()
+            .getIndexedModList()
+            .get("gtneverreset");
+        return mod != null && INTEGRATOR_GTNR_VERSIONS.containsVersion(mod.getProcessedVersion());
+    }
+
+    private static boolean hasVersion(String modId, String version) {
+        ModContainer mod = Loader.instance()
+            .getIndexedModList()
+            .get(modId);
+        return mod != null && version.equals(mod.getVersion());
     }
 }

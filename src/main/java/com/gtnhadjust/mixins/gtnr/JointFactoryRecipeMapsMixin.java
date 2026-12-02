@@ -28,8 +28,10 @@ public abstract class JointFactoryRecipeMapsMixin {
     private void gtnhadjust$appendRecipeMaps(CallbackInfoReturnable<List<RecipeMap<?>>> cir) {
         if (gtnhadjust$recipeMaps == null) {
             var maps = new ArrayList<>(cir.getReturnValue());
-            if (LateMixinsLoader.jointFactoryAlloyMixingEnabled())
-                maps.add(GTNLRecipeMaps.SmeltingMixingFurnaceRecipes);
+            if (LateMixinsLoader.jointFactoryAlloyMixingEnabled()) {
+                RecipeMap<?> alloyMixing = GTNLRecipeMaps.SmeltingMixingFurnaceRecipes;
+                if (!maps.contains(alloyMixing)) maps.add(alloyMixing);
+            }
             if (LateMixinsLoader.jointFactoryFluidExtractionEnabled()
                 && !maps.contains(RecipeMaps.fluidExtractionRecipes)) maps.add(RecipeMaps.fluidExtractionRecipes);
             gtnhadjust$recipeMaps = Collections.unmodifiableList(maps);
