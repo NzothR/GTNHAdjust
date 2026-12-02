@@ -73,7 +73,7 @@ public final class ProjectorCut {
 
     private static final java.util.Map<EntityPlayerMP, String> SENT_GEOMETRY = new java.util.WeakHashMap<>();
     private static final java.util.Map<EntityPlayerMP, Integer> NEXT_BATCH = new java.util.WeakHashMap<>();
-    private static boolean checkingPermission;
+    private static BlockEvent permissionProbe;
     private static WorldServer session;
     private static NBTTagCompound journal;
 
@@ -1078,14 +1078,15 @@ public final class ProjectorCut {
         boolean removing) {
         int x = p.posX, y = p.posY, z = p.posZ;
         require(world.canMineBlock(player, x, y, z) && player.canPlayerEdit(x, y, z, 1, stack), p, "cut_permission");
-        checkingPermission = true;
+        BlockEvent event = removing
+            ? new BlockEvent.BreakEvent(x, y, z, world, block(world, p), world.getBlockMetadata(x, y, z), player)
+            : new BlockEvent.PlaceEvent(BlockSnapshot.getBlockSnapshot(world, x, y, z), Blocks.air, player);
+        BlockEvent previous = permissionProbe;
+        permissionProbe = event;
         try {
-            BlockEvent event = removing
-                ? new BlockEvent.BreakEvent(x, y, z, world, block(world, p), world.getBlockMetadata(x, y, z), player)
-                : new BlockEvent.PlaceEvent(BlockSnapshot.getBlockSnapshot(world, x, y, z), Blocks.air, player);
             require(!MinecraftForge.EVENT_BUS.post(event), p, "cut_permission");
         } finally {
-            checkingPermission = false;
+            permissionProbe = previous;
         }
     }
 
@@ -1106,14 +1107,15 @@ public final class ProjectorCut {
 
     @SubscribeEvent
     public void breakBlock(BlockEvent.BreakEvent event) {
-        if (!event.world.isRemote
+        // Our own permission probe tests external protection on a position this task has already reserved.
+        if (event != permissionProbe && !event.world.isRemote
             && reserved(event.world.provider.dimensionId, new ChunkCoordinates(event.x, event.y, event.z)))
             event.setCanceled(true);
     }
 
     @SubscribeEvent
     public void placeBlock(BlockEvent.PlaceEvent event) {
-        if (!event.world.isRemote
+        if (event != permissionProbe && !event.world.isRemote
             && reserved(event.world.provider.dimensionId, new ChunkCoordinates(event.x, event.y, event.z)))
             event.setCanceled(true);
     }
