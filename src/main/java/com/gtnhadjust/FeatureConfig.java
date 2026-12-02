@@ -19,7 +19,8 @@ final class FeatureConfig {
         "cropBreeder", "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
         "jointFactoryAlloyMixing", "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes",
         "jointFactoryFluidExtraction", "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray",
-        "advancedMagicSpawner", "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix" };
+        "advancedMagicSpawner", "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix",
+        "libertasLinkedHatchSettings", "libertasGtnlLinkedHatchVoltage" };
     private static Properties switches;
 
     private FeatureConfig() {}

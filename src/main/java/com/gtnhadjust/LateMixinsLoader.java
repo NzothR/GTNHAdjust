@@ -34,6 +34,13 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("libertas.WirelessControlStatusMixin");
             mixins.add("libertas.LinkedWirelessHatchStatusMixin");
         }
+        if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasLinkedHatchSettings", true)) {
+            mixins.add("libertas.LinkedWirelessHatchSettingsMixin");
+        }
+        if (loadedMods.contains("libertas") && loadedMods.contains("sciencenotleisure")
+            && FeatureConfig.enabled("libertasGtnlLinkedHatchVoltage", true)) {
+            mixins.add("libertas.GtnlLinkedWirelessVoltageMixin");
+        }
         if (thaumometerAeScanEnabled()) {
             mixins.add("thaumcraft.ThaumometerAeScanMixin");
             mixins.add("thaumcraft.ThaumcraftScannedItemsAccessor");

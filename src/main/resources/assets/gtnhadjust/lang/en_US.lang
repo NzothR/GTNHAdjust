@@ -137,3 +137,6 @@ gtnhadjust.machine.advanced_spawner.threads.row=Thread %s
 GT5U.gui.text.recipe_result.gtnhadjust.factory_missing_essentia_cell=Insert a Creative Essentia Storage Cell into the controller slot
 GT5U.gui.text.recipe_result.gtnhadjust.factory_missing_thaumcraft_research=The machine owner has not completed the required research
 gtnhadjust.projector.placement_result=The projector could not place a block at %s, %s, %s (placement result: %s).
+gtnhadjust.libertas.linked.sync=Always sync max voltage and amps
+gtnhadjust.libertas.linked.voltage=Voltage (EU or tier)
+gtnhadjust.libertas.linked.amperage=Amperage (A)
