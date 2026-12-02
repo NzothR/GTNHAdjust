@@ -628,7 +628,13 @@ public final class ProjectorBuild {
 
     private static void fail(EntityPlayerMP player, RuntimeException error) {
         GTNHAdjust.LOG.warn("Projector operation interrupted", error);
-        message(player, "paused");
+        LAST_BATCH.put(player, (long) player.ticksExisted);
+        String detail = error.getMessage();
+        player.addChatMessage(
+            new ChatComponentTranslation(
+                "gtnhadjust.projector.operation_error",
+                detail == null || detail.isEmpty() ? error.getClass()
+                    .getSimpleName() : detail));
     }
 
     private static final class Job {
@@ -766,7 +772,11 @@ public final class ProjectorBuild {
             World world = player.worldObj;
             if (world
                 .getTileEntity(controller.posX, controller.posY, controller.posZ) instanceof IGregTechTileEntity tile
-                && tile.isActive()) return;
+                && tile.isActive()) {
+                message(player, "active");
+                missing = true;
+                return;
+            }
             List<Integer> solids = new ArrayList<>(), fluids = new ArrayList<>();
             int level = Integer.MIN_VALUE;
             for (int i = cursor; i < cells.size(); i = finished.nextClearBit(i + 1)) {
@@ -830,7 +840,10 @@ public final class ProjectorBuild {
                 PlaceResult result = creative ? placeCreative(player, env, cell, group) : place(player, env, cell);
                 if (result != PlaceResult.ACCEPT && result != PlaceResult.ACCEPT_STOP
                     && (result != PlaceResult.SKIP || !accepts(cell, world))) {
-                    checkMissing(player, env, cell);
+                    if (!checkMissing(player, env, cell)) {
+                        positionFailure(player, cell.offset(), "placement_rejected");
+                        missing = true;
+                    }
                     break;
                 }
                 if (group != null && !group.accepts(world)) {
@@ -848,7 +861,7 @@ public final class ProjectorBuild {
                 machine.checkStructure(true, machine.getBaseMetaTileEntity());
         }
 
-        private void checkMissing(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {
+        private boolean checkMissing(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {
             ChunkCoordinates p = cell.offset();
             var choices = blueprint.choices(cell, player.worldObj, trigger, env);
             Fluid fluid = cell.element() == null ? null
@@ -863,24 +876,25 @@ public final class ProjectorBuild {
                     cell.environment(env));
             Object material;
             if (fluid != null) {
-                if (ProjectorFluids.take(player, new FluidStack(fluid, 1000), true)) return;
+                if (ProjectorFluids.take(player, new FluidStack(fluid, 1000), true)) return false;
                 material = fluid;
             } else {
-                if (choices == null || choices.getPredicate() == null) return;
+                if (choices == null || choices.getPredicate() == null) return false;
                 IItemSource source = cell.element() == null ? IItemSource.fromPlayer(player) : env.getSource();
                 ItemStack allocation = shared.containsKey(cell) ? shared.get(cell).item : reserved.get(cell);
                 if (source.takeOne(
                     item -> choices.getPredicate()
                         .test(item) && (allocation == null || same(item, allocation)),
-                    true) != null) return;
+                    true) != null) return false;
                 material = missingMaterial(
                     this,
                     cell,
                     allocation == null ? choices.getStacks() : java.util.Collections.singletonList(allocation));
             }
+            if (material == null) return false;
             missing = true;
-            if (material != null) ProjectorRegistration.sendMissing(player, material, 1);
-            else message(player, "paused");
+            ProjectorRegistration.sendMissing(player, material, 1);
+            return true;
         }
 
         boolean canReplaceTier(Cell cell, EntityPlayerMP player, AutoPlaceEnvironment env) {

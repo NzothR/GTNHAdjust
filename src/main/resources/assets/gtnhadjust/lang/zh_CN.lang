@@ -102,3 +102,5 @@ gtnhadjust.projector.cut_entity=该位置有实体挡住：%s
 gtnhadjust.projector.cut_permission=没有编辑该位置的权限：%s
 gtnhadjust.projector.cut_resume_source=上一次搬迁仍可恢复，请潜行右键源主机 %1$s（维度 %2$d）。
 gtnhadjust.projector.cut_resumed=源端和目标端核对成功，继续上一次搬迁。
+gtnhadjust.projector.operation_error=投影仪施工中断：%s。详情见服务端日志。
+gtnhadjust.projector.placement_rejected=结构规则拒绝在 %s, %s, %s 放置方块。

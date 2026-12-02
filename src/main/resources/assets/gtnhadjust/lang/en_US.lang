@@ -102,3 +102,5 @@ gtnhadjust.projector.cut_entity=An entity is blocking this position: %s
 gtnhadjust.projector.cut_permission=No permission to edit this position: %s
 gtnhadjust.projector.cut_resume_source=Previous relocation can be resumed. Sneak-right-click the source controller at %1$s (dimension %2$d).
 gtnhadjust.projector.cut_resumed=Source and destination verified. Resuming the previous relocation.
+gtnhadjust.projector.operation_error=Projector operation interrupted: %s. See the server log for details.
+gtnhadjust.projector.placement_rejected=The structure rejected placement at %s, %s, %s.

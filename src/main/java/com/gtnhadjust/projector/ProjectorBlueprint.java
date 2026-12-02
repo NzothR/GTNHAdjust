@@ -35,6 +35,7 @@ import cpw.mods.fml.common.Loader;
 import gregtech.api.enums.MetaTileEntityIDs;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.common.blocks.ItemMachines;
@@ -469,15 +470,38 @@ public final class ProjectorBlueprint {
     /** Steam adders reject already populated input lists, even while validating an existing block. */
     private boolean checkInstalledHatch(Cell cell, World world, IGregTechTileEntity tile) {
         Object context = probe;
-        if (probe instanceof MTESteamMultiBlockBase<?>steam
+        if (probe instanceof MTESteamMultiBlockBase<?>
             && (tile.getMetaTileID() == MetaTileEntityIDs.Hatch_Input_Steam.ID
                 || (Loader.isModLoaded("sciencenotleisure") && tile.getMetaTileEntity() instanceof CustomFluidHatch))) {
-            // Validate this slot with the same controller type and empty registration lists.
-            context = steam.newMetaEntity(null);
+            // GT's steam adder reads the controller ID and coordinates to set the hatch's crafting icon.
+            // The temporary controller has a base but is never installed in the world.
+            BaseMetaTileEntity base = new BaseMetaTileEntity();
+            int[] offset = new int[3];
+            cell.facing.getWorldOffset(cell.piece.local, offset);
+            ChunkCoordinates p = cell.offset();
+            base.xCoord = p.posX - offset[0];
+            base.yCoord = p.posY - offset[1];
+            base.zCoord = p.posZ - offset[2];
+            base.setWorldObj(world);
+            base.setInitialValuesAsNBT(null, (short) controller.getItemDamage());
+            context = base.getMetaTileEntity();
         }
         ChunkCoordinates p = cell.offset();
-        return cell.element()
-            .check(context, world, p.posX, p.posY, p.posZ);
+        try {
+            return cell.element()
+                .check(context, world, p.posX, p.posY, p.posZ);
+        } catch (RuntimeException error) {
+            throw new IllegalStateException(
+                p.posX + ", "
+                    + p.posY
+                    + ", "
+                    + p.posZ
+                    + " ("
+                    + error.getClass()
+                        .getSimpleName()
+                    + ")",
+                error);
+        }
     }
 
     /** Captures only pieces that the controller itself accepted after rebuilding its hatch lists. */
