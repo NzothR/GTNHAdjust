@@ -13,7 +13,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import neuvillette.libertas.items.ItemWirelessConfigurationCard;
 
-final class WirelessCardOverlay {
+public final class WirelessCardOverlay {
 
     static void register() {
         MinecraftForge.EVENT_BUS.register(new WirelessCardOverlay());
