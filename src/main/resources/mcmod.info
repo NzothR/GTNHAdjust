@@ -3,6 +3,7 @@
   "modList": [{
     "modid": "${modId}",
     "name": "${modName}",
+    "description": "Contains code from GT-Not-Leisure. Project authors include HFstudio, LineBroke and other contributors.",
     "version": "${modVersion}",
     "mcversion": "${minecraftVersion}"
   }]

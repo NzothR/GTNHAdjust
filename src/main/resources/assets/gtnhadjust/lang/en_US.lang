@@ -178,3 +178,5 @@ gtnhadjust.libertas.card.mode.2=Wireless network display: Nodes only
 item.gtnhadjust.machine_upgrade_cover.batch=Allows short recipes to run in batches
 gtnhadjust.libertas.buffer.stored=Buffer: %,d / %,d EU
 gtnhadjust.libertas.buffer.backup=On buffer: %,d / %,d EU
+gtnhadjust.machine.extreme_greenhouse=Extreme Greenhouse
+gtnhadjust.machine.extreme_greenhouse.seed_types=Seed types: %s / %s

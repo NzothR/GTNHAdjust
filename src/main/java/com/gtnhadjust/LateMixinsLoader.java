@@ -25,10 +25,22 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && FeatureConfig.enabled("singleblockUpgradeCovers", true);
     }
 
+    /** Enables the structure accessor and controller together. */
+    static boolean extremeGreenhouseEnabled() {
+        return FeatureConfig.enabled("extremeGreenhouse", true) && GTNHAdjust.integratorGtnrSupported()
+            && GTNHAdjust.hasVersion("gregtech", "5.09.54.277")
+            && Loader.isModLoaded("sciencenotleisure")
+            && Loader.isModLoaded("cropsnh")
+            && Loader.isModLoaded("kubatech");
+    }
+
     /** Selects the common hooks and physical-client hooks before their targets load. */
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
+        if (extremeGreenhouseEnabled()) {
+            mixins.add("gregtech.IndustrialGreenhouseStructureAccessor");
+        }
         if (loadedMods.contains("gregtech") && FeatureConfig.enabled("advancedAssemblyLineHatchVoltage", true)) {
             mixins.add("gregtech.AdvancedAssemblyLineVoltageMixin");
         }

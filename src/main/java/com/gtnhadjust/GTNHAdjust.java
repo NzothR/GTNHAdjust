@@ -11,6 +11,7 @@ import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.cover.MachineUpgradeCovers;
 import com.gtnhadjust.libertas.WirelessCardDisplay;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
+import com.gtnhadjust.machine.greenhouse.ExtremeGreenhouse;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.solararray.SolarEnergyArray;
 import com.gtnhadjust.machine.windturbine.WindTurbine;
@@ -37,7 +38,7 @@ import cpw.mods.fml.common.versioning.VersionRange;
     name = "GTNH Adjust",
     version = Tags.VERSION,
     acceptableRemoteVersions = "*",
-    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas")
+    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas;after:kubatech")
 public class GTNHAdjust {
 
     private static final VersionRange INTEGRATOR_GTNR_VERSIONS = VersionParser.parseRange("[0.1.62,)");
@@ -60,6 +61,7 @@ public class GTNHAdjust {
 
     private boolean mineralIntegrator;
     private boolean advancedSpawner;
+    private boolean extremeGreenhouse;
     private boolean riftBracelet;
     private WindTurbine windTurbine;
     private SolarEnergyArray solarEnergyArray;
@@ -81,6 +83,8 @@ public class GTNHAdjust {
             && Loader.isModLoaded("EnderIO")
             && Loader.isModLoaded("libertas");
         if (advancedSpawner) AdvancedSpawner.register();
+        extremeGreenhouse = LateMixinsLoader.extremeGreenhouseEnabled();
+        if (extremeGreenhouse) ExtremeGreenhouse.register();
         if (hasVersion("gregtech", "5.09.54.277")) {
             if (Loader.isModLoaded("IC2") && Loader.isModLoaded("dreamcraft")
                 && FeatureConfig.enabled("windTurbine", true)) windTurbine = new WindTurbine();
@@ -160,17 +164,18 @@ public class GTNHAdjust {
             && FeatureConfig.enabled("tstNetherInterfaceRecipe", true)) {
             NetherInterfaceRecipe.register();
         }
+        if (extremeGreenhouse) ExtremeGreenhouse.registerRecipe();
         if (mineralIntegrator) MineralIntegrator.scheduleRecipes();
     }
 
-    private static boolean integratorGtnrSupported() {
+    static boolean integratorGtnrSupported() {
         ModContainer mod = Loader.instance()
             .getIndexedModList()
             .get("gtneverreset");
         return mod != null && INTEGRATOR_GTNR_VERSIONS.containsVersion(mod.getProcessedVersion());
     }
 
-    private static boolean hasVersion(String modId, String version) {
+    static boolean hasVersion(String modId, String version) {
         ModContainer mod = Loader.instance()
             .getIndexedModList()
             .get(modId);

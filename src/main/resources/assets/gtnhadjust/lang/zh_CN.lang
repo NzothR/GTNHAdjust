@@ -178,3 +178,5 @@ gtnhadjust.libertas.card.mode.2=无线电网显示: 显示节点
 item.gtnhadjust.machine_upgrade_cover.batch=允许短配方批处理
 gtnhadjust.libertas.buffer.stored=缓存：%,d / %,d EU
 gtnhadjust.libertas.buffer.backup=缓存供电：%,d / %,d EU
+gtnhadjust.machine.extreme_greenhouse=极限温室
+gtnhadjust.machine.extreme_greenhouse.seed_types=种子种类：%s / %s

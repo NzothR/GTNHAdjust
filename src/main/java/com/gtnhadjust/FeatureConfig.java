@@ -22,7 +22,7 @@ final class FeatureConfig {
         "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix", "libertasLinkedHatchSettings",
         "libertasLinkedHatchBuffer", "libertasWirelessCardDisplay", "libertasGtnlLinkedHatchVoltage",
         "questSearchMissingEntryFix", "singleblockUpgradeCovers", "advancedAssemblyLineHatchVoltage",
-        "tstNetherInterfaceRecipe" };
+        "tstNetherInterfaceRecipe", "extremeGreenhouse" };
     private static Properties switches;
 
     private FeatureConfig() {}
