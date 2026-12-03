@@ -37,7 +37,6 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.science.gtnl.api.IGreenHouse;
 import com.science.gtnl.common.greenhouse.GreenHouseModes;
-import com.science.gtnl.common.greenhouse.GreenHouseRecipeInfo;
 import com.science.gtnl.utils.enums.GTNLItemList;
 import com.science.gtnl.utils.machine.greenHouseManager.GreenHouseMode;
 import com.science.gtnl.utils.machine.greenHouseManager.GreenHouseStoredCrop;
@@ -444,8 +443,8 @@ public final class ExtremeGreenhouse extends GTNRMultiBlockBase<ExtremeGreenhous
     }
 
     @Override
-    public String generateCurrentRecipeInfoString() {
-        return GreenHouseRecipeInfo.describe(mProgresstime, mMaxProgresstime, mOutputItems, guiDropTracker.entrySet());
+    public boolean showRecipeTextInGUI() {
+        return false;
     }
 
     @Override

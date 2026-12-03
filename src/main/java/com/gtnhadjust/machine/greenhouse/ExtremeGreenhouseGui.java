@@ -6,17 +6,20 @@ import static gregtech.api.metatileentity.BaseTileEntity.TOOLTIP_DELAY;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
@@ -24,6 +27,7 @@ import com.cleanroommc.modularui.api.widget.Interactable;
 import com.cleanroommc.modularui.drawable.DynamicDrawable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.factory.PosGuiData;
+import com.cleanroommc.modularui.network.NetworkUtils;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.RichTooltip;
 import com.cleanroommc.modularui.screen.UISettings;
@@ -42,7 +46,6 @@ import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizon.cropsnh.utility.CropsNHUtils;
-import com.gtnewhorizon.cropsnh.utility.IFDropTable;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.options.CompactOptions;
 import com.science.gtnl.common.gui.modularui.GreenHouseModularContainer;
@@ -50,7 +53,9 @@ import com.science.gtnl.utils.ColorUtils;
 import com.science.gtnl.utils.machine.greenHouseManager.GreenHouseStoredCrop;
 import com.science.gtnl.utils.machine.greenHouseManager.GreenHouseViewMode;
 import com.xyp.gtneverreset.common.gui.modularui.multiblock.GTNRMultiBlockBaseGui;
+import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadTask;
 
+import cpw.mods.fml.common.network.ByteBufUtils;
 import gregtech.api.modularui2.GTGuiTextures;
 import gregtech.api.modularui2.GTWidgetThemes;
 import gregtech.common.modularui2.widget.SlotLikeButtonWidget;
@@ -62,15 +67,17 @@ public class ExtremeGreenhouseGui extends GTNRMultiBlockBaseGui<ExtremeGreenhous
     private static final String CROP_SLOT_WIDGET_SYNC_KEY = "edenGardenCropSlotWidget";
     private static final String MAX_SEED_TYPES_SYNC_KEY = "extremeGreenhouseMaxSeedTypes";
     private static final String USED_SEED_COUNT_SYNC_KEY = "edenGardenUsedSeedCount";
-    private static final String DROP_TRACKER_SYNC_KEY = "edenGardenDropTracker";
     private static final String CROP_SLOT_CLICK_SYNC_KEY = "edenGardenCropSlotClick";
     private static final String BLOCK_SLOT_CLICK_SYNC_KEY = "edenGardenBlockSlotClick";
     private static final int CROP_INSERTION_CLICK_FLAG = 1 << 30;
     private static final int BLOCK_INSERTION_CLICK_FLAG = 1 << 29;
     private static final CompactOptions COUNT_FORMAT = new CompactOptions().setDecimalPlaces(0)
         .disableExponentialFormatting();
-    private static final int TERMINAL_WIDTH = 190;
-    private static final int TERMINAL_HEIGHT = 94;
+    private static final String THREAD_TEXT = "gtnhadjust.machine.extreme_greenhouse.threads.";
+    private static final int ROWS_PER_PAGE = 6;
+    private static final int[] COLUMN_WIDTHS = { 47, 110, 75, 65, 43 };
+    private static final int TERMINAL_WIDTH = 355;
+    private static final int TERMINAL_HEIGHT = 116;
     private static final int TERMINAL_TEXT_WIDTH = TERMINAL_WIDTH - 4;
     private static final int TERMINAL_TEXT_HEIGHT = TERMINAL_HEIGHT - 8;
     private static final int INVENTORY_WIDTH = 162;
@@ -80,6 +87,7 @@ public class ExtremeGreenhouseGui extends GTNRMultiBlockBaseGui<ExtremeGreenhous
     private static final int VIEW_BUTTON_WIDTH = 54;
     private static final int VIEW_BUTTON_HEIGHT = 18;
 
+    private int threadPage;
     private DynamicSyncHandler cropInventoryWidgetSyncer;
     private GenericListSyncHandler<CropSlot> cropSlotSyncer;
     private IntSyncValue usedSeedCountSyncer;
@@ -108,17 +116,8 @@ public class ExtremeGreenhouseGui extends GTNRMultiBlockBaseGui<ExtremeGreenhous
     @Override
     protected void registerSyncValues(PanelSyncManager syncManager) {
         mainSyncManager = syncManager;
-        syncManager.syncValue(
-            DROP_TRACKER_SYNC_KEY,
-            GenericListSyncHandler.<DropEntry>builder()
-                .getter(this::createDropEntries)
-                .setter(this::setClientDropEntries)
-                .serializer(DropEntry::write)
-                .deserializer(DropEntry::read)
-                .equals(ExtremeGreenhouseGui::areDropEntriesEqual)
-                .immutableCopy()
-                .build());
         super.registerSyncValues(syncManager);
+        registerThreadSync(syncManager);
 
         IntSyncValue viewModeSyncer = new IntSyncValue(
             () -> multiblock.getGreenHouseViewMode()
@@ -206,8 +205,193 @@ public class ExtremeGreenhouseGui extends GTNRMultiBlockBaseGui<ExtremeGreenhous
     }
 
     @Override
-    protected ListWidget<IWidget, ?> createTerminalTextWidget(PanelSyncManager syncManager, ModularPanel parent) {
-        return super.createTerminalTextWidget(syncManager, parent).child(createProgressTextWidget(syncManager));
+    protected int getBasePanelWidth() {
+        return getTerminalRowWidth() + 8;
+    }
+
+    @Override
+    protected int getTerminalRowWidth() {
+        return TERMINAL_WIDTH;
+    }
+
+    /** Registers only the visible thread page and suppresses GTNR’s full output stack sync. */
+    private void registerThreadSync(PanelSyncManager sync) {
+        // GTNR's default handlers collect every task's full output stacks. This panel only needs counters.
+        sync.syncValue(
+            "itemOutput",
+            new GenericListSyncHandler<ItemStack>(
+                Collections::emptyList,
+                ignored -> {},
+                NetworkUtils::readItemStack,
+                NetworkUtils::writeItemStack,
+                ItemStack::areItemStacksEqual,
+                ItemStack::copy));
+        sync.syncValue(
+            "fluidOutput",
+            new GenericListSyncHandler<FluidStack>(
+                Collections::emptyList,
+                ignored -> {},
+                NetworkUtils::readFluidStack,
+                NetworkUtils::writeFluidStack,
+                FluidStack::equals,
+                FluidStack::copy));
+        sync.syncValue(
+            "greenhouseThreadPage",
+            new IntSyncValue(() -> threadPage, value -> threadPage = Math.max(0, value)).allowC2S());
+        sync.syncValue("greenhouseThreadPageCount", new IntSyncValue(this::pageCount));
+        sync.syncValue(
+            "greenhouseThreads",
+            new GenericListSyncHandler<ThreadRow>(
+                this::threadPage,
+                null,
+                buffer -> new ThreadRow(
+                    buffer.readInt(),
+                    ByteBufUtils.readUTF8String(buffer),
+                    buffer.readInt(),
+                    buffer.readInt(),
+                    buffer.readLong(),
+                    buffer.readInt()),
+                (buffer, row) -> {
+                    buffer.writeInt(row.thread());
+                    ByteBufUtils.writeUTF8String(buffer, row.seed());
+                    buffer.writeInt(row.remaining());
+                    buffer.writeInt(row.duration());
+                    buffer.writeLong(row.eut());
+                    buffer.writeInt(row.parallels());
+                },
+                ThreadRow::equals,
+                row -> row));
+    }
+
+    private int pageCount() {
+        int size = multiblock.getRecipeThreadTasks()
+            .size();
+        return Math.max(1, (int) ((size + ROWS_PER_PAGE - 1L) / ROWS_PER_PAGE));
+    }
+
+    private List<ThreadRow> threadPage() {
+        List<RecipeThreadTask> tasks = multiblock.getRecipeThreadTasks();
+        int current = Math.min(threadPage, Math.max(0, (tasks.size() - 1) / ROWS_PER_PAGE));
+        return tasks.stream()
+            .sorted(Comparator.comparingInt(RecipeThreadTask::getThread))
+            .skip((long) current * ROWS_PER_PAGE)
+            .limit(ROWS_PER_PAGE)
+            .map(
+                task -> new ThreadRow(
+                    task.getThread(),
+                    seedName(task.getStation()),
+                    task.getDuration() - task.getProgress(),
+                    task.getDuration(),
+                    task.getEUt(),
+                    task.getParallels()))
+            .collect(Collectors.toList());
+    }
+
+    @Override
+    protected ListWidget<IWidget, ?> createTerminalTextWidget(PanelSyncManager sync, ModularPanel parent) {
+        IntSyncValue pageValue = sync.findSyncHandler("greenhouseThreadPage", IntSyncValue.class);
+        IntSyncValue pageCount = sync.findSyncHandler("greenhouseThreadPageCount", IntSyncValue.class);
+        @SuppressWarnings("unchecked")
+        GenericListSyncHandler<ThreadRow> rows = sync
+            .findSyncHandler("greenhouseThreads", GenericListSyncHandler.class);
+        var terminal = super.createTerminalTextWidget(sync, parent);
+        terminal.child(
+            Flow.row()
+                .fullWidth()
+                .height(14)
+                .child(pageButton("<", -1, pageValue, pageCount))
+                .child(
+                    IKey.dynamic(
+                        () -> StatCollector.translateToLocalFormatted(
+                            THREAD_TEXT + "page",
+                            currentPage(pageValue, pageCount) + 1,
+                            Math.max(1, pageCount.getIntValue())))
+                        .asWidget()
+                        .textAlign(Alignment.Center)
+                        .size(63, 14))
+                .child(pageButton(">", 1, pageValue, pageCount)));
+        Flow header = Flow.row()
+            .fullWidth()
+            .height(13);
+        String[] columns = { "number", "seed", "time", "power", "parallel" };
+        for (int column = 0; column < columns.length; column++) {
+            String label = THREAD_TEXT + columns[column];
+            header.child(cell(() -> StatCollector.translateToLocal(label), column));
+        }
+        terminal.child(header);
+        for (int i = 0; i < ROWS_PER_PAGE; i++) {
+            int index = i;
+            Flow line = Flow.row()
+                .fullWidth()
+                .height(12)
+                .setEnabledIf(
+                    widget -> rows.getValue() != null && index < rows.getValue()
+                        .size());
+            for (int column = 0; column < columns.length; column++) {
+                int field = column;
+                line.child(cell(() -> {
+                    List<ThreadRow> values = rows.getValue();
+                    return values == null || index >= values.size() ? ""
+                        : values.get(index)
+                            .label(field);
+                }, column));
+            }
+            terminal.child(line);
+        }
+        return terminal;
+    }
+
+    private static int currentPage(IntSyncValue page, IntSyncValue count) {
+        return Math.min(page.getIntValue(), Math.max(0, count.getIntValue() - 1));
+    }
+
+    private static IWidget pageButton(String text, int direction, IntSyncValue page, IntSyncValue count) {
+        return new ButtonWidget<>().size(16, 14)
+            .overlay(IKey.str(text))
+            .onMousePressed(button -> {
+                int current = currentPage(page, count);
+                int next = current + direction;
+                if (next >= 0 && next < count.getIntValue()) page.setIntValue(next, true, true);
+                return true;
+            });
+    }
+
+    private static IWidget cell(Supplier<String> text, int column) {
+        return IKey.dynamic(text)
+            .asWidget()
+            .textAlign(Alignment.CenterLeft)
+            .maxWidth(COLUMN_WIDTHS[column] - 2)
+            .size(COLUMN_WIDTHS[column], 12);
+    }
+
+    private static String seconds(int ticks) {
+        int hundredths = (ticks % 20) * 5;
+        if (hundredths == 0) return ticks / 20 + "s";
+        if (hundredths % 10 == 0) return ticks / 20 + "." + hundredths / 10 + "s";
+        return ticks / 20 + "." + hundredths + "s";
+    }
+
+    /** The saved station is the crop index; setup threads have no crop. */
+    private String seedName(int station) {
+        var crops = multiblock.getStoredCrops();
+        return station >= 0 && station < crops.size() ? crops.get(station)
+            .getSeedStack()
+            .getDisplayName() : "—";
+    }
+
+    @Desugar
+    private record ThreadRow(int thread, String seed, int remaining, int duration, long eut, int parallels) {
+
+        private String label(int column) {
+            return switch (column) {
+                case 0 -> StatCollector.translateToLocalFormatted(THREAD_TEXT + "row", thread);
+                case 1 -> seed;
+                case 2 -> seconds(remaining) + "/" + seconds(duration);
+                case 3 -> eut + " EU/t";
+                case 4 -> parallels + "x";
+                default -> "";
+            };
+        }
     }
 
     private Flow createMachineModeRow(PanelSyncManager syncManager) {
@@ -646,20 +830,6 @@ public class ExtremeGreenhouseGui extends GTNRMultiBlockBaseGui<ExtremeGreenhous
             .sum();
     }
 
-    private IWidget createProgressTextWidget(PanelSyncManager syncManager) {
-        IntSyncValue progressTimeSyncer = syncManager.findSyncHandler("progressTime", IntSyncValue.class);
-        return IKey.dynamic(multiblock::generateCurrentRecipeInfoString)
-            .asWidget()
-            .fullWidth()
-            .marginBottom(2)
-            .setEnabledIf(
-                widget -> progressTimeSyncer.getIntValue() > 0
-                    && ((GenericListSyncHandler<?>) syncManager.getSyncHandlerFromMapKey("itemOutput:0")).getValue()
-                        .isEmpty()
-                    && ((GenericListSyncHandler<?>) syncManager.getSyncHandlerFromMapKey("fluidOutput:0")).getValue()
-                        .isEmpty());
-    }
-
     private void writeCropInventoryWidgetState(PacketBuffer buffer) throws IOException {
         GreenHouseViewMode viewMode = multiblock.getGreenHouseViewMode();
         List<CropSlot> cropSlots = createCropSlots();
@@ -722,32 +892,6 @@ public class ExtremeGreenhouseGui extends GTNRMultiBlockBaseGui<ExtremeGreenhous
         return slots;
     }
 
-    private List<DropEntry> createDropEntries() {
-        List<DropEntry> entries = new ArrayList<>();
-        IFDropTable tracker = multiblock.getIndustrialFarmGuiDropTracker();
-        for (Map.Entry<ItemStack, Double> drop : tracker.entrySet()) {
-            entries.add(
-                new DropEntry(
-                    drop.getKey()
-                        .copy(),
-                    drop.getValue()));
-        }
-        entries.sort(
-            Comparator.comparing(
-                entry -> entry.stack()
-                    .toString()
-                    .toLowerCase()));
-        return entries;
-    }
-
-    private void setClientDropEntries(List<DropEntry> entries) {
-        IFDropTable tracker = new IFDropTable();
-        for (DropEntry entry : entries) {
-            tracker.addDrop(entry.stack(), entry.chance());
-        }
-        multiblock.setIndustrialFarmGuiDropTracker(tracker);
-    }
-
     @SuppressWarnings("unchecked")
     private GenericListSyncHandler<CropSlot> getCropSlotSyncer(PanelSyncManager syncManager) {
         return syncManager.findSyncHandler(CROP_SLOT_LIST_SYNC_KEY, GenericListSyncHandler.class);
@@ -758,12 +902,6 @@ public class ExtremeGreenhouseGui extends GTNRMultiBlockBaseGui<ExtremeGreenhous
         return first.index() == second.index() && ItemStack.areItemStacksEqual(first.seedStack(), second.seedStack())
             && ItemStack.areItemStacksEqual(first.blockUnderStack(), second.blockUnderStack())
             && first.needsBlockUnder() == second.needsBlockUnder();
-    }
-
-    private static boolean areDropEntriesEqual(DropEntry first, DropEntry second) {
-        if (first == null || second == null) return first == second;
-        return Double.compare(first.chance(), second.chance()) == 0
-            && ItemStack.areItemStacksEqual(first.stack(), second.stack());
     }
 
     @Desugar
@@ -791,16 +929,4 @@ public class ExtremeGreenhouseGui extends GTNRMultiBlockBaseGui<ExtremeGreenhous
         }
     }
 
-    @Desugar
-    public record DropEntry(ItemStack stack, double chance) {
-
-        public static void write(PacketBuffer buffer, DropEntry entry) throws IOException {
-            buffer.writeItemStackToBuffer(entry.stack());
-            buffer.writeDouble(entry.chance());
-        }
-
-        public static DropEntry read(PacketBuffer buffer) throws IOException {
-            return new DropEntry(buffer.readItemStackFromBuffer(), buffer.readDouble());
-        }
-    }
 }

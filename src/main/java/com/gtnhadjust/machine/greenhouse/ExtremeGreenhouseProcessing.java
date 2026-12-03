@@ -32,7 +32,6 @@ final class ExtremeGreenhouseProcessing extends RecipeThreadProcessingLogic {
     private int simultaneous;
     private int[] fluidDebits;
     private IFDropTable plannedRemainder;
-    private IFDropTable plannedGuiDrops;
     private MineralThreadScheduler.Choice plannedChoice;
 
     ExtremeGreenhouseProcessing(ExtremeGreenhouse greenhouse) {
@@ -169,15 +168,12 @@ final class ExtremeGreenhouseProcessing extends RecipeThreadProcessingLogic {
         if (cycles < parallels) return IGreenHouse.NOT_ENOUGH_WATER;
 
         IFDropTable next;
-        IFDropTable current;
         ItemStack[] outputs;
         while (true) {
-            current = new IFDropTable();
-            drops.addTo(current, cycles * greenhouse.getGreenHouseOutputMultiplier());
             next = new IFDropTable();
             greenhouse.getIndustrialFarmDropTracker()
                 .addTo(next);
-            current.addTo(next);
+            drops.addTo(next, cycles * greenhouse.getGreenHouseOutputMultiplier());
             outputs = next.getDrops(false);
             if (canFit(outputs)) break;
             if (cycles == parallels) return CheckRecipeResultRegistry.ITEM_OUTPUT_FULL;
@@ -193,7 +189,6 @@ final class ExtremeGreenhouseProcessing extends RecipeThreadProcessingLogic {
         outputItems = outputs;
         plannedChoice = choice;
         plannedRemainder = next;
-        plannedGuiDrops = current;
         setInputItems();
         setInputFluids(fluids);
         return process();
@@ -258,12 +253,10 @@ final class ExtremeGreenhouseProcessing extends RecipeThreadProcessingLogic {
         if (success && plannedChoice != null) {
             scheduler.started(plannedChoice);
             greenhouse.setIndustrialFarmDropTracker(plannedRemainder);
-            greenhouse.setIndustrialFarmGuiDropTracker(plannedGuiDrops);
             greenhouse.markDirty();
         }
         plannedChoice = null;
         plannedRemainder = null;
-        plannedGuiDrops = null;
     }
 
     @Override
