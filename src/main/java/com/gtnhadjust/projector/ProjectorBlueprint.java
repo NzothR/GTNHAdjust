@@ -46,6 +46,7 @@ public final class ProjectorBlueprint {
 
     private static final ThreadLocal<Map<ChunkCoordinates, PieceCell>> CAPTURE = new ThreadLocal<>();
     private static final ThreadLocal<Set<ChunkCoordinates>> CHECKED = new ThreadLocal<>();
+    private static final ThreadLocal<IMetaTileEntity> HATCH_BEING_PROBED = new ThreadLocal<>();
     private static final ThreadLocal<Hint> HINT = new ThreadLocal<>();
     private static final ForgeDirection[] FACINGS = { ForgeDirection.NORTH, ForgeDirection.EAST, ForgeDirection.SOUTH,
         ForgeDirection.WEST };
@@ -467,6 +468,11 @@ public final class ProjectorBlueprint {
                 .check(probe, world, p.posX, p.posY, p.posZ);
     }
 
+    /** A positional probe may use a hatch adder, which normally changes the live hatch's casing texture. */
+    public static boolean isProbingHatch(IMetaTileEntity hatch) {
+        return HATCH_BEING_PROBED.get() == hatch;
+    }
+
     /** Steam adders reject already populated input lists, even while validating an existing block. */
     private boolean checkInstalledHatch(Cell cell, World world, IGregTechTileEntity tile) {
         Object context = probe;
@@ -487,6 +493,8 @@ public final class ProjectorBlueprint {
             context = base.getMetaTileEntity();
         }
         ChunkCoordinates p = cell.offset();
+        IMetaTileEntity previous = HATCH_BEING_PROBED.get();
+        HATCH_BEING_PROBED.set(tile.getMetaTileEntity());
         try {
             return cell.element()
                 .check(context, world, p.posX, p.posY, p.posZ);
@@ -501,6 +509,9 @@ public final class ProjectorBlueprint {
                         .getSimpleName()
                     + ")",
                 error);
+        } finally {
+            if (previous == null) HATCH_BEING_PROBED.remove();
+            else HATCH_BEING_PROBED.set(previous);
         }
     }
 
