@@ -202,7 +202,15 @@ public final class ProjectorBuild {
     }
 
     static void startPins(EntityPlayerMP player, ItemStack stack) {
-        if (JOBS.containsKey(player)) return;
+        Job current = JOBS.get(player);
+        if (current != null) {
+            if (current.stack != stack || current.existing
+                || current.dimension != player.dimension
+                || current.plans.stream()
+                    .noneMatch(plan -> plan.materialWait != null))
+                return;
+            endJob(player);
+        }
         List<Plan> plans = new ArrayList<>();
         NBTTagList pins = pins(player);
         for (int i = 0; i < pins.tagCount(); i++) {
@@ -309,10 +317,11 @@ public final class ProjectorBuild {
                     return;
                 }
             }
+            endJob(player);
             JOBS.put(player, job);
             if (ready(player, stack)) tick(player, job);
         } catch (RuntimeException error) {
-            endJob(player);
+            if (JOBS.get(player) == job) endJob(player);
             fail(player, error);
         }
     }
@@ -349,9 +358,11 @@ public final class ProjectorBuild {
         IItemSource source = source(player);
         AutoPlaceEnvironment env = environment(player, source);
         Map<GTUtility.ItemId, Integer> itemCounts = new HashMap<>();
+        IItemSource inventory = IItemSource.fromPlayer(player);
         Map<Fluid, Integer> fluidCounts = new HashMap<>();
         Map<Object, Integer> missing = new java.util.LinkedHashMap<>();
-        boolean shortfall = false;
+        // Controllers can only come from the player. Set aside their stock before allocating flexible body positions.
+        boolean shortfall = checkMaterials && !reserveControllers(player, plans, env, inventory, itemCounts, missing);
         for (Plan plan : plans) {
             for (Cell cell : plan.cells) {
                 SharedCell shared = plan.shared.get(cell);
@@ -387,6 +398,7 @@ public final class ProjectorBuild {
                             return positionFailure(player, p, "overlap");
                     }
                 } else if (!checkMaterials) continue;
+                if (cell.element() == null) continue;
                 if (fluid != null) {
                     if (!checkMaterials) continue;
                     int remaining = fluidCounts.computeIfAbsent(
@@ -401,7 +413,6 @@ public final class ProjectorBuild {
                 BlocksToPlace choices = shared == null && tierTarget != null ? BlocksToPlace.create(tierTarget)
                     : plan.blueprint.choices(cell, player.worldObj, plan.trigger, env);
                 if (choices == null) return "unsupported";
-                IItemSource cellSource = cell.element() == null ? IItemSource.fromPlayer(player) : source;
                 Iterable<ItemStack> variants = choices.getStacks();
                 if (shared != null) {
                     List<ItemStack> common = shared.commonChoices(player.worldObj, env, source, choices);
@@ -409,7 +420,7 @@ public final class ProjectorBuild {
                     variants = common;
                 } else if (variants == null || !variants.iterator()
                     .hasNext())
-                    variants = cellSource.take(choices.getPredicate(), true, Integer.MAX_VALUE)
+                    variants = source.take(choices.getPredicate(), true, Integer.MAX_VALUE)
                         .keySet();
                 boolean reserved = false;
                 for (ItemStack variant : preferHigherMufflers(variants)) {
@@ -417,7 +428,7 @@ public final class ProjectorBuild {
                     if (!checkMaterials) {
                         if (shared.item == null) shared.item = variant;
                         if (player.capabilities.isCreativeMode
-                            || cellSource.takeOne(candidate -> same(candidate, variant), true) != null) {
+                            || source.takeOne(candidate -> same(candidate, variant), true) != null) {
                             shared.item = variant;
                             break;
                         }
@@ -425,7 +436,7 @@ public final class ProjectorBuild {
                     }
                     GTUtility.ItemId key = GTUtility.ItemId.create(variant);
                     int remaining = itemCounts
-                        .computeIfAbsent(key, ignored -> count(cellSource, candidate -> same(candidate, variant)));
+                        .computeIfAbsent(key, ignored -> count(source, candidate -> same(candidate, variant)));
                     if (remaining <= 0) continue;
                     itemCounts.put(key, remaining - 1);
                     if (shared == null) plan.reserved.put(cell, variant);
@@ -443,6 +454,37 @@ public final class ProjectorBuild {
         for (var entry : missing.entrySet())
             ProjectorRegistration.sendMissing(player, entry.getKey(), entry.getValue());
         return shortfall ? "materials" : null;
+    }
+
+    private static boolean reserveControllers(EntityPlayerMP player, List<Plan> plans, AutoPlaceEnvironment env,
+        IItemSource inventory, Map<GTUtility.ItemId, Integer> itemCounts, Map<Object, Integer> missing) {
+        Map<GTUtility.ItemId, Integer> carriedCounts = new HashMap<>();
+        boolean sufficient = true;
+        for (Plan plan : plans) {
+            if (plan.pin == null) continue;
+            for (Cell cell : plan.cells) {
+                if (cell.element() != null) continue;
+                ChunkCoordinates p = cell.offset();
+                if (!player.worldObj.blockExists(p.posX, p.posY, p.posZ) || plan.accepts(cell, player.worldObj)) break;
+                ItemStack stack = ProjectorBlueprint
+                    .first(plan.blueprint.choices(cell, player.worldObj, plan.trigger, env));
+                GTUtility.ItemId key = GTUtility.ItemId.create(stack);
+                int carried = carriedCounts
+                    .computeIfAbsent(key, ignored -> count(inventory, item -> same(item, stack)));
+                if (carried <= 0) {
+                    missing.merge(key, 1, Integer::sum);
+                    sufficient = false;
+                } else {
+                    carriedCounts.put(key, carried - 1);
+                    itemCounts.compute(
+                        key,
+                        (ignored, total) -> (total == null ? count(env.getSource(), item -> same(item, stack)) : total)
+                            - 1);
+                }
+                break;
+            }
+        }
+        return sufficient;
     }
 
     private static int mufflerTier(ItemStack item) {
@@ -620,9 +662,12 @@ public final class ProjectorBuild {
         IItemSource source = source(player);
         AutoPlaceEnvironment env = environment(player, source);
         boolean pinsChanged = false;
+        boolean attempted = false;
         NBTTagList pins = pins(player);
         for (Plan plan : job.plans) {
-            if (plan.done() || plan.paused) continue;
+            if (plan.done()) continue;
+            if (plan.paused && !plan.resumeWithMaterials(player, env)) continue;
+            attempted = true;
             boolean controllerPlaced = plan.pin != null && plan.pin.getBoolean("controllerPlaced");
             int before = plan.finished.cardinality();
             if (plan.dismantle) plan.dismantle(player, env, blocks, layers);
@@ -633,6 +678,7 @@ public final class ProjectorBuild {
             else plan.build(player, env, blocks, layers, false);
             boolean advanced = plan.finished.cardinality() != before;
             plan.paused = !plan.done() && (plan.missing || !advanced);
+            if (!job.continuous) plan.materialWait = null;
             if (plan.done() || plan.paused) plan.notifyStructureUpdate();
             if (plan.paused && !plan.missing) message(player, "paused");
             if (plan.pin != null && controllerPlaced != plan.pin.getBoolean("controllerPlaced")) pinsChanged = true;
@@ -647,13 +693,14 @@ public final class ProjectorBuild {
             }
         }
         if (pinsChanged) ProjectorRegistration.syncPins(player);
-        sync(player);
+        if (attempted) sync(player);
         if (job.plans.stream()
             .allMatch(Plan::done)) {
             endJob(player);
             message(player, job.plans.get(0).dismantle ? "removed" : "complete");
         } else if (job.plans.stream()
-            .allMatch(plan -> plan.done() || plan.paused) || job.existing && !job.continuous) {
+            .allMatch(plan -> plan.done() || plan.paused && plan.materialWait == null)
+            || job.existing && !job.continuous) {
                 endJob(player);
             }
     }
@@ -769,9 +816,10 @@ public final class ProjectorBuild {
         public Map<ItemStack, Integer> take(Predicate<ItemStack> predicate, boolean simulate, int count) {
             Map<ItemStack, Integer> result = source
                 .take(item -> same(item, reserved) && predicate.test(item), simulate, count);
-            if (result.isEmpty() && simulate && !filteredAvailable)
+            if (result.isEmpty() && !filteredAvailable && !predicate.test(reserved)) {
                 filteredAvailable = !source.take(predicate, true, count)
                     .isEmpty();
+            }
             if (!simulate && !result.isEmpty()) extracted = true;
             return result;
         }
@@ -793,6 +841,8 @@ public final class ProjectorBuild {
         boolean missing;
         boolean paused;
         boolean structureUpdatePending;
+        Cell materialWait;
+        int nextMaterialCheck;
 
         Plan(ProjectorBlueprint blueprint, List<Cell> cells, ItemStack trigger, ChunkCoordinates controller,
             ExtendedFacing facing, NBTTagCompound pin, boolean dismantle) {
@@ -965,40 +1015,54 @@ public final class ProjectorBuild {
             }
         }
 
+        /** A suspended plan waits for its failed position to become placeable before retrying the batch. */
+        boolean resumeWithMaterials(EntityPlayerMP player, AutoPlaceEnvironment env) {
+            if (materialWait == null || player.ticksExisted < nextMaterialCheck) return false;
+            nextMaterialCheck = player.ticksExisted + 20;
+            ChunkCoordinates p = materialWait.offset();
+            if (!player.worldObj.blockExists(p.posX, p.posY, p.posZ)) return false;
+            SharedCell group = shared.get(materialWait);
+            boolean placed = group == null ? alreadyPlaced(materialWait, player, env) : group.accepts(player.worldObj);
+            if (!placed && missingMaterialAt(player, env, materialWait) != null) return false;
+            materialWait = null;
+            missing = false;
+            paused = false;
+            return true;
+        }
+
         private boolean checkMissing(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {
-            ChunkCoordinates p = cell.offset();
-            var choices = blueprint.choices(cell, player.worldObj, trigger, env);
-            Fluid fluid = cell.element() == null ? null
-                : HologramFluidPlacement.fluid(
-                    cell.element(),
-                    blueprint.probe(),
-                    player.worldObj,
-                    p.posX,
-                    p.posY,
-                    p.posZ,
-                    trigger,
-                    cell.environment(env));
-            Object material;
-            if (fluid != null) {
-                if (ProjectorFluids.take(player, new FluidStack(fluid, 1000), true)) return false;
-                material = fluid;
-            } else {
-                if (choices == null || choices.getPredicate() == null) return false;
-                IItemSource source = cell.element() == null ? IItemSource.fromPlayer(player) : env.getSource();
-                ItemStack allocation = shared.containsKey(cell) ? shared.get(cell).item : reserved.get(cell);
-                if (source.takeOne(
-                    item -> choices.getPredicate()
-                        .test(item) && (allocation == null || same(item, allocation)),
-                    true) != null) return false;
-                material = missingMaterial(
-                    this,
-                    cell,
-                    allocation == null ? choices.getStacks() : java.util.Collections.singletonList(allocation));
-            }
+            Object material = missingMaterialAt(player, env, cell);
             if (material == null) return false;
             missing = true;
-            ProjectorRegistration.sendMissing(player, material, 1);
+            materialWait = cell;
+            nextMaterialCheck = player.ticksExisted + 20;
+            if (material == Boolean.TRUE) message(player, "paused");
+            else ProjectorRegistration.sendMissing(player, material, 1);
             return true;
+        }
+
+        private Object missingMaterialAt(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {
+            World world = player.worldObj;
+            Fluid fluid = requiredFluid(blueprint, cell, world, trigger, env);
+            if (fluid != null) {
+                return ProjectorFluids.take(player, new FluidStack(fluid, 1000), true) ? null : fluid;
+            }
+            ItemStack replacement = replacementTarget(cell, player, env);
+            var choices = replacement == null ? blueprint.choices(cell, world, trigger, env)
+                : BlocksToPlace.create(replacement);
+            if (choices == null || choices.getPredicate() == null) return null;
+            IItemSource source = cell.element() == null ? IItemSource.fromPlayer(player) : env.getSource();
+            ItemStack allocation = shared.containsKey(cell) ? shared.get(cell).item : reserved.get(cell);
+            if (source.takeOne(
+                item -> choices.getPredicate()
+                    .test(item) && (allocation == null || same(item, allocation)),
+                true) != null) return null;
+            Object material = missingMaterial(
+                this,
+                cell,
+                allocation == null ? choices.getStacks() : java.util.Collections.singletonList(allocation));
+            // Ordinary hatches may have no item-specific message but still need to suspend and resume.
+            return material == null ? Boolean.TRUE : material;
         }
 
         boolean canReplaceTier(Cell cell, EntityPlayerMP player, AutoPlaceEnvironment env) {
@@ -1090,11 +1154,11 @@ public final class ProjectorBuild {
             IItemSource source = placement.getSource();
             Predicate<ItemStack> accepted = choices.getPredicate();
             List<ItemStack> candidates;
-            if (shared.containsKey(cell)) {
-                if (allocation == null) return null;
+            if (allocation != null) {
                 candidates = java.util.Collections.singletonList(allocation);
-            } else if (allocation == null) {
+            } else {
                 // With no preflight reservation, keep the element's normal priority between casings and hatch types.
+                if (shared.containsKey(cell)) return null;
                 if (choices.getStacks() != null) {
                     for (ItemStack item : choices.getStacks()) if (mufflerTier(item) < 0) return null;
                 }
@@ -1104,10 +1168,6 @@ public final class ProjectorBuild {
                 if (stock.isEmpty() || stock.stream()
                     .anyMatch(item -> mufflerTier(item) < 0)) return null;
                 candidates = preferHigherMufflers(stock);
-            } else {
-                candidates = preferHigherMufflers(
-                    source.take(item -> mufflerTier(item) >= 0 && accepted.test(item), true, Integer.MAX_VALUE)
-                        .keySet());
             }
             if (candidates.isEmpty()) return null;
 
@@ -1141,8 +1201,7 @@ public final class ProjectorBuild {
                     return result;
                 }
             }
-            details.forEach(placement.getChatter());
-            return result;
+            return null;
         }
 
         /** Creative shared builds place cells individually to preserve the agreed block at each overlap. */
