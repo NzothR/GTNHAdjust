@@ -167,7 +167,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             if (FeatureConfig.enabled("hadronRefineryRecipes", true)) {
                 mixins.add("gtnr.HadronRefineryRecipeMapsMixin");
             }
-            if (factoryThaumcraft) {
+            if (factoryThaumcraft || jointFactoryPreciseAssemblerEnabled()) {
                 mixins.add("gtnr.JointFactoryRecipeMapsMixin");
             }
             if (factoryThaumcraft) {
@@ -255,6 +255,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
         return FeatureConfig.enabled("jointFactoryThaumcraft", true) && Loader.isModLoaded("sciencenotleisure")
             && Loader.isModLoaded("Thaumcraft")
             && Loader.isModLoaded("thaumicenergistics");
+    }
+
+    /** Enables the GoodGenerator recipe map independently of the Thaumcraft modes. */
+    public static boolean jointFactoryPreciseAssemblerEnabled() {
+        return Loader.isModLoaded("GoodGenerator") && FeatureConfig.enabled("jointFactoryPreciseAssembler", true);
     }
 
     /** Number of retired mode slots in pre-0.3.28 factory saves. */
