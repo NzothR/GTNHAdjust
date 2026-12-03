@@ -25,6 +25,7 @@ import com.github.bsideup.jabel.Desugar;
 import com.xyp.gtneverreset.common.gui.modularui.multiblock.CrossRecipeMultiblockGui;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadTask;
 
+import gregtech.api.modularui2.GTGuiTextures;
 import gtneioreplugin.util.DimensionHelper;
 
 /** Displays a bounded page of thread summaries in the controller's running panel. */
@@ -38,6 +39,7 @@ final class MineralIntegratorGui extends CrossRecipeMultiblockGui<MineralIntegra
 
     MineralIntegratorGui(MineralIntegrator machine) {
         super(machine);
+        withMachineModeIcons(GTGuiTextures.OVERLAY_BUTTON_MACHINEMODE_DEFAULT);
     }
 
     @Override

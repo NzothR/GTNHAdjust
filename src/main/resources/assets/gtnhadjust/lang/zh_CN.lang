@@ -41,6 +41,10 @@ gtnhadjust.machine.mineral_integrator.nei.page=第 %s/%s 页
 gtnhadjust.machine.mineral_integrator.nei.dimension=所需维度：%s
 recipe.gtnhadjust.mineral_integrator.dimension=维度模式
 recipe.gtnhadjust.mineral_integrator.void=虚空模式
+gtnhadjust.machine.mineral_integrator.infinite=无限模式
+gt.blockmachines.gtnhadjust.hatch.mineral_me.name=矿产一体机 ME 接口舱室
+gtnhadjust.hatch.mineral_me.tooltip=为无限模式提供物品和流体存储，需要一个 ME 频道。
+gtnhadjust.hatch.mineral_me.priority=ME 存储优先级
 
 item.gtnhadjust.rift_bracelet.name=任意门手镯
 gtnhadjust.rift.category=GTNH Adjust

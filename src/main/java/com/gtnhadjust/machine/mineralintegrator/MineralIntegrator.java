@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import javax.annotation.Nonnull;
@@ -24,6 +25,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
@@ -54,6 +56,7 @@ import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.OverclockCalculator;
+import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 
 /** A local or remote dimension collector with a circuit-selected output form. */
@@ -65,12 +68,22 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     private static final String PIECE = "main";
     private static final int ID = 31000;
     private static final int VOID_THREADS = 64;
+    private static final int INFINITE_MODE = 2;
+    static final int INFINITE_DURATION = 128;
+    private static final long UV_EUT = 524_288;
     private static final int CASING = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
     private static final IHatchElement<MTEMultiBlockBase> ENERGY = Energy.or(ExoticEnergy);
     private static ItemStack controller;
     private static final ItemStack CIRCUIT = GTUtility.getIntegratedCircuit(0);
 
     private final MineralThreadScheduler scheduler = new MineralThreadScheduler();
+
+    private MineralMEHatch meHatch;
+    private MineralMEHatch publishedHatch;
+    private InfiniteInputs infiniteInputs;
+    private MineralInfiniteProducts infiniteProducts;
+    private int infiniteProgress;
+    private long infinitePower;
 
     private MineralIntegrator() {
         super(ID, NAME, "Mineral Integrator");
@@ -83,6 +96,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     /** Registers the controller during pre-initialization, before GregTech closes MTE registration. */
     public static void register() {
         controller = new MineralIntegrator().getStackForm(1);
+        MineralMEHatch.register();
         // Initialize the recipe maps before NEI registers GregTech handlers.
         MineralRecipes.initializeMaps();
     }
@@ -96,6 +110,9 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         GTModHandler.addShapelessCraftingRecipe(
             controllerStack(),
             new Object[] { GTNRItemList.FragmentWorldCollector.get(1), GTNRItemList.LargeOreProcessor.get(1) });
+        GTModHandler.addShapelessCraftingRecipe(
+            MineralMEHatch.stack(),
+            new Object[] { GTNRItemList.VaultPortHatch.get(1), GTUtility.getIntegratedCircuit(0) });
         if (GregTechAPI.sGTCompleteLoad == null) MineralRecipes.load();
         else GregTechAPI.sGTCompleteLoad.add(MineralRecipes::load);
     }
@@ -113,6 +130,9 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             .addElement(
                 'A',
                 ofChain(
+                    StructureTooltipHooks.describeAsHatch(
+                        ofHatchAdder(MineralIntegrator::addMEHatch, CASING, 1),
+                        MineralMEHatch.NAME_KEY),
                     StructureTooltipHooks.describeAsHatch(
                         ofHatchAdder(MineralIntegrator::addParameterModuleToMachineList, CASING, 1),
                         ParameterModuleHatch.NAME_KEY),
@@ -141,6 +161,20 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     @Override
     protected void checkMachineStructure(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
         checkPiece(PIECE, 1, 2, 0, errors);
+    }
+
+    private boolean addMEHatch(IGregTechTileEntity tile, int casing) {
+        if (!(tile.getMetaTileEntity() instanceof MineralMEHatch hatch) || meHatch != null || !hatch.availableTo(this))
+            return false;
+        hatch.updateTexture(casing);
+        meHatch = hatch;
+        return true;
+    }
+
+    @Override
+    public void clearHatches() {
+        super.clearHatches();
+        meHatch = null;
     }
 
     @Override
@@ -174,7 +208,13 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     }
 
     @Override
+    protected boolean usesRecipeInputTransactions() {
+        return !infiniteMode() && super.usesRecipeInputTransactions();
+    }
+
+    @Override
     protected CheckRecipeResult doCheckRecipe() {
+        if (infiniteMode()) return CheckRecipeResultRegistry.NO_RECIPE;
         var logic = (MineralProcessingLogic) processingLogic;
         var inputs = getStoredInputs();
         // GregTech also appends the controller circuit to its list of stored inputs.
@@ -265,12 +305,171 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         return getMachineMode() == 1;
     }
 
-    /** Keep the current thread capacity until existing work has finished. */
+    boolean infiniteMode() {
+        return getMachineMode() == INFINITE_MODE;
+    }
+
+    @Override
+    public int nextMachineMode() {
+        return (getMachineMode() + 1) % (INFINITE_MODE + 1);
+    }
+
+    @Override
+    public String getMachineModeKey() {
+        return infiniteMode() ? NAME + ".infinite" : super.getMachineModeKey();
+    }
+
+    /** Drain normal tasks and their queued outputs before changing their thread capacity. */
     @Override
     public void setMachineMode(int index) {
-        if (index == 0 && voidMode() && !getRecipeThreadTasks().isEmpty()) return;
-        super.setMachineMode(index);
+        if (index < 0 || index > INFINITE_MODE || index == getMachineMode()) return;
+        if ((index == INFINITE_MODE || voidMode()) && !getRecipeThreadTasks().isEmpty()) return;
+        clearInfiniteCycle();
+        if (index == INFINITE_MODE) {
+            machineMode = index;
+            setSingleRecipeCheck(null);
+        } else {
+            super.setMachineMode(index);
+        }
+        markDirty();
     }
+
+    @Override
+    public void onPostTick(IGregTechTileEntity tile, long tick) {
+        super.onPostTick(tile, tick);
+        if (!tile.isServerSide() || !infiniteMode()) return;
+        if (!mMachine || !tile.isAllowedToWork()
+            || meHatch == null
+            || !meHatch.isValid()
+            || !meHatch.availableTo(this)) {
+            clearInfiniteCycle();
+            return;
+        }
+        if (publishedHatch != null && publishedHatch != meHatch) clearInfiniteCycle();
+
+        // Retry invalid or underpowered configurations periodically. A running cycle only reads the inputs at its end.
+        if (infiniteProgress == 0 && (infiniteInputs == null || infinitePower == 0)) {
+            if (tick % 20 != 0 && !tile.hasWorkJustBeenEnabled() && !tile.hasInventoryBeenModified()) return;
+            prepareInfiniteCycle(readInfiniteInputs());
+        }
+        if (infinitePower == 0) return;
+        if (infinitePower > getMaxInputEu() || !drainEnergyInput(infinitePower)) {
+            checkRecipeResult = CheckRecipeResultRegistry.insufficientPower(infinitePower);
+            withdrawInfiniteProducts();
+            infiniteProgress = 0;
+            infinitePower = 0;
+            return;
+        }
+
+        checkRecipeResult = CheckRecipeResultRegistry.SUCCESSFUL;
+        infiniteProgress++;
+        if (infiniteProgress == INFINITE_DURATION) {
+            infiniteProgress = 0;
+            InfiniteInputs current = readInfiniteInputs();
+            if (current.equals(infiniteInputs)) {
+                publishedHatch = meHatch;
+                publishedHatch.publish(this, infiniteProducts);
+            } else {
+                withdrawInfiniteProducts();
+            }
+            prepareInfiniteCycle(current);
+            if (infinitePower == 0) return;
+        }
+
+        mProgresstime = infiniteProgress;
+        mMaxProgresstime = INFINITE_DURATION;
+        lEUt = -infinitePower;
+        mEfficiency = 10000;
+        tile.setActive(true);
+    }
+
+    private InfiniteInputs readInfiniteInputs() {
+        var markers = new LinkedHashSet<MineralRecipes.DimensionRecipes>();
+        var circuits = new LinkedHashSet<Integer>();
+        ItemStack controllerSlot = getControllerSlot();
+        for (ItemStack input : getStoredInputs()) {
+            if (input == controllerSlot) continue;
+            int circuit = circuitNumber(input);
+            if (circuit != 0) circuits.add(circuit);
+            if (input.stackSize > 0) {
+                var marker = MineralRecipes.forMarker(input);
+                if (marker != null) markers.add(marker);
+            }
+        }
+        return new InfiniteInputs(markers, circuits);
+    }
+
+    private void prepareInfiniteCycle(InfiniteInputs inputs) {
+        if (!inputs.equals(infiniteInputs)) {
+            infiniteProducts = new MineralInfiniteProducts(inputs.markers(), inputs.circuits());
+            infiniteInputs = inputs;
+        }
+        if (infiniteProducts.isEmpty()) {
+            infinitePower = 0;
+            checkRecipeResult = CheckRecipeResultRegistry.NO_RECIPE;
+            return;
+        }
+        ParameterModuleHatch energy = parameterModule(MachineModuleType.PowerConsumption);
+        ParameterModuleHatch speed = parameterModule(MachineModuleType.Speed);
+        double discount = energy == null ? 1 : energy.getPowerMultiplier();
+        double divisor = speed == null ? 1 : Math.max(1, speed.getParameter());
+        double eut = Math.pow(
+            inputs.markers()
+                .size(),
+            inputs.circuits()
+                .size())
+            * UV_EUT
+            * discount
+            / divisor
+            * Math.max(1, infiniteProducts.chanceTypes);
+        infinitePower = Math.max(1, (long) Math.ceil(eut));
+        checkRecipeResult = infinitePower > getMaxInputEu() ? CheckRecipeResultRegistry.insufficientPower(infinitePower)
+            : CheckRecipeResultRegistry.SUCCESSFUL;
+    }
+
+    boolean canExposeInfiniteProducts(MineralMEHatch hatch) {
+        return publishedHatch == hatch && meHatch == hatch
+            && isValid()
+            && mMachine
+            && infiniteMode()
+            && getBaseMetaTileEntity().isAllowedToWork();
+    }
+
+    private void withdrawInfiniteProducts() {
+        if (publishedHatch == null) return;
+        MineralMEHatch hatch = publishedHatch;
+        publishedHatch = null;
+        hatch.publish(this, null);
+    }
+
+    private void clearInfiniteCycle() {
+        withdrawInfiniteProducts();
+        infiniteInputs = null;
+        infiniteProducts = null;
+        infiniteProgress = 0;
+        infinitePower = 0;
+    }
+
+    @Override
+    public void stopMachine(@Nonnull ShutDownReason reason) {
+        clearInfiniteCycle();
+        super.stopMachine(reason);
+    }
+
+    @Override
+    public void onRemoval() {
+        clearInfiniteCycle();
+        super.onRemoval();
+    }
+
+    @Override
+    public void onUnload() {
+        clearInfiniteCycle();
+        super.onUnload();
+    }
+
+    @Desugar
+    private record InfiniteInputs(Set<MineralRecipes.DimensionRecipes> markers, Set<Integer> circuits) {}
 
     @Override
     public int getMaxRecipeThreads() {

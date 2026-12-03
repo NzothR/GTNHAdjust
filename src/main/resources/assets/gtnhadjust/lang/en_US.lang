@@ -41,6 +41,10 @@ gtnhadjust.machine.mineral_integrator.nei.page=Page %s/%s
 gtnhadjust.machine.mineral_integrator.nei.dimension=Required dimension: %s
 recipe.gtnhadjust.mineral_integrator.dimension=Dimension Mode
 recipe.gtnhadjust.mineral_integrator.void=Void Mode
+gtnhadjust.machine.mineral_integrator.infinite=Infinite Mode
+gt.blockmachines.gtnhadjust.hatch.mineral_me.name=Mineral Integrator ME Hatch
+gtnhadjust.hatch.mineral_me.tooltip=Exposes Infinite Mode items and fluids. Requires one ME channel.
+gtnhadjust.hatch.mineral_me.priority=ME Storage Priority
 
 item.gtnhadjust.rift_bracelet.name=Rift Bracelet
 gtnhadjust.rift.category=GTNH Adjust
