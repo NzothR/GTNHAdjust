@@ -16,8 +16,10 @@ import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
+import com.cleanroommc.modularui.value.sync.InteractionSyncHandler;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
+import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.ToggleButton;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 
@@ -33,7 +35,9 @@ import neuvillette.libertas.wireless.WirelessPowerProfile;
 public abstract class LinkedWirelessHatchSettingsMixin extends MTEHatchEnergy {
 
     @Unique
-    private boolean gtnhadjust$manual;
+    private boolean gtnhadjust$manualVoltage;
+    @Unique
+    private boolean gtnhadjust$manualAmperage;
     @Unique
     private long gtnhadjust$voltage = Long.MAX_VALUE;
     @Unique
@@ -67,16 +71,21 @@ public abstract class LinkedWirelessHatchSettingsMixin extends MTEHatchEnergy {
         require = 7)
     private WirelessPowerProfile gtnhadjust$effectiveProfile(Controller controller) {
         WirelessPowerProfile maximum = controller.profile;
-        if (!gtnhadjust$manual || !maximum.isEnabled()) return maximum;
+        if ((!gtnhadjust$manualVoltage && !gtnhadjust$manualAmperage) || !maximum.isEnabled()) return maximum;
         return new WirelessPowerProfile(
-            Math.min(gtnhadjust$voltage, maximum.voltage),
-            Math.min(gtnhadjust$amperage, maximum.amperage));
+            gtnhadjust$manualVoltage ? Math.min(gtnhadjust$voltage, maximum.voltage) : maximum.voltage,
+            gtnhadjust$manualAmperage ? Math.min(gtnhadjust$amperage, maximum.amperage) : maximum.amperage);
     }
 
     @Inject(method = "saveNBTData", at = @At("TAIL"), require = 1)
     private void gtnhadjust$saveLimits(NBTTagCompound tag, CallbackInfo ci) {
-        if (!gtnhadjust$manual) return;
+        if (!gtnhadjust$manualVoltage && !gtnhadjust$manualAmperage) {
+            tag.removeTag("GTNHAdjustLinkedPower");
+            return;
+        }
         NBTTagCompound limits = new NBTTagCompound();
+        limits.setBoolean("ManualVoltage", gtnhadjust$manualVoltage);
+        limits.setBoolean("ManualAmperage", gtnhadjust$manualAmperage);
         limits.setLong("Voltage", gtnhadjust$voltage);
         limits.setLong("Amperage", gtnhadjust$amperage);
         tag.setTag("GTNHAdjustLinkedPower", limits);
@@ -84,10 +93,13 @@ public abstract class LinkedWirelessHatchSettingsMixin extends MTEHatchEnergy {
 
     @Inject(method = "loadNBTData", at = @At("TAIL"), require = 1)
     private void gtnhadjust$loadLimits(NBTTagCompound tag, CallbackInfo ci) {
-        gtnhadjust$manual = tag.hasKey("GTNHAdjustLinkedPower", 10);
         NBTTagCompound limits = tag.getCompoundTag("GTNHAdjustLinkedPower");
-        gtnhadjust$voltage = gtnhadjust$manual ? Math.max(1, limits.getLong("Voltage")) : Long.MAX_VALUE;
-        gtnhadjust$amperage = gtnhadjust$manual ? Math.max(1, limits.getLong("Amperage")) : Long.MAX_VALUE;
+        gtnhadjust$manualVoltage = limits.getBoolean("ManualVoltage");
+        // The old compound was present only in manual mode. Migrate its amperage and resume voltage sync.
+        gtnhadjust$manualAmperage = limits.hasKey("ManualAmperage") ? limits.getBoolean("ManualAmperage")
+            : tag.hasKey("GTNHAdjustLinkedPower", 10);
+        gtnhadjust$voltage = gtnhadjust$manualVoltage ? Math.max(1, limits.getLong("Voltage")) : Long.MAX_VALUE;
+        gtnhadjust$amperage = gtnhadjust$manualAmperage ? Math.max(1, limits.getLong("Amperage")) : Long.MAX_VALUE;
     }
 
     @Override
@@ -103,9 +115,12 @@ public abstract class LinkedWirelessHatchSettingsMixin extends MTEHatchEnergy {
 
     @Override
     public ModularPanel buildUI(PosGuiData data, PanelSyncManager syncManager, UISettings uiSettings) {
-        BooleanSyncValue automatic = new BooleanSyncValue(
-            () -> !gtnhadjust$manual,
-            value -> gtnhadjust$setAutomatic(data, value)).allowC2S();
+        BooleanSyncValue syncVoltage = new BooleanSyncValue(
+            () -> !gtnhadjust$manualVoltage,
+            value -> gtnhadjust$setAutomatic(data, value, true)).allowC2S();
+        BooleanSyncValue syncAmperage = new BooleanSyncValue(
+            () -> !gtnhadjust$manualAmperage,
+            value -> gtnhadjust$setAutomatic(data, value, false)).allowC2S();
         BooleanSyncValue online = new BooleanSyncValue(() -> profile().isEnabled());
         syncManager.syncValue("online", online);
         StringSyncValue voltage = new StringSyncValue(
@@ -115,73 +130,116 @@ public abstract class LinkedWirelessHatchSettingsMixin extends MTEHatchEnergy {
             () -> Long.toString(profile().amperage),
             value -> gtnhadjust$setLimit(data, value, false)).allowC2S();
 
-        return ModularPanel.defaultPanel("gtnhadjust:linked_wireless_energy", 230, 89)
+        return ModularPanel.defaultPanel("gtnhadjust:linked_wireless_energy", 254, 106)
             .child(
                 IKey.lang("gt.blockmachines.hatch.linkedwirelessenergy.name")
                     .asWidget()
                     .pos(8, 7))
             .child(
-                new ToggleButton().value(automatic)
+                new ToggleButton().value(syncVoltage)
                     .overlay(true, GTGuiTextures.OVERLAY_BUTTON_CHECKMARK)
                     .pos(8, 22)
                     .size(14, 14))
             .child(
-                IKey.lang("gtnhadjust.libertas.linked.sync")
+                IKey.lang("gtnhadjust.libertas.linked.sync_voltage")
                     .asWidget()
                     .pos(27, 24))
             .child(
+                new ToggleButton().value(syncAmperage)
+                    .overlay(true, GTGuiTextures.OVERLAY_BUTTON_CHECKMARK)
+                    .pos(8, 41)
+                    .size(14, 14))
+            .child(
+                IKey.lang("gtnhadjust.libertas.linked.sync_amperage")
+                    .asWidget()
+                    .pos(27, 43))
+            .child(
                 IKey.lang("gtnhadjust.libertas.linked.voltage")
                     .asWidget()
-                    .pos(8, 45))
+                    .pos(8, 64))
             .child(
                 IKey.lang("gtnhadjust.libertas.linked.amperage")
                     .asWidget()
-                    .pos(8, 65))
+                    .pos(8, 84))
             .child(
                 new TextFieldWidget().setMaxLength(24)
                     .value(voltage)
-                    .pos(118, 42)
-                    .size(104, 15)
-                    .setEnabledIf(widget -> !automatic.getBoolValue() && online.getBoolValue()))
+                    .pos(106, 61)
+                    .size(92, 15)
+                    .setEnabledIf(widget -> !syncVoltage.getBoolValue() && online.getBoolValue()))
             .child(
                 new TextFieldWidget().setMaxLength(24)
                     .value(amperage)
-                    .pos(118, 62)
-                    .size(104, 15)
-                    .setEnabledIf(widget -> !automatic.getBoolValue() && online.getBoolValue()))
+                    .pos(106, 81)
+                    .size(92, 15)
+                    .setEnabledIf(widget -> !syncAmperage.getBoolValue() && online.getBoolValue()))
             .child(
                 IKey.dynamic(voltage::getValue)
                     .asWidget()
-                    .pos(120, 45)
-                    .setEnabledIf(widget -> automatic.getBoolValue() || !online.getBoolValue()))
+                    .pos(108, 64)
+                    .setEnabledIf(widget -> syncVoltage.getBoolValue() || !online.getBoolValue()))
             .child(
                 IKey.dynamic(amperage::getValue)
                     .asWidget()
-                    .pos(120, 65)
-                    .setEnabledIf(widget -> automatic.getBoolValue() || !online.getBoolValue()));
+                    .pos(108, 84)
+                    .setEnabledIf(widget -> syncAmperage.getBoolValue() || !online.getBoolValue()))
+            .child(
+                gtnhadjust$voltageButton(data, false, 202)
+                    .setEnabledIf(widget -> !syncVoltage.getBoolValue() && online.getBoolValue()))
+            .child(
+                gtnhadjust$voltageButton(data, true, 225)
+                    .setEnabledIf(widget -> !syncVoltage.getBoolValue() && online.getBoolValue()));
     }
 
     @Unique
-    private void gtnhadjust$setAutomatic(PosGuiData data, boolean automatic) {
-        if (data.isClient() || automatic != gtnhadjust$manual
-            || !getBaseMetaTileEntity().isUseableByPlayer(data.getPlayer())) return;
+    private ButtonWidget<?> gtnhadjust$voltageButton(PosGuiData data, boolean increase, int x) {
+        return new ButtonWidget<>().overlay(IKey.str(increase ? "×4" : "÷4"))
+            .pos(x, 61)
+            .size(21, 15)
+            .syncHandler(new InteractionSyncHandler().setOnMousePressed(click -> {
+                if (!gtnhadjust$canEdit(data) || !gtnhadjust$manualVoltage) return;
+                Controller center = controller();
+                if (center == null || !center.profile.isEnabled()) return;
+                long maximum = center.profile.voltage;
+                long current = Math.min(gtnhadjust$voltage, maximum);
+                long next = increase ? (current > maximum / 4 ? maximum : current * 4) : Math.max(1, current / 4);
+                gtnhadjust$storeLimit(next, true);
+            }));
+    }
+
+    @Unique
+    private boolean gtnhadjust$canEdit(PosGuiData data) {
+        return !data.isClient() && getBaseMetaTileEntity().isUseableByPlayer(data.getPlayer());
+    }
+
+    @Unique
+    private void gtnhadjust$setAutomatic(PosGuiData data, boolean automatic, boolean voltage) {
+        if (!gtnhadjust$canEdit(data) || automatic != (voltage ? gtnhadjust$manualVoltage : gtnhadjust$manualAmperage))
+            return;
         WirelessPowerProfile current = profile();
-        gtnhadjust$voltage = current.isEnabled() ? current.voltage : Long.MAX_VALUE;
-        gtnhadjust$amperage = current.isEnabled() ? current.amperage : Long.MAX_VALUE;
-        gtnhadjust$manual = !automatic;
+        if (voltage) {
+            gtnhadjust$manualVoltage = !automatic;
+            gtnhadjust$voltage = current.isEnabled() ? current.voltage : Long.MAX_VALUE;
+        } else {
+            gtnhadjust$manualAmperage = !automatic;
+            gtnhadjust$amperage = current.isEnabled() ? current.amperage : Long.MAX_VALUE;
+        }
         markDirty();
         refreshProfile();
     }
 
     @Unique
     private void gtnhadjust$setLimit(PosGuiData data, String text, boolean voltage) {
-        if (data.isClient() || !gtnhadjust$manual || !getBaseMetaTileEntity().isUseableByPlayer(data.getPlayer()))
-            return;
+        if (!gtnhadjust$canEdit(data) || !(voltage ? gtnhadjust$manualVoltage : gtnhadjust$manualAmperage)) return;
         Controller center = controller();
         if (center == null || !center.profile.isEnabled()) return;
         long maximum = voltage ? center.profile.voltage : center.profile.amperage;
         long limit = gtnhadjust$parseLimit(text.trim(), voltage, maximum);
-        if (limit <= 0) return;
+        if (limit > 0) gtnhadjust$storeLimit(limit, voltage);
+    }
+
+    @Unique
+    private void gtnhadjust$storeLimit(long limit, boolean voltage) {
         if (voltage) gtnhadjust$voltage = limit;
         else gtnhadjust$amperage = limit;
         markDirty();
