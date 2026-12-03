@@ -172,3 +172,6 @@ item.gtnhadjust.machine_upgrade_cover.26.name=单方块机器加强三合一覆�
 item.gtnhadjust.machine_upgrade_cover.overclock=每次超频：耗时 ÷%s，功耗 ×%s
 item.gtnhadjust.machine_upgrade_cover.energy=配方功耗：%s%%
 item.gtnhadjust.machine_upgrade_cover.speed=配方速度：×%s
+gtnhadjust.libertas.card.mode.0=无线电网显示: 不显示
+gtnhadjust.libertas.card.mode.1=无线电网显示: 显示连线与节点
+gtnhadjust.libertas.card.mode.2=无线电网显示: 显示节点

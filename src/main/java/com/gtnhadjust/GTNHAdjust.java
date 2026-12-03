@@ -9,6 +9,7 @@ import org.apache.logging.log4j.Logger;
 import com.gtnhadjust.bracelet.BraceletNetwork;
 import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.cover.MachineUpgradeCovers;
+import com.gtnhadjust.libertas.WirelessCardDisplay;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.solararray.SolarEnergyArray;
@@ -65,6 +66,8 @@ public class GTNHAdjust {
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        if (Loader.isModLoaded("libertas") && LateMixinsLoader.wirelessCardDisplayEnabled())
+            WirelessCardDisplay.register();
         MachineUpgradeCovers.registerItem();
         if (LateMixinsLoader.thaumometerAeScanEnabled()) AeThaumometerScan.register();
         mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && integratorGtnrSupported()

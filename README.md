@@ -189,6 +189,12 @@ GTNL 真空冷冻机等使用 GTNL 通用多方块基类的机器，会按联动
 
 适用于 GTNH 2.9.2、Libertas `v1.1.3-2.9.2`，电压识别修正按本项目的 GTNL 2.9.2 开发基线编写。设置界面与自定义输出由 `libertasLinkedHatchSettings` 控制，GTNL 电压识别由 `libertasGtnlLinkedHatchVoltage` 控制。两个开关默认开启，联机时两端在 `config/gtnhadjust-features.properties` 使用相同设置，修改后重启两端。
 
+### 无线电网配置卡连线
+
+潜行右键控制中心选择电网，普通右键联动能源仓绑定。潜行右键空气或其他方块，在「不显示」「显示连线与节点」「显示节点」间循环。默认不显示，模式保存在卡上，只有主手持卡时显示。金色标记为控制中心，青色标记为同网联动仓，连线连接它们。显示范围为当前维度 128 格内，能源仓须已加载。控制中心在另一维度或超出范围时，仍可显示附近的同网能源仓。
+
+适用于 GTNH 2.9.2 与 Libertas `v1.1.3-2.9.2`。开关 `libertasWirelessCardDisplay` 默认开启，联机时两端在 `config/gtnhadjust-features.properties` 使用相同设置，修改后重启两端。
+
 ## 木工机静态配方
 
 将静态清单中的 Forestry 木工机配方及带外观 NBT 的农场方块配方加入 GregTech 组装机，原木工机配方仍可使用。

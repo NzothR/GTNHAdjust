@@ -172,3 +172,6 @@ item.gtnhadjust.machine_upgrade_cover.26.name=Three-in-One Singleblock Upgrade C
 item.gtnhadjust.machine_upgrade_cover.overclock=Per overclock: duration ÷%s, power ×%s
 item.gtnhadjust.machine_upgrade_cover.energy=Recipe power: %s%%
 item.gtnhadjust.machine_upgrade_cover.speed=Recipe speed: ×%s
+gtnhadjust.libertas.card.mode.0=Wireless network display: Hidden
+gtnhadjust.libertas.card.mode.1=Wireless network display: Links and nodes
+gtnhadjust.libertas.card.mode.2=Wireless network display: Nodes only

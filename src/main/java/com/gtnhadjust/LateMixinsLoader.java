@@ -43,6 +43,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("libertas.WirelessControlStatusMixin");
             mixins.add("libertas.LinkedWirelessHatchStatusMixin");
         }
+        if (loadedMods.contains("libertas") && wirelessCardDisplayEnabled()) {
+            mixins.add("libertas.WirelessConfigurationCardDisplayMixin");
+            mixins.add("libertas.LinkedWirelessHatchControllerAccessor");
+        }
         if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasLinkedHatchSettings", true)) {
             mixins.add("libertas.LinkedWirelessHatchSettingsMixin");
         }
@@ -206,6 +210,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
     static boolean thaumometerAeScanEnabled() {
         return Loader.isModLoaded("Thaumcraft") && Loader.isModLoaded("appliedenergistics2")
             && FeatureConfig.enabled("thaumometerAeScan", true);
+    }
+
+    static boolean wirelessCardDisplayEnabled() {
+        return FeatureConfig.enabled("libertasWirelessCardDisplay", true);
     }
 
     static boolean projectorEnabled() {
