@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.terminal.InterfaceNames;
@@ -27,6 +28,9 @@ import com.xyp.gtneverreset.common.me.PatternRecipeMap;
 import com.xyp.gtneverreset.common.packet.InterfacePatternTarget;
 import com.xyp.gtneverreset.common.packet.RecipeTransferPayload;
 
+import appeng.api.implementations.ICraftingPatternItem;
+import appeng.api.networking.crafting.ICraftingPatternDetails;
+import appeng.api.storage.data.IAEStack;
 import appeng.container.implementations.ContainerInterfaceTerminal;
 import appeng.container.slot.SlotRestrictedInput;
 import appeng.util.Platform;
@@ -62,6 +66,7 @@ public abstract class QuickTerminalContainerMixin {
             gtnhadjust$report("编码失败：未生成新样板，请检查空白样板、配方和能源；原样板已保留。");
             return;
         }
+        if (!gtnhadjust$hasSingleOutput(pattern)) return;
         try {
             Map<?, ?> tracked = (Map<?, ?>) Reflection.field(interfaceDelegate, "trackedById");
             List<Long> ids = new ArrayList<>();
@@ -135,6 +140,44 @@ public abstract class QuickTerminalContainerMixin {
                 "自动上传异常：" + failure.getClass()
                     .getSimpleName() + "，详情见日志；请检查样板槽。");
         }
+    }
+
+    /** Also checks GTNR's direct encode-and-upload and legacy queued upload paths. */
+    @Inject(
+        method = "placeEncodedPattern(Lcom/xyp/gtneverreset/common/packet/InterfacePatternTarget;Lnet/minecraft/item/ItemStack;)Z",
+        at = @At("HEAD"),
+        cancellable = true,
+        require = 1)
+    private void gtnhadjust$checkNativeUpload(InterfacePatternTarget target, ItemStack pattern,
+        CallbackInfoReturnable<Boolean> cir) {
+        if (pattern != null && encodedPatternSlot.getStack() == pattern && !gtnhadjust$hasSingleOutput(pattern)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Unique
+    private boolean gtnhadjust$hasSingleOutput(ItemStack pattern) {
+        try {
+            if (pattern.getItem() instanceof ICraftingPatternItem item) {
+                ICraftingPatternDetails details = item.getPatternForItem(
+                    pattern,
+                    ((QuickEncodingTerminalContainer) (Object) this).getPlayerInv().player.worldObj);
+                if (details != null && details.getAEOutputs() != null) {
+                    int count = 0;
+                    for (IAEStack<?> output : details.getAEOutputs()) {
+                        if (output != null && output.getStackSize() > 0) count++;
+                    }
+                    if (count == 1) return true;
+                    gtnhadjust$report("未自动上传：样板有 " + count + " 个产出槽，需要恰好一个；样板已保留。");
+                    return false;
+                }
+            }
+        } catch (RuntimeException failure) {
+            if (GTNHAdjust.terminalDebug)
+                GTNHAdjust.LOG.info("Quick terminal: could not decode upload outputs", failure);
+        }
+        gtnhadjust$report("未自动上传：无法解析编码后的样板；样板已保留。");
+        return false;
     }
 
     @Unique
