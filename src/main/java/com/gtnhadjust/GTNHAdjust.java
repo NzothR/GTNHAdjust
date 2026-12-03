@@ -8,6 +8,7 @@ import org.apache.logging.log4j.Logger;
 
 import com.gtnhadjust.bracelet.BraceletNetwork;
 import com.gtnhadjust.compat.GtnrToolPatterns;
+import com.gtnhadjust.cover.MachineUpgradeCovers;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.solararray.SolarEnergyArray;
@@ -64,6 +65,7 @@ public class GTNHAdjust {
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        MachineUpgradeCovers.registerItem();
         if (LateMixinsLoader.thaumometerAeScanEnabled()) AeThaumometerScan.register();
         mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && integratorGtnrSupported()
             && hasVersion("gregtech", "5.09.54.277");
@@ -134,6 +136,9 @@ public class GTNHAdjust {
     /** Registers generator recipes after their ingredients, before recipe loading completes. */
     @Mod.EventHandler
     public void postInit(FMLPostInitializationEvent event) {
+        if (Loader.isModLoaded("gregtech") && Loader.isModLoaded("gtneverreset")) {
+            MachineUpgradeCovers.registerCoversAndRecipes(LateMixinsLoader.singleblockUpgradeCoversEnabled());
+        }
         if (advancedSpawner) AdvancedSpawner.registerRecipe();
         if (windTurbine != null) windTurbine.registerRecipe();
         if (solarEnergyArray != null) solarEnergyArray.registerRecipe();

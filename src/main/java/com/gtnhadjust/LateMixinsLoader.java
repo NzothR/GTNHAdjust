@@ -20,10 +20,19 @@ public class LateMixinsLoader implements ILateMixinLoader {
         return "mixins.gtnhadjust.late.json";
     }
 
+    static boolean singleblockUpgradeCoversEnabled() {
+        return Loader.isModLoaded("gregtech") && Loader.isModLoaded("gtneverreset")
+            && FeatureConfig.enabled("singleblockUpgradeCovers", true);
+    }
+
     /** Selects the common hooks and physical-client hooks before their targets load. */
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
+        if (singleblockUpgradeCoversEnabled()) {
+            mixins.add("cover.BasicMachineUpgradeMixin");
+            mixins.add("cover.OverclockCalculatorAccessor");
+        }
         if (loadedMods.contains("NHUtilities") && loadedMods.contains("WarpTheory")
             && FeatureConfig.enabled("warpWardRingChatFix", true)
             && Launch.classLoader.getResource("shukaro/warptheory/util/FormatCodes.class") == null) {
