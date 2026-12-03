@@ -176,3 +176,5 @@ gtnhadjust.libertas.card.mode.0=Wireless network display: Hidden
 gtnhadjust.libertas.card.mode.1=Wireless network display: Links and nodes
 gtnhadjust.libertas.card.mode.2=Wireless network display: Nodes only
 item.gtnhadjust.machine_upgrade_cover.batch=Allows short recipes to run in batches
+gtnhadjust.libertas.buffer.stored=Buffer: %,d / %,d EU
+gtnhadjust.libertas.buffer.backup=On buffer: %,d / %,d EU

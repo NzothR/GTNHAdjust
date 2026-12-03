@@ -48,6 +48,9 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("libertas.WirelessConfigurationCardDisplayMixin");
             mixins.add("libertas.LinkedWirelessHatchControllerAccessor");
         }
+        if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasLinkedHatchBuffer", true)) {
+            mixins.add("libertas.LinkedWirelessHatchBufferMixin");
+        }
         if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasLinkedHatchSettings", true)) {
             mixins.add("libertas.LinkedWirelessHatchSettingsMixin");
         }

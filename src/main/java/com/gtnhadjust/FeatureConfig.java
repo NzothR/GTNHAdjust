@@ -20,8 +20,8 @@ final class FeatureConfig {
         "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes", "hadronRefineryRecipes",
         "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray", "advancedMagicSpawner",
         "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix", "libertasLinkedHatchSettings",
-        "libertasWirelessCardDisplay", "libertasGtnlLinkedHatchVoltage", "questSearchMissingEntryFix",
-        "singleblockUpgradeCovers" };
+        "libertasLinkedHatchBuffer", "libertasWirelessCardDisplay", "libertasGtnlLinkedHatchVoltage",
+        "questSearchMissingEntryFix", "singleblockUpgradeCovers" };
     private static Properties switches;
 
     private FeatureConfig() {}

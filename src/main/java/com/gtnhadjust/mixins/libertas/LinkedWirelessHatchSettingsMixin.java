@@ -121,7 +121,10 @@ public abstract class LinkedWirelessHatchSettingsMixin extends MTEHatchEnergy {
         BooleanSyncValue syncAmperage = new BooleanSyncValue(
             () -> !gtnhadjust$manualAmperage,
             value -> gtnhadjust$setAutomatic(data, value, false)).allowC2S();
-        BooleanSyncValue online = new BooleanSyncValue(() -> profile().isEnabled());
+        BooleanSyncValue online = new BooleanSyncValue(() -> {
+            Controller center = controller();
+            return center != null && center.profile.isEnabled();
+        });
         syncManager.syncValue("online", online);
         StringSyncValue voltage = new StringSyncValue(
             () -> Long.toString(profile().voltage),
