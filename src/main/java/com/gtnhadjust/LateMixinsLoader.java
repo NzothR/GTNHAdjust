@@ -29,6 +29,9 @@ public class LateMixinsLoader implements ILateMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
+        if (loadedMods.contains("gregtech") && FeatureConfig.enabled("advancedAssemblyLineHatchVoltage", true)) {
+            mixins.add("gregtech.AdvancedAssemblyLineVoltageMixin");
+        }
         if (singleblockUpgradeCoversEnabled()) {
             mixins.add("cover.BasicMachineUpgradeMixin");
             mixins.add("cover.BasicMachineBatchMixin");
