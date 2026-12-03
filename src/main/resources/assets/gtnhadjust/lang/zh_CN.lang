@@ -175,3 +175,4 @@ item.gtnhadjust.machine_upgrade_cover.speed=配方速度：×%s
 gtnhadjust.libertas.card.mode.0=无线电网显示: 不显示
 gtnhadjust.libertas.card.mode.1=无线电网显示: 显示连线与节点
 gtnhadjust.libertas.card.mode.2=无线电网显示: 显示节点
+item.gtnhadjust.machine_upgrade_cover.batch=允许短配方批处理

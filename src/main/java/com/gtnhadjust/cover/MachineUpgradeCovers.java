@@ -166,6 +166,9 @@ public final class MachineUpgradeCovers {
             if (upgrade.speedMultiplier() > 1) {
                 lines.add(StatCollector.translateToLocalFormatted(key + "speed", upgrade.speedMultiplier()));
             }
+            if (upgrade.hasOverclock() || upgrade.speedMultiplier() > 1) {
+                lines.add(StatCollector.translateToLocal(key + "batch"));
+            }
         }
     }
 }

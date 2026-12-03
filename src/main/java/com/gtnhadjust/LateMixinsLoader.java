@@ -31,6 +31,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
         List<String> mixins = new ArrayList<>();
         if (singleblockUpgradeCoversEnabled()) {
             mixins.add("cover.BasicMachineUpgradeMixin");
+            mixins.add("cover.BasicMachineBatchMixin");
             mixins.add("cover.OverclockCalculatorAccessor");
         }
         if (loadedMods.contains("NHUtilities") && loadedMods.contains("WarpTheory")
