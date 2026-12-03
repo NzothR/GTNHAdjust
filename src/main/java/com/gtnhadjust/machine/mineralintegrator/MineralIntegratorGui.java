@@ -77,6 +77,7 @@ final class MineralIntegratorGui extends CrossRecipeMultiblockGui<MineralIntegra
         sync.syncValue(
             "mineralThreadPage",
             new IntSyncValue(() -> page, value -> page = Math.max(0, value)).allowC2S());
+        sync.syncValue("mineralInfiniteProgress", new IntSyncValue(multiblock::getInfiniteProgress));
         sync.syncValue("mineralThreadPageCount", new IntSyncValue(this::pageCount));
         sync.syncValue(
             "mineralThreads",
@@ -126,10 +127,18 @@ final class MineralIntegratorGui extends CrossRecipeMultiblockGui<MineralIntegra
         @SuppressWarnings("unchecked")
         GenericListSyncHandler<ThreadRow> rows = sync.findSyncHandler("mineralThreads", GenericListSyncHandler.class);
         var terminal = super.createTerminalTextWidget(sync, parent);
+        IntSyncValue mode = sync.findSyncHandler("machineMode", IntSyncValue.class);
+        IntSyncValue progress = sync.findSyncHandler("mineralInfiniteProgress", IntSyncValue.class);
+        terminal.child(
+            IKey.dynamic(() -> seconds(progress.getIntValue()) + "/" + seconds(MineralIntegrator.INFINITE_DURATION))
+                .asWidget()
+                .setEnabledIf(widget -> MineralIntegrator.isInfiniteMode(mode.getIntValue())));
+
         terminal.child(
             Flow.row()
                 .fullWidth()
                 .height(14)
+                .setEnabledIf(widget -> !MineralIntegrator.isInfiniteMode(mode.getIntValue()))
                 .child(pageButton("<", -1, pageValue, pageCount))
                 .child(
                     IKey.dynamic(
@@ -143,7 +152,8 @@ final class MineralIntegratorGui extends CrossRecipeMultiblockGui<MineralIntegra
                 .child(pageButton(">", 1, pageValue, pageCount)));
         Flow header = Flow.row()
             .fullWidth()
-            .height(13);
+            .height(13)
+            .setEnabledIf(widget -> !MineralIntegrator.isInfiniteMode(mode.getIntValue()));
         String[] columns = { "number", "dimension", "mode", "time", "power", "parallel" };
         for (int column = 0; column < columns.length; column++) {
             String label = TEXT + columns[column];
@@ -156,8 +166,9 @@ final class MineralIntegratorGui extends CrossRecipeMultiblockGui<MineralIntegra
                 .fullWidth()
                 .height(12)
                 .setEnabledIf(
-                    widget -> rows.getValue() != null && index < rows.getValue()
-                        .size());
+                    widget -> !MineralIntegrator.isInfiniteMode(mode.getIntValue()) && rows.getValue() != null
+                        && index < rows.getValue()
+                            .size());
             for (int column = 0; column < columns.length; column++) {
                 int field = column;
                 line.child(cell(() -> {

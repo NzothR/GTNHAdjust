@@ -57,6 +57,7 @@ import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.OverclockCalculator;
 import gregtech.api.util.shutdown.ShutDownReason;
+import gregtech.common.misc.WirelessNetworkManager;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 
 /** A local or remote dimension collector with a circuit-selected output form. */
@@ -179,7 +180,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
 
     @Override
     protected void checkMachineHatches(List<StructureError> errors) {
-        checkHatchRange(errors, ENERGY, 1, 1);
+        checkHatchRange(errors, ENERGY, infiniteMode() ? 0 : 1, 1);
     }
 
     @Override
@@ -305,8 +306,16 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         return getMachineMode() == 1;
     }
 
-    boolean infiniteMode() {
-        return getMachineMode() == INFINITE_MODE;
+    private boolean infiniteMode() {
+        return isInfiniteMode(getMachineMode());
+    }
+
+    static boolean isInfiniteMode(int mode) {
+        return mode == INFINITE_MODE;
+    }
+
+    int getInfiniteProgress() {
+        return infiniteProgress;
     }
 
     @Override
@@ -324,6 +333,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     public void setMachineMode(int index) {
         if (index < 0 || index > INFINITE_MODE || index == getMachineMode()) return;
         if ((index == INFINITE_MODE || voidMode()) && !getRecipeThreadTasks().isEmpty()) return;
+        boolean recheckStructure = infiniteMode() || isInfiniteMode(index);
         clearInfiniteCycle();
         if (index == INFINITE_MODE) {
             machineMode = index;
@@ -331,6 +341,8 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         } else {
             super.setMachineMode(index);
         }
+        var tile = getBaseMetaTileEntity();
+        if (recheckStructure && tile != null && tile.isServerSide()) mUpdate = 1;
         markDirty();
     }
 
@@ -353,7 +365,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             prepareInfiniteCycle(readInfiniteInputs());
         }
         if (infinitePower == 0) return;
-        if (infinitePower > getMaxInputEu() || !drainEnergyInput(infinitePower)) {
+        if (!drawInfinitePower(tile)) {
             checkRecipeResult = CheckRecipeResultRegistry.insufficientPower(infinitePower);
             withdrawInfiniteProducts();
             infiniteProgress = 0;
@@ -381,6 +393,16 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         lEUt = -infinitePower;
         mEfficiency = 10000;
         tile.setActive(true);
+    }
+
+    private boolean hasEnergyHatch() {
+        return !mEnergyHatches.isEmpty() || !mExoticEnergyHatches.isEmpty();
+    }
+
+    private boolean drawInfinitePower(IGregTechTileEntity tile) {
+        if (hasEnergyHatch()) return infinitePower <= getMaxInputEu() && drainEnergyInput(infinitePower);
+        var owner = tile.getOwnerUuid();
+        return owner != null && WirelessNetworkManager.addEUToGlobalEnergyMap(owner, -infinitePower);
     }
 
     private InfiniteInputs readInfiniteInputs() {
@@ -423,7 +445,8 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             / divisor
             * Math.max(1, infiniteProducts.chanceTypes);
         infinitePower = Math.max(1, (long) Math.ceil(eut));
-        checkRecipeResult = infinitePower > getMaxInputEu() ? CheckRecipeResultRegistry.insufficientPower(infinitePower)
+        checkRecipeResult = hasEnergyHatch() && infinitePower > getMaxInputEu()
+            ? CheckRecipeResultRegistry.insufficientPower(infinitePower)
             : CheckRecipeResultRegistry.SUCCESSFUL;
     }
 
