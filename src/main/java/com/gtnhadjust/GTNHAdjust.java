@@ -18,6 +18,7 @@ import com.gtnhadjust.projector.ProjectorCut;
 import com.gtnhadjust.projector.ProjectorRegistration;
 import com.gtnhadjust.quest.QuestAeNetwork;
 import com.gtnhadjust.recipe.CarpenterRecipes;
+import com.gtnhadjust.recipe.NetherInterfaceRecipe;
 import com.gtnhadjust.terminal.TerminalNotifications;
 import com.gtnhadjust.thaumcraft.AeThaumometerScan;
 
@@ -153,6 +154,11 @@ public class GTNHAdjust {
         if (Loader.isModLoaded("Forestry") && hasVersion("gregtech", "5.09.54.277")
             && FeatureConfig.enabled("carpenterRecipes", true)) {
             CarpenterRecipes.register();
+        }
+        if (hasVersion("TwistSpaceTechnology", "0.8.5") && Loader.isModLoaded("gregtech")
+            && Loader.isModLoaded("EnderIO")
+            && FeatureConfig.enabled("tstNetherInterfaceRecipe", true)) {
+            NetherInterfaceRecipe.register();
         }
         if (mineralIntegrator) MineralIntegrator.scheduleRecipes();
     }

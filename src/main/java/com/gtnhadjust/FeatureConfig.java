@@ -21,7 +21,8 @@ final class FeatureConfig {
         "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray", "advancedMagicSpawner",
         "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix", "libertasLinkedHatchSettings",
         "libertasLinkedHatchBuffer", "libertasWirelessCardDisplay", "libertasGtnlLinkedHatchVoltage",
-        "questSearchMissingEntryFix", "singleblockUpgradeCovers", "advancedAssemblyLineHatchVoltage" };
+        "questSearchMissingEntryFix", "singleblockUpgradeCovers", "advancedAssemblyLineHatchVoltage",
+        "tstNetherInterfaceRecipe" };
     private static Properties switches;
 
     private FeatureConfig() {}
