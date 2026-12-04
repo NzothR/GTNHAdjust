@@ -165,7 +165,8 @@ public class LateMixinsLoader implements ILateMixinLoader {
         if (gtnr && Loader.isModLoaded("gregtech")) {
             boolean factoryThaumcraft = jointFactoryThaumcraftEnabled();
             boolean satelliteThaumcraft = assemblySatelliteThaumcraftEnabled();
-            boolean satelliteRecipes = fluidSatelliteRecipesEnabled() || assemblySatelliteRecipesEnabled()
+            boolean satelliteRecipes = mineralSatelliteRecipesEnabled() || fluidSatelliteRecipesEnabled()
+                || assemblySatelliteRecipesEnabled()
                 || satelliteThaumcraft;
             if (satelliteRecipes) {
                 mixins.add("gtnr.NexusSatelliteRecipeMapsMixin");
@@ -264,6 +265,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
         return FeatureConfig.enabled("jointFactoryThaumcraft", true) && Loader.isModLoaded("sciencenotleisure")
             && Loader.isModLoaded("Thaumcraft")
             && Loader.isModLoaded("thaumicenergistics");
+    }
+
+    public static boolean mineralSatelliteRecipesEnabled() {
+        return FeatureConfig.enabled("mineralSatelliteRecipes", true);
     }
 
     public static boolean fluidSatelliteRecipesEnabled() {

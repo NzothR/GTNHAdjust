@@ -39,6 +39,8 @@ public abstract class RecipeTooltipMixin {
 
         var maps = satellite.getAvailableRecipeMaps();
         var missingNames = new ArrayList<String>();
+        gtnhadjust$appendIfMissing(maps, RecipeMaps.alloySmelterRecipes, tooltip, missingNames);
+        gtnhadjust$appendIfMissing(maps, RecipeMaps.vacuumFreezerRecipes, tooltip, missingNames);
         gtnhadjust$appendIfMissing(maps, RecipeMaps.laserEngraverRecipes, tooltip, missingNames);
         gtnhadjust$appendIfMissing(maps, RecipeMaps.multiblockChemicalReactorRecipes, tooltip, missingNames);
         gtnhadjust$appendIfMissing(maps, RecipeMaps.chemicalPlantRecipes, tooltip, missingNames);

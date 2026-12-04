@@ -22,8 +22,8 @@ final class FeatureConfig {
         "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix", "libertasLinkedHatchSettings",
         "libertasLinkedHatchBuffer", "libertasWirelessCardDisplay", "libertasGtnlLinkedHatchVoltage",
         "questSearchMissingEntryFix", "singleblockUpgradeCovers", "advancedAssemblyLineHatchVoltage",
-        "tstNetherInterfaceRecipe", "extremeGreenhouse", "fluidSatelliteRecipes", "assemblySatelliteRecipes",
-        "assemblySatelliteThaumcraft" };
+        "tstNetherInterfaceRecipe", "extremeGreenhouse", "mineralSatelliteRecipes", "fluidSatelliteRecipes",
+        "assemblySatelliteRecipes", "assemblySatelliteThaumcraft" };
     private static Properties switches;
 
     private FeatureConfig() {}

@@ -28,14 +28,24 @@ public abstract class NexusSatelliteRecipeMapsMixin {
     private int factoryType;
 
     @Unique
+    private static List<RecipeMap<?>> gtnhadjust$mineralMaps;
+    @Unique
     private static List<RecipeMap<?>> gtnhadjust$fluidMaps;
     @Unique
     private static List<RecipeMap<?>> gtnhadjust$assemblyMaps;
 
-    /** Append modes for the fluid and assembly satellites while preserving their native mode indices. */
+    /** Append satellite modes while preserving their native mode indices. */
     @Inject(method = "getAvailableRecipeMaps()Ljava/util/List;", at = @At("RETURN"), cancellable = true, require = 1)
     private void gtnhadjust$appendRecipeMaps(CallbackInfoReturnable<List<RecipeMap<?>>> cir) {
-        if (factoryType == 2 && LateMixinsLoader.fluidSatelliteRecipesEnabled()) {
+        if (factoryType == 1 && LateMixinsLoader.mineralSatelliteRecipesEnabled()) {
+            if (gtnhadjust$mineralMaps == null) {
+                var maps = new ArrayList<>(cir.getReturnValue());
+                gtnhadjust$append(maps, RecipeMaps.alloySmelterRecipes);
+                gtnhadjust$append(maps, RecipeMaps.vacuumFreezerRecipes);
+                gtnhadjust$mineralMaps = Collections.unmodifiableList(maps);
+            }
+            cir.setReturnValue(gtnhadjust$mineralMaps);
+        } else if (factoryType == 2 && LateMixinsLoader.fluidSatelliteRecipesEnabled()) {
             if (gtnhadjust$fluidMaps == null) {
                 var maps = new ArrayList<>(cir.getReturnValue());
                 boolean gtnl = Loader.isModLoaded("sciencenotleisure");

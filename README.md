@@ -193,6 +193,8 @@ GTNH 2.9.2 默认关闭施工计时。排查时可在单人客户端或独立服
 
 ## GTNR 卫星与通用工厂配方
 
+`mineralSatelliteRecipes` 默认开启，为矿物处理卫星 Mk I–IV 追加合金炉和真空冷冻机配方池。
+
 `fluidSatelliteRecipes` 默认开启，为流体处理卫星 Mk I–IV 追加化工厂、GTNL 合金搅拌与浅层化学耦合，以及 TST 深度化学扭曲配方池。GTNL 与 TST 的配方池随对应模组启用。强子催化精炼厂继续支持这些配方。
 
 `assemblySatelliteRecipes` 默认开启，为组装卫星 Mk I–IV 追加激光蚀刻和大型化学反应釜配方池。
