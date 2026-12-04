@@ -144,9 +144,9 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 
 「拆除模式」默认关闭，旧 `dismantle=1` 也可启用。潜行右键已有主机后按从上到下的层顺序拆除。开启持续搭建时可自动继续拆除。生存施工的普通材料先取背包，再取无线 AE。流体源先取 AE，再取兼容容器。回收流体也先送 AE，剩余部分装入背包容器，再清除未接收的流体。无线访问使用已注册的 AE 终端处理器，包括 GTNR 二合一无线终端。
 
-搭建与拆除共用 `config/gtnhadjust.cfg` 的 `projector` 设置。默认每批 1 层、1024 个方块，间隔 20 tick。所有已固定结构在同一批次施工，每个结构分别使用完整的层数与方块上限。每批选中的层先放普通方块再放流体，拆除时先移走流体。信道 `xy_build_layers`、`xy_build_blocks` 和 `xy_build_interval` 可分别覆盖这三个值，普通搭建、持续搭建和拆除统一从当前施工投影仪读取。固定虚影保留固定时的结构等级和专属结构信道，调整后重新固定即可使用新结构。瞄准距离由两端的 `projector.previewReach` 设置，默认 16 格，范围 1–64，可用 `xy_preview_reach` 信道覆盖。配置修改后重启。`betterProjector` 在 `config/gtnhadjust-features.properties` 默认开启，联机需两端安装同版本并重启。
+搭建与拆除共用 `config/gtnhadjust.cfg` 的 `projector` 设置。默认每批 1 层、1024 个方块，间隔 20 tick。各固定结构在同一施工轮次分别使用完整的层数与方块上限。生存模式把每轮放置分摊到连续 tick，每位玩家的所有结构共用每 tick 256 次位置处理上限，处理首格后达到 8 毫秒预算也会让出当前 tick。单次放置可以超过预算。持续施工预检与首次放置安排在不同 tick。每批选中的层先放普通方块再放流体，拆除时先移走流体。信道 `xy_build_layers`、`xy_build_blocks` 和 `xy_build_interval` 可分别覆盖这三个值，普通搭建、持续搭建和拆除统一从当前施工投影仪读取。固定虚影保留固定时的结构等级和专属结构信道，调整后重新固定即可使用新结构。瞄准距离由两端的 `projector.previewReach` 设置，默认 16 格，范围 1–64，可用 `xy_preview_reach` 信道覆盖。配置修改后重启。`betterProjector` 在 `config/gtnhadjust-features.properties` 默认开启，联机需两端安装同版本并重启。
 
-GTNH 2.9.2 测试版默认开启服务端施工计时。在 `config/gtnhadjust.cfg` 的 `projector` 中将 `B:buildTiming` 设为 `false` 并重启即可关闭。服务端日志搜索 `Projector timing`，按维度、主机坐标和世界 tick 对照同一轮施工。日志记录读图、共享位置分析、持续施工材料预检、已有主机舱室检查、每批扫描与放置、同步和批次总耗时。时间单位为毫秒。`placementLoopMs` 包含 `placeMs`，后者累计放置调用内的取料与落块耗时，`maxPlaceMs` 是最慢的单次调用。`scheduleStructureCheck` 记录向 GT 提交复检的耗时，GT 随后在自己的 tick 中执行复检。
+GTNH 2.9.2 测试版默认开启服务端施工计时。在 `config/gtnhadjust.cfg` 的 `projector` 中将 `B:buildTiming` 设为 `false` 并重启即可关闭。服务端日志搜索 `Projector timing`，按维度、主机坐标和世界 tick 对照同一轮施工。日志记录读图、共享位置分析、持续施工材料预检、已有主机舱室检查、每批扫描与放置、同步和批次总耗时。时间单位为毫秒。生存施工另输出 `placementSlice`，记录每 tick 尝试数、轮次进度和让出原因。`placementLoopMs` 包含 `placeMs`，后者累计放置调用内的取料与落块耗时，`maxPlaceMs` 是最慢的单次调用。`scheduleStructureCheck` 记录向 GT 提交复检的耗时，GT 随后在自己的 tick 中执行复检。
 
 当前目标为 GTNH 2.9.2、StructureLib 1.4.47 和 GregTech 5.09.54.277。新放置流程读取使用 StructureLib 结构定义的 GT 多方块主机，也支持经 GregTech `StructureWrapper` 构造的机器，例如 Matter Manipulator 0.1.77-GTNH 的量子上行链路。无法读取放置定义的机器可取消选择后使用已有主机上的原版投影仪交互。
 

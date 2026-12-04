@@ -57,6 +57,9 @@ import gregtech.common.misc.GTStructureChannels;
 
 public final class ProjectorBuild {
 
+    private static final int SLICE_ATTEMPTS = 256;
+    private static final long SLICE_NANOS = 8_000_000L;
+
     private static final Map<EntityPlayerMP, Job> JOBS = new WeakHashMap<>();
     private static final Map<EntityPlayerMP, Long> LAST_BATCH = new WeakHashMap<>();
     private static final Map<UUID, NBTTagList> SERVER_PINS = new HashMap<>();
@@ -335,7 +338,7 @@ public final class ProjectorBuild {
 
     private static void start(EntityPlayerMP player, ItemStack stack, List<Plan> plans, boolean existing) {
         boolean continuous = ProjectorItem.mode(stack, "projectorContinuous");
-        Job job = new Job(stack, player.dimension, plans, continuous, existing);
+        Job job = new Job(stack, player, plans, continuous, existing);
         try {
             boolean creative = player.capabilities.isCreativeMode;
             long sharedStart = timingStart();
@@ -354,7 +357,8 @@ public final class ProjectorBuild {
             }
             endJob(player);
             JOBS.put(player, job);
-            if (ready(player, stack)) tick(player, job);
+            if (job.sliced && (shared || checkAll)) job.lastSliceTick = player.ticksExisted;
+            else if (ready(player, stack)) tick(player, job);
         } catch (RuntimeException error) {
             if (JOBS.get(player) == job) endJob(player);
             fail(player, error);
@@ -662,7 +666,7 @@ public final class ProjectorBuild {
             endJob(player);
             return;
         }
-        if (!ready(player, job.stack)) return;
+        if (job.lastSliceTick == player.ticksExisted || !job.roundOpen && !ready(player, job.stack)) return;
         try {
             tick(player, job);
         } catch (RuntimeException error) {
@@ -692,16 +696,22 @@ public final class ProjectorBuild {
 
     private static void tick(EntityPlayerMP player, Job job) {
         long batchStart = timingStart();
-        int blocks = ProjectorItem.setting(job.stack, ProjectorItem.BLOCKS, GTNHAdjust.projectorBlocks, 65536);
-        int layers = ProjectorItem.setting(job.stack, ProjectorItem.LAYERS, GTNHAdjust.projectorLayers, 256);
-        LAST_BATCH.put(player, (long) player.ticksExisted);
+        if (!job.roundOpen) {
+            LAST_BATCH.put(player, (long) player.ticksExisted);
+            job.blocks = ProjectorItem.setting(job.stack, ProjectorItem.BLOCKS, GTNHAdjust.projectorBlocks, 65536);
+            job.layers = ProjectorItem.setting(job.stack, ProjectorItem.LAYERS, GTNHAdjust.projectorLayers, 256);
+        }
+        PlacementSlice slice = job.sliced ? new PlacementSlice() : null;
+        job.lastSliceTick = player.ticksExisted;
         IItemSource source = source(player);
         AutoPlaceEnvironment env = environment(player, source);
         boolean pinsChanged = false;
         boolean attempted = false;
         NBTTagList pins = pins(player);
-        for (Plan plan : job.plans) {
+        for (; job.nextPlan < job.plans.size(); job.nextPlan++) {
+            Plan plan = job.plans.get(job.nextPlan);
             if (plan.done()) continue;
+            if (slice != null && slice.exhausted()) break;
             if (plan.paused) {
                 long resumeStart = player.ticksExisted >= plan.nextMaterialCheck && plan.materialWait != null
                     ? timingStart()
@@ -713,14 +723,17 @@ public final class ProjectorBuild {
             attempted = true;
             boolean controllerPlaced = plan.pin != null && plan.pin.getBoolean("controllerPlaced");
             int before = plan.finished.cardinality();
-            if (plan.dismantle) plan.dismantle(player, env, blocks, layers);
+            boolean yielded = false;
+            if (slice != null)
+                yielded = plan.build(player, env, job.blocks, job.layers, player.capabilities.isCreativeMode, slice);
+            else if (plan.dismantle) plan.dismantle(player, env, job.blocks, job.layers);
             else if (player.capabilities.isCreativeMode && plan.pin != null && plan.shared.isEmpty())
                 plan.creative(player);
             else if (player.capabilities.isCreativeMode)
-                plan.build(player, env, Integer.MAX_VALUE, Integer.MAX_VALUE, true);
-            else plan.build(player, env, blocks, layers, false);
+                plan.build(player, env, Integer.MAX_VALUE, Integer.MAX_VALUE, true, null);
+            else plan.build(player, env, job.blocks, job.layers, false, null);
             boolean advanced = plan.finished.cardinality() != before;
-            plan.paused = !plan.done() && (plan.missing || !advanced);
+            plan.paused = !yielded && !plan.done() && (plan.missing || !advanced);
             if (!job.continuous) plan.materialWait = null;
             if (plan.done() || plan.paused) plan.notifyStructureUpdate();
             if (plan.paused && !plan.missing) message(player, "paused");
@@ -734,7 +747,10 @@ public final class ProjectorBuild {
                     }
                 }
             }
+            if (yielded) break;
         }
+        job.roundOpen = job.nextPlan < job.plans.size();
+        if (!job.roundOpen) job.nextPlan = 0;
         long syncStart = attempted ? timingStart() : 0;
         if (pinsChanged) ProjectorRegistration.syncPins(player);
         if (attempted) sync(player);
@@ -745,10 +761,19 @@ public final class ProjectorBuild {
             message(player, job.plans.get(0).dismantle ? "removed" : "complete");
         } else if (job.plans.stream()
             .allMatch(plan -> plan.done() || plan.paused && plan.materialWait == null)
-            || job.existing && !job.continuous) {
+            || job.existing && !job.continuous && !job.roundOpen) {
                 endJob(player);
             }
-        if (attempted) logStage(player.worldObj, job.plans.get(0).controller, "batchTotal", batchStart);
+        if (attempted && slice != null && batchStart != 0) GTNHAdjust.LOG.info(
+            "Projector timing stage=placementSlice dim={} tick={} attempts={} nextPlan={} plans={} yield={} ms={}",
+            player.dimension,
+            player.worldObj.getTotalWorldTime(),
+            slice.attempts,
+            job.nextPlan,
+            job.plans.size(),
+            job.roundOpen ? slice.yieldReason() : "roundComplete",
+            millis(elapsed(batchStart)));
+        else if (attempted) logStage(player.worldObj, job.plans.get(0).controller, "batchTotal", batchStart);
     }
 
     static void sync(EntityPlayerMP player) {
@@ -776,14 +801,35 @@ public final class ProjectorBuild {
         final ItemStack stack;
         final int dimension;
         final List<Plan> plans;
-        final boolean continuous, existing;
+        final boolean continuous, existing, sliced;
+        int nextPlan;
+        int lastSliceTick = -1;
+        int blocks;
+        int layers;
+        boolean roundOpen;
 
-        Job(ItemStack stack, int dimension, List<Plan> plans, boolean continuous, boolean existing) {
+        Job(ItemStack stack, EntityPlayerMP player, List<Plan> plans, boolean continuous, boolean existing) {
             this.stack = stack;
-            this.dimension = dimension;
+            this.dimension = player.dimension;
             this.plans = plans;
             this.continuous = continuous;
             this.existing = existing;
+            this.sliced = !player.capabilities.isCreativeMode && !plans.get(0).dismantle;
+        }
+    }
+
+    /** Shared by all structures in one player's construction tick. The first attempt can always run. */
+    private static final class PlacementSlice {
+
+        final long start = System.nanoTime();
+        int attempts;
+
+        boolean exhausted() {
+            return attempts >= SLICE_ATTEMPTS || attempts > 0 && elapsed(start) >= SLICE_NANOS;
+        }
+
+        String yieldReason() {
+            return attempts >= SLICE_ATTEMPTS ? "attemptLimit" : "timeBudget";
         }
     }
 
@@ -884,6 +930,10 @@ public final class ProjectorBuild {
         final Map<Cell, SharedCell> shared = new HashMap<>();
         final BitSet finished = new BitSet();
         int cursor;
+        // Keeps selected layers and solids-before-fluids order across ticks.
+        List<Integer> placementQueue;
+        int nextPlacement;
+        int placedInRound;
         boolean missing;
         boolean paused;
         boolean structureUpdatePending;
@@ -929,33 +979,22 @@ public final class ProjectorBuild {
                 cell.environment(env));
         }
 
-        /** Selects a contiguous window of unfinished layers, then places every solid before any source liquid. */
-        void build(EntityPlayerMP player, AutoPlaceEnvironment env, int maximum, int layers, boolean creative) {
+        /** Selects the unfinished layers for a round and queues solids before fluids. */
+        private List<Integer> scanLayers(EntityPlayerMP player, AutoPlaceEnvironment env, int layers) {
             World world = player.worldObj;
-            if (world
-                .getTileEntity(controller.posX, controller.posY, controller.posZ) instanceof IGregTechTileEntity tile
-                && tile.isActive()) {
-                message(player, "active");
-                missing = true;
-                return;
-            }
-            long scanStart = timingStart();
-            int scanned = 0;
             List<Integer> solids = new ArrayList<>(), fluids = new ArrayList<>();
             int level = Integer.MIN_VALUE;
             for (int i = cursor; i < cells.size(); i = finished.nextClearBit(i + 1)) {
                 Cell cell = cells.get(i);
                 ChunkCoordinates p = cell.offset();
                 if (p.posY != level && layers == 0) break;
-                scanned++;
                 if (!world.blockExists(p.posX, p.posY, p.posZ)) {
                     positionFailure(
                         player,
                         p,
                         p.posY < 0 || p.posY >= world.getHeight() ? "outside_height" : "unloaded");
                     missing = true;
-                    logStage(player.worldObj, controller, "scanUnloaded", scanStart);
-                    return;
+                    return null;
                 }
                 SharedCell group = shared.get(cell);
                 if (group == null ? alreadyPlaced(cell, player, env) : group.accepts(world)) {
@@ -980,16 +1019,62 @@ public final class ProjectorBuild {
                 (fluid == null ? solids : fluids).add(i);
             }
             solids.addAll(fluids);
+            return solids;
+        }
+
+        /** Places one slice of the current round and reports whether it needs another tick. */
+        boolean build(EntityPlayerMP player, AutoPlaceEnvironment env, int maximum, int layers, boolean creative,
+            PlacementSlice slice) {
+            World world = player.worldObj;
+            if (world
+                .getTileEntity(controller.posX, controller.posY, controller.posZ) instanceof IGregTechTileEntity tile
+                && tile.isActive()) {
+                message(player, "active");
+                missing = true;
+                placementQueue = null;
+                return false;
+            }
+            long scanStart = 0;
+            boolean resumed = placementQueue != null;
+            if (!resumed) {
+                scanStart = timingStart();
+                placementQueue = scanLayers(player, env, layers);
+                nextPlacement = 0;
+                placedInRound = 0;
+                if (placementQueue == null) {
+                    logStage(world, controller, "scanUnloaded", scanStart);
+                    return false;
+                }
+            }
             long scanNanos = elapsed(scanStart);
             long placementStart = timingStart();
             int placementCalls = 0;
             long placeNanos = 0;
             long maxPlaceNanos = 0;
             int changed = 0;
-            for (int i : solids) {
-                if (changed >= maximum) break;
+            boolean yielded = false;
+            for (; nextPlacement < placementQueue.size() && placedInRound < maximum; nextPlacement++) {
+                if (slice != null && slice.exhausted()) {
+                    yielded = true;
+                    break;
+                }
+                int i = placementQueue.get(nextPlacement);
                 Cell cell = cells.get(i);
                 SharedCell group = shared.get(cell);
+                if (slice != null) slice.attempts++;
+                if (resumed) {
+                    ChunkCoordinates p = cell.offset();
+                    if (!world.blockExists(p.posX, p.posY, p.posZ)) {
+                        positionFailure(player, p, "unloaded");
+                        missing = true;
+                        break;
+                    }
+                    if (group == null && alreadyPlaced(cell, player, env)) {
+                        if (pin != null && cell.element() == null) pin.setBoolean("controllerPlaced", true);
+                        finished.set(i);
+                        continue;
+                    }
+                }
                 if (group != null) {
                     if (group.accepts(world)) {
                         finished.set(i);
@@ -1045,6 +1130,7 @@ public final class ProjectorBuild {
                 }
                 if (result == PlaceResult.ACCEPT || result == PlaceResult.ACCEPT_STOP) {
                     changed++;
+                    placedInRound++;
                     if (!creative && pin == null) structureUpdatePending = true;
                 }
                 if (group != null && !group.accepts(world)) {
@@ -1058,28 +1144,33 @@ public final class ProjectorBuild {
             }
             cursor = finished.nextClearBit(cursor);
             if (placementStart != 0) GTNHAdjust.LOG.info(
-                "Projector timing stage=build dim={} controller={} tick={} creative={} cells={} scanned={} queued={} "
+                "Projector timing stage=build dim={} controller={} tick={} creative={} cells={} queued={} queueCursor={} roundPlaced={} yielded={} "
                     + "calls={} placed={} scanMs={} placementLoopMs={} placeMs={} maxPlaceMs={}",
                 player.dimension,
                 controller,
                 world.getTotalWorldTime(),
                 creative,
                 cells.size(),
-                scanned,
-                solids.size(),
+                placementQueue.size(),
+                nextPlacement,
+                placedInRound,
+                yielded,
                 placementCalls,
                 changed,
                 millis(scanNanos),
                 millis(elapsed(placementStart)),
                 millis(placeNanos),
                 millis(maxPlaceNanos));
-            if (creative && changed > 0
+            if (!yielded) placementQueue = null;
+            if (!yielded && creative
+                && placedInRound > 0
                 && pin == null
                 && blueprint.probe() instanceof MTEEnhancedMultiBlockBase<?>machine) {
                 long checkStart = timingStart();
                 machine.checkStructure(true, machine.getBaseMetaTileEntity());
                 logStage(player.worldObj, controller, "creativeStructureCheck", checkStart);
             }
+            return yielded;
         }
 
         /** Lets GregTech schedule a single refresh when this survival build stops modifying the machine. */
