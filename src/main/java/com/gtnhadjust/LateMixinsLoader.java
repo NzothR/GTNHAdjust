@@ -149,6 +149,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("terminal.NeiOverlayButtonAccessor");
             mixins.add("terminal.NeiOverlayTooltipMixin");
             mixins.add("terminal.NeiAlwaysShowPresenceMixin");
+            mixins.add("terminal.NeiPatternBadgeMixin");
         }
         if (client && nei && Loader.isModLoaded("gregtech") && FeatureConfig.enabled("bookmarkMachineGroups", true)) {
             mixins.add("terminal.BookmarkGridAccessor");

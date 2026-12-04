@@ -110,7 +110,7 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 
 ## NEI 材料查看与机器书签
 
-`terminalNeiAlwaysShowPresence` 在通过 GTNR 终端查看配方时，把库存和缺失标记常显在材料右上角，给底部数量留出空间。可合成样板图标由 GTNR 0.1.65 起的原生配方页绘制。常显功能需要 NEI 2.8.176-GTNH 和 NotEnoughEnergistics 1.8.0。`terminalSmartIngredients` 在启用 `quickTerminal` 后按收藏、电路和 AE 网络可用状态优先选择实际可用的配方材料。
+`terminalNeiAlwaysShowPresence` 在通过 GTNR 终端查看配方时，把库存和缺失标记常显在材料右上角，给底部数量留出空间。可合成样板图标由 GTNR 0.1.65 起的原生配方页绘制，常显开启时移到材料左上角。常显功能需要 NEI 2.8.176-GTNH 和 NotEnoughEnergistics 1.8.0。`terminalSmartIngredients` 在启用 `quickTerminal` 后按收藏、电路和 AE 网络可用状态优先选择实际可用的配方材料。
 
 `bookmarkMachineGroups` 在 NEI 书签组左侧竖线上按 **V**，按实际结构的水平短边、长边、高度和名称排序，无法测量的主机单独成组。按 **Shift+V** 按共同配方池建组，同一主机可进入多个组。需要 NEI 2.8.176-GTNH 和 GregTech 5.09.54.277。
 

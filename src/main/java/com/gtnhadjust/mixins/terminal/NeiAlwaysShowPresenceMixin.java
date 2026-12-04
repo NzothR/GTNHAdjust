@@ -13,9 +13,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.gtnhadjust.terminal.NeiPatternBadge;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.xyp.gtneverreset.client.gui.QuickEncodingTerminalGui;
 
 import codechicken.nei.NEIClientUtils;
+import codechicken.nei.PositionedStack;
 import codechicken.nei.recipe.GuiOverlayButton;
 import codechicken.nei.recipe.GuiOverlayButton.ItemOverlayFormat;
 import codechicken.nei.recipe.GuiOverlayButton.ItemOverlayState;
@@ -35,6 +39,21 @@ public abstract class NeiAlwaysShowPresenceMixin {
         if (Minecraft.getMinecraft().currentScreen instanceof GuiRecipe<?>recipe
             && recipe.firstGui instanceof QuickEncodingTerminalGui terminal) return terminal;
         return null;
+    }
+
+    @WrapOperation(
+        method = "draw",
+        at = @At(
+            value = "INVOKE",
+            target = "Lcodechicken/nei/recipe/widget/RecipeWidget;drawItem(Lcodechicken/nei/PositionedStack;IIIZ)V"),
+        require = 1)
+    private void gtnhadjust$positionIngredientBadge(RecipeWidget widget, PositionedStack slot, int mouseX, int mouseY,
+        int yShift, boolean ingredient, Operation<Void> original) {
+        if (!ingredient || gtnhadjust$terminal() == null) {
+            original.call(widget, slot, mouseX, mouseY, yShift, ingredient);
+            return;
+        }
+        NeiPatternBadge.drawIngredient(() -> original.call(widget, slot, mouseX, mouseY, yShift, ingredient));
     }
 
     @Redirect(
