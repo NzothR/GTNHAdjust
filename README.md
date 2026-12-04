@@ -66,7 +66,9 @@
 
 ## YSMU × GTNRLib 第一人称手臂
 
-GTNRLib 0.1.41（随 GTNR 0.1.67 发布）原生支持 YSMU 第一人称手臂。GTNH Adjust 0.3.50 移除了临时兼容和 `ysmuAnimatedArms` 开关。升级 GTNRLib 后重启客户端。
+GTNRLib 的第一人称动画进入手臂渲染时，GTNH Adjust 优先使用 YSMU 自定义模型，并沿用动画的肩部变换。GTNRLib 0.1.41 的 YSMU 钩子也会识别 GTNH Adjust 正在获取手臂模型，避免持物和空手动画的接管规则挡住这次查询。没有可用模型时，沿用 GTNRLib 的渲染流程。
+
+适用于 YSMU 3.1、GTNRLib 0.1.40 和 0.1.41。客户端开关 `ysmuAnimatedArms` 默认开启，在 `config/gtnhadjust-features.properties` 修改后重启客户端。
 
 ## BetterQuesting 无线 AE 任务检索
 

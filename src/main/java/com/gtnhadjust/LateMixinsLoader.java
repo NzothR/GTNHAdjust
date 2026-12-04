@@ -90,6 +90,13 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("quest.TaskRetrievalMixin");
             if (client) mixins.add("quest.QuestScreenMixin");
         }
+        if (client && loadedMods.contains("gtnrlib")
+            && loadedMods.contains("ysmu")
+            && FeatureConfig.enabled("ysmuAnimatedArms", true)) {
+            mixins.add("animation.YsmuHandTransformMixin");
+            mixins.add("animation.GtnrAnimatedArmMixin");
+            mixins.add("animation.GtnrYsmuContextMixin");
+        }
         boolean nei = Loader.isModLoaded("NotEnoughItems");
         boolean nee = Loader.isModLoaded("neenergistics");
         if (virtualToolsEnabled()) {
