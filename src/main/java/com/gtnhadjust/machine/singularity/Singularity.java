@@ -15,9 +15,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.google.common.collect.ImmutableMap;
@@ -185,6 +188,16 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
             .addMaintenanceHatch(StatCollector.translateToLocal(NAME + ".hatch"), 1)
             .addOutputBus(StatCollector.translateToLocal(NAME + ".hatch"), 1)
             .toolTipFinisher();
+    }
+
+    @Override
+    public void getWailaNBTData(EntityPlayerMP player, TileEntity tile, NBTTagCompound tag, World world, int x, int y,
+        int z) {
+        // The multiblock default encodes every pending output stack, even when the GUI hides recipe details.
+        tag.setBoolean("incompleteStructure", !mMachine);
+        tag.setBoolean("hasProblems", getIdealStatus() > getRepairStatus());
+        tag.setFloat("efficiency", mEfficiency / 100.0F);
+        tag.setBoolean("isActive", getBaseMetaTileEntity().isActive());
     }
 
     @Override
