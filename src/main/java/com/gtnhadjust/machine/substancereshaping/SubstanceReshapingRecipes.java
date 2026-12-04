@@ -10,8 +10,12 @@ import static gtPlusPlus.core.material.MaterialsElements.STANDALONE.CELESTIAL_TU
 import static gtnhlanth.common.register.WerkstoffMaterialPool.Iodine;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.StatCollector;
+
+import com.science.gtnl.utils.enums.GTNLItemList;
 
 import bartworks.system.material.WerkstoffLoader;
+import cpw.mods.fml.common.Loader;
 import goodgenerator.items.GGMaterial;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
@@ -22,6 +26,7 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
 import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.util.GTOreDictUnificator;
+import gregtech.api.util.GTRecipeBuilder;
 import gregtech.api.util.GTUtility;
 import gtPlusPlus.core.material.MaterialsElements;
 import gtnhlanth.common.register.WerkstoffMaterialPool;
@@ -29,7 +34,7 @@ import gtnhlanth.common.register.WerkstoffMaterialPool;
 final class SubstanceReshapingRecipes {
 
     static final RecipeMap<RecipeMapBackend> RESHAPING = RecipeMapBuilder.of("gtnhadjust.recipe.substance_reshaping")
-        .maxIO(3, 15, 2, 10)
+        .maxIO(3, 11, 2, 14)
         .neiRecipeBackgroundSize(176, 175)
         .logoPos(7, 65)
         .frontend(SubstanceReshapingFrontend::new)
@@ -61,7 +66,7 @@ final class SubstanceReshapingRecipes {
                 bulk(GTOreDictUnificator.get(OrePrefixes.dust, Materials.Iridium, 1)),
                 bulk(GTOreDictUnificator.get(OrePrefixes.dust, Materials.Osmium, 1)),
                 bulk(WerkstoffLoader.Rhodium.get(OrePrefixes.dust, 1)),
-                WerkstoffLoader.Ruthenium.get(OrePrefixes.dust))
+                bulk(WerkstoffLoader.Ruthenium.get(OrePrefixes.dust, 1)))
             .eut(0)
             .duration(5 * SECONDS)
             .addTo(RESHAPING);
@@ -270,6 +275,37 @@ final class SubstanceReshapingRecipes {
             .eut(0)
             .duration(5 * SECONDS)
             .addTo(RESHAPING);
+        registerStoneDustRecipe();
+    }
+
+    /** Port the GTNL ReFusion Reactor recipe with its original amounts and item output chance. */
+    private static void registerStoneDustRecipe() {
+        int fluidAmount = Integer.MAX_VALUE;
+        GTRecipeBuilder builder = GTValues.RA.stdBuilder()
+            .itemInputs(GTOreDictUnificator.get(OrePrefixes.dust, Materials.Stone, 64))
+            .fluidOutputs(
+                Materials.MagMatter.getMolten(fluidAmount),
+                Materials.MHDCSM.getMolten(fluidAmount),
+                Materials.Universium.getMolten(fluidAmount),
+                Materials.WhiteDwarfMatter.getMolten(fluidAmount),
+                Materials.BlackDwarfMatter.getMolten(fluidAmount),
+                Materials.SpaceTime.getMolten(fluidAmount),
+                Materials.TranscendentMetal.getMolten(fluidAmount),
+                Materials.Eternity.getMolten(fluidAmount),
+                Materials.PrimordialMatter.getFluid(fluidAmount),
+                Materials.Space.getMolten(fluidAmount),
+                Materials.Time.getMolten(fluidAmount),
+                Materials.SixPhasedCopper.getMolten(fluidAmount),
+                Materials.StargateCrystalSlurry.getFluid(fluidAmount),
+                Materials.Antimatter.getFluid(fluidAmount))
+            .duration(5 * SECONDS)
+            .eut(0);
+        if (Loader.isModLoaded("sciencenotleisure")) builder.itemOutputs(
+            GTNLItemList.TrollFace.get(1)
+                .setStackDisplayName(
+                    StatCollector.translateToLocal("gtnl.recipe.refusion_reactor.structure_incomplete")))
+            .outputChances(1);
+        builder.addTo(RESHAPING);
     }
 
     private static ItemStack bulk(ItemStack stack) {

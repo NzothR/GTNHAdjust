@@ -37,7 +37,7 @@ final class SubstanceReshapingFrontend extends RecipeMapFrontend {
 
     @Override
     public List<Pos2d> getFluidOutputPositions(int fluidOutputCount) {
-        return UIHelper.getGridPositions(fluidOutputCount, 100, TOP + 72, COLUMNS);
+        return UIHelper.getGridPositions(fluidOutputCount, 100, TOP + 54, COLUMNS);
     }
 
 }
