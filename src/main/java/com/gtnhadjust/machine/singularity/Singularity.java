@@ -11,10 +11,12 @@ import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -23,6 +25,11 @@ import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructa
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.gtnewhorizons.modularui.api.math.Alignment;
+import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
+import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
+import com.gtnewhorizons.modularui.common.widget.SlotWidget;
+import com.gtnewhorizons.modularui.common.widget.TextWidget;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
@@ -55,6 +62,7 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
     private static IStructureDefinition<Singularity> structure;
     private final SingularityRecipes recipes;
     private int casings;
+    private int drawnProductKinds;
 
     public Singularity() {
         super(31007, NAME, "Singularity");
@@ -180,6 +188,54 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
     }
 
     @Override
+    public boolean showRecipeTextInGUI() {
+        return false;
+    }
+
+    @Override
+    protected SingularityGui getGui() {
+        return new SingularityGui(this);
+    }
+
+    @Override
+    protected void drawTexts(DynamicPositionedColumn screen, SlotWidget controllerSlot) {
+        super.drawTexts(screen, controllerSlot);
+        screen.widget(
+            TextWidget.dynamicString(this::generateCurrentProgress)
+                .setSynced(false)
+                .setTextAlignment(Alignment.CenterLeft)
+                .setEnabled(widget -> mMaxProgresstime > 0))
+            .widget(new FakeSyncWidget.IntegerSyncer(() -> mProgresstime, value -> mProgresstime = value))
+            .widget(new FakeSyncWidget.IntegerSyncer(() -> mMaxProgresstime, value -> mMaxProgresstime = value));
+        screen.widget(
+            TextWidget.dynamicString(() -> productKindsText(drawnProductKinds))
+                .setSynced(false)
+                .setTextAlignment(Alignment.CenterLeft)
+                .setEnabled(widget -> drawnProductKinds > 0))
+            .widget(new FakeSyncWidget.IntegerSyncer(this::activeProductKinds, value -> drawnProductKinds = value));
+    }
+
+    static String productKindsText(int kinds) {
+        return StatCollector.translateToLocalFormatted(NAME + ".drawn_product_kinds", kinds);
+    }
+
+    int activeProductKinds() {
+        return mMaxProgresstime > 0 ? drawnProductKinds : 0;
+    }
+
+    @Override
+    public void loadNBTData(NBTTagCompound tag) {
+        super.loadNBTData(tag);
+        var distinct = new HashSet<GTUtility.ItemId>();
+        if (mOutputItems != null) {
+            for (ItemStack output : mOutputItems) {
+                if (output != null && output.stackSize > 0) distinct.add(GTUtility.ItemId.createNoCopy(output));
+            }
+        }
+        drawnProductKinds = distinct.size();
+    }
+
+    @Override
     public CheckRecipeResult checkProcessing() {
         ItemStack selector = getControllerSlot();
         List<ItemStack> pool = recipes.products(selector);
@@ -189,8 +245,10 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
         long itemsPerDraw = ITEMS_PER_DRAW * multiplier;
         int[] draws = new int[pool.size()];
         Random random = getBaseMetaTileEntity().getWorld().rand;
+        drawnProductKinds = 0;
         for (int i = 0; i < DRAWS; i++) {
-            draws[random.nextInt(pool.size())]++;
+            int index = random.nextInt(pool.size());
+            if (draws[index]++ == 0) drawnProductKinds++;
         }
 
         // GT combines the output stacks into a long-valued histogram before it visits the output buses.
