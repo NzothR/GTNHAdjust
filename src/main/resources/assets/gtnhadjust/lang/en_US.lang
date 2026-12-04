@@ -203,6 +203,7 @@ gtnhadjust.recipe.substance_reshaping=Substance Reshaping Device
 gtnhadjust.machine.singularity=Singularity
 gtnhadjust.machine.singularity.selector=Insert an ecosystem machine into the controller slot to choose a product pool.
 gtnhadjust.machine.singularity.production=Draws random products every 3 seconds without power. Each extra selector doubles the output, up to the parallel limit.
+gtnhadjust.machine.singularity.optional_fluid_hatch=Fluid output hatches are optional. Ecosystem products use item output buses.
 gtnhadjust.machine.singularity.front=Front center
 gtnhadjust.machine.singularity.casing=Stable Titanium Machine Casing
 gtnhadjust.machine.singularity.hatch=Any casing

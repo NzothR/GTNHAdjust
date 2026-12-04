@@ -18,6 +18,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.google.common.collect.ImmutableMap;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
@@ -36,6 +37,9 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.render.TextureFactory;
+import gregtech.api.structure.error.ErrorType;
+import gregtech.api.structure.error.StructureError;
+import gregtech.api.structure.error.StructureErrors;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
@@ -101,7 +105,8 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
                         new String[][] { { "hhh", "hhh", "hhh" }, { "h~h", "h-h", "hhh" }, { "hhh", "hhh", "hhh" } }))
                 .addElement(
                     'h',
-                    buildHatchAdder(Singularity.class).atLeast(OutputHatch, OutputBus, Maintenance)
+                    buildHatchAdder(Singularity.class)
+                        .atLeast(ImmutableMap.of(OutputBus, 1, Maintenance, 1, OutputHatch, 0))
                         .casingIndex(casingTexture())
                         .hint(1)
                         .buildAndChain(
@@ -120,12 +125,16 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
     }
 
     @Override
-    public boolean checkMachine(IGregTechTileEntity tile, ItemStack stack) {
+    public void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
         casings = 0;
-        return checkPiece(MAIN, 1, 1, 0) && casings >= 4
-            && mMaintenanceHatches.size() == 1
-            && !mOutputBusses.isEmpty()
-            && !mOutputHatches.isEmpty();
+        if (!checkPiece(MAIN, 1, 1, 0, errors)) return;
+
+        if (casings < 4) errors.add(StructureErrors.missingCasings(casings, 4));
+        if (mOutputBusses.isEmpty()) errors.add(StructureErrors.missingHatch(OutputBus));
+        int maintenance = mMaintenanceHatches.size();
+        if (maintenance != 1) {
+            errors.add(StructureErrors.hatchCount(ErrorType.NOT_MATCH, Maintenance, maintenance, 1));
+        }
     }
 
     @Override
@@ -135,7 +144,7 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
 
     @Override
     public int survivalConstruct(ItemStack stack, int budget, ISurvivalBuildEnvironment environment) {
-        return mMachine ? -1 : survivialBuildPiece(MAIN, stack, 1, 1, 0, budget, environment, false, true);
+        return mMachine ? -1 : survivalBuildPiece(MAIN, stack, 1, 1, 0, budget, environment, false, true);
     }
 
     @Override
@@ -161,12 +170,12 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
         return new MultiblockTooltipBuilder().addMachineType(StatCollector.translateToLocal(SingularityRecipes.NAME))
             .addInfo(StatCollector.translateToLocal(NAME + ".selector"))
             .addInfo(StatCollector.translateToLocal(NAME + ".production"))
+            .addInfo(StatCollector.translateToLocal(NAME + ".optional_fluid_hatch"))
             .beginStructureBlock(3, 3, 3, true)
             .addController(StatCollector.translateToLocal(NAME + ".front"))
-            .addCasingInfoRange(StatCollector.translateToLocal(NAME + ".casing"), 4, 22, false)
+            .addCasingInfoRange(StatCollector.translateToLocal(NAME + ".casing"), 4, 23, false)
             .addMaintenanceHatch(StatCollector.translateToLocal(NAME + ".hatch"), 1)
             .addOutputBus(StatCollector.translateToLocal(NAME + ".hatch"), 1)
-            .addOutputHatch(StatCollector.translateToLocal(NAME + ".hatch"), 1)
             .toolTipFinisher();
     }
 
