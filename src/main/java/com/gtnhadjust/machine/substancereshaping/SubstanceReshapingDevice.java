@@ -10,14 +10,11 @@ import static gregtech.api.enums.HatchElement.OutputBus;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
-import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -40,7 +37,6 @@ import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
-import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.GTOreDictUnificator;
@@ -55,7 +51,6 @@ public final class SubstanceReshapingDevice extends MTEEnhancedMultiBlockBase<Su
     private static final String NAME = "gtnhadjust.machine.substance_reshaping";
     private static final String MAIN = "main";
     private static final int OFFSET = 4;
-    private static final int RECIPE_PASSES = 10;
     private static final String[][] SHAPE = {
         { "         ", "   BCB   ", "   BCB   ", " BBCCCBB ", " CCCACCC ", " BBCCCBB ", "   BCB   ", "   BCB   ",
             "         " },
@@ -189,26 +184,6 @@ public final class SubstanceReshapingDevice extends MTEEnhancedMultiBlockBase<Su
         logic.setAvailableVoltage(0);
         logic.setAvailableAmperage(1);
         logic.setAmperageOC(false);
-    }
-
-    @Override
-    public CheckRecipeResult checkProcessing() {
-        CheckRecipeResult first = super.checkProcessing();
-        if (!first.wasSuccessful()) return first;
-
-        List<ItemStack> items = new ArrayList<>();
-        List<FluidStack> fluids = new ArrayList<>();
-        for (int pass = 1; pass <= RECIPE_PASSES; pass++) {
-            Collections.addAll(items, mOutputItems);
-            Collections.addAll(fluids, mOutputFluids);
-            // Capacity checks cover one recipe pass. Keep that guarantee when protection is enabled.
-            if (pass == RECIPE_PASSES || protectsExcessItem()
-                || protectsExcessFluid()
-                || !super.checkProcessing().wasSuccessful()) break;
-        }
-        mOutputItems = items.toArray(new ItemStack[0]);
-        mOutputFluids = fluids.toArray(new FluidStack[0]);
-        return first;
     }
 
     @Override
