@@ -199,3 +199,14 @@ gtnhadjust.machine.substance_reshaping=物质重塑仪
 gtnhadjust.machine.substance_reshaping.processing=每轮重塑耗时 5 秒，无需供电。
 gtnhadjust.machine.substance_reshaping.casings=可替换的机器外壳
 gtnhadjust.recipe.substance_reshaping=物质重塑仪
+
+gtnhadjust.machine.singularity=奇点
+gtnhadjust.machine.singularity.selector=将生态机器放入主机槽，选择对应的产物池。
+gtnhadjust.machine.singularity.production=每 3 秒随机产出，无需供电。主机槽每多一台机器，产量翻倍，直到并行上限。
+gtnhadjust.machine.singularity.front=正面中央
+gtnhadjust.machine.singularity.casing=稳定钛机械方块
+gtnhadjust.machine.singularity.hatch=任意外壳位置
+recipe.gtnhadjust.singularity.ecosystem=奇点生态采集
+recipe.gtnhadjust.singularity.ecosystem.description=每 3 秒随机产出，耗电 0 EU。
+recipe.gtnhadjust.singularity.ecosystem.page=产物池第 %s/%s 页
+recipe.gtnhadjust.singularity.ecosystem.selector=主机槽中的机器保留。

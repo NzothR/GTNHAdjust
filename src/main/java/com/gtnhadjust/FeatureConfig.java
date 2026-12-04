@@ -23,7 +23,7 @@ final class FeatureConfig {
         "libertasLinkedHatchSettings", "libertasLinkedHatchBuffer", "libertasWirelessCardDisplay",
         "libertasGtnlLinkedHatchVoltage", "questSearchMissingEntryFix", "singleblockUpgradeCovers",
         "advancedAssemblyLineHatchVoltage", "tstNetherInterfaceRecipe", "extremeGreenhouse", "mineralSatelliteRecipes",
-        "fluidSatelliteRecipes", "assemblySatelliteRecipes", "assemblySatelliteThaumcraft" };
+        "fluidSatelliteRecipes", "assemblySatelliteRecipes", "assemblySatelliteThaumcraft", "singularity" };
     private static Properties switches;
 
     private FeatureConfig() {}

@@ -199,3 +199,14 @@ gtnhadjust.machine.substance_reshaping=Substance Reshaping Device
 gtnhadjust.machine.substance_reshaping.processing=Reshapes materials in 5 seconds without consuming EU.
 gtnhadjust.machine.substance_reshaping.casings=Replaceable casing
 gtnhadjust.recipe.substance_reshaping=Substance Reshaping Device
+
+gtnhadjust.machine.singularity=Singularity
+gtnhadjust.machine.singularity.selector=Insert an ecosystem machine into the controller slot to choose a product pool.
+gtnhadjust.machine.singularity.production=Draws random products every 3 seconds without power. Each extra selector doubles the output, up to the parallel limit.
+gtnhadjust.machine.singularity.front=Front center
+gtnhadjust.machine.singularity.casing=Stable Titanium Machine Casing
+gtnhadjust.machine.singularity.hatch=Any casing
+recipe.gtnhadjust.singularity.ecosystem=Singularity Ecosystem
+recipe.gtnhadjust.singularity.ecosystem.description=Random output every 3 s, 0 EU.
+recipe.gtnhadjust.singularity.ecosystem.page=Product pool page %s/%s
+recipe.gtnhadjust.singularity.ecosystem.selector=The controller keeps the selector.

@@ -13,6 +13,7 @@ import com.gtnhadjust.libertas.WirelessCardDisplay;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.greenhouse.ExtremeGreenhouse;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
+import com.gtnhadjust.machine.singularity.Singularity;
 import com.gtnhadjust.machine.solararray.SolarEnergyArray;
 import com.gtnhadjust.machine.substancereshaping.SubstanceReshapingDevice;
 import com.gtnhadjust.machine.windturbine.WindTurbine;
@@ -66,6 +67,7 @@ public class GTNHAdjust {
     private boolean riftBracelet;
     private SubstanceReshapingDevice substanceReshapingDevice;
     private WindTurbine windTurbine;
+    private Singularity singularity;
     private SolarEnergyArray solarEnergyArray;
 
     /** Initializes the features selected by the startup switches. */
@@ -93,6 +95,7 @@ public class GTNHAdjust {
             if (FeatureConfig.enabled("substanceReshapingDevice", true)) {
                 substanceReshapingDevice = new SubstanceReshapingDevice();
             }
+            if (FeatureConfig.enabled("singularity", true)) singularity = new Singularity();
             if (FeatureConfig.enabled("solarEnergyArray", true)) solarEnergyArray = new SolarEnergyArray();
         }
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
@@ -155,6 +158,7 @@ public class GTNHAdjust {
         if (advancedSpawner) AdvancedSpawner.registerRecipe();
         if (windTurbine != null) windTurbine.registerRecipe();
         if (solarEnergyArray != null) solarEnergyArray.registerRecipe();
+        if (singularity != null) singularity.registerCraftingRecipe();
         if (substanceReshapingDevice != null) substanceReshapingDevice.registerRecipes();
     }
 
@@ -172,6 +176,7 @@ public class GTNHAdjust {
         }
         if (extremeGreenhouse) ExtremeGreenhouse.registerRecipe();
         if (mineralIntegrator) MineralIntegrator.scheduleRecipes();
+        if (singularity != null) singularity.loadEcosystem();
     }
 
     static boolean integratorGtnrSupported() {
