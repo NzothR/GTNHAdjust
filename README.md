@@ -142,11 +142,7 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 
 「拆除模式」默认关闭，旧 `dismantle=1` 也可启用。潜行右键已有主机后按从上到下的层顺序拆除。开启持续搭建时可自动继续拆除。生存施工的普通材料先取背包，再取无线 AE。流体源先取 AE，再取兼容容器。回收流体也先送 AE，剩余部分装入背包容器，再清除未接收的流体。无线访问使用已注册的 AE 终端处理器，包括 GTNR 二合一无线终端。
 
-搭建与拆除共用 `config/gtnhadjust.cfg` 的 `projector` 设置。默认每批 1 层、1024 个方块，间隔 20 tick。每个固定结构分别使用完整的层数与方块上限。每批选中的层先放普通方块再放流体，拆除时先移走流体。信道 `xy_build_layers`、`xy_build_blocks` 和 `xy_build_interval` 可分别覆盖这三个值，普通搭建、持续搭建和拆除统一从当前施工投影仪读取。固定虚影保留固定时的结构等级和专属结构信道，调整后重新固定即可使用新结构。瞄准距离由两端的 `projector.previewReach` 设置，默认 16 格，范围 1–64，可用 `xy_preview_reach` 信道覆盖。配置修改后重启。`betterProjector` 在 `config/gtnhadjust-features.properties` 默认开启，联机需两端安装同版本并重启。
-
-`projectorFastPlacement` 默认开启，联机两端使用相同设置并重启。服务端固定虚影时缓存坐标和结构定义。施工实时读世界，已匹配的固定方块直接跳过，空位使用缓存的材料执行物品放置并扣除材料。共享位置、替换、流体、主机、舱室和动态结构元素继续使用原生逻辑。
-
-GTNH 2.9.2 默认关闭施工计时。排查时可在单人客户端或独立服务端的 `config/gtnhadjust.cfg` 中，将 `projector` 下的 `B:buildTiming` 设为 `true` 并重启。服务端日志搜索 `Projector timing`，按维度、主机坐标和世界 tick 对照同一轮施工。日志记录读图、共享位置分析、持续施工材料预检、已有主机舱室检查、每批扫描与放置、同步和批次总耗时。时间单位为毫秒。固定虚影命中缓存时记录 `pinnedLayoutCacheHit`。每批记录快速匹配、快速放置成功及回退调用数，`fastWriteMs` 单独记录快速路径调用放置钩子的耗时。`placementLoopMs` 包含 `placeMs`，后者累计放置调用内的取料与落块耗时，`maxPlaceMs` 是最慢的单次调用。`scheduleStructureCheck` 记录向 GT 提交复检的耗时，GT 随后在自己的 tick 中执行复检。
+搭建与拆除共用 `config/gtnhadjust.cfg` 的 `projector` 设置。默认每批 1 层、1024 个方块，间隔 20 tick。所有已固定结构在同一批次施工，每个结构分别使用完整的层数与方块上限。每批选中的层先放普通方块再放流体，拆除时先移走流体。信道 `xy_build_layers`、`xy_build_blocks` 和 `xy_build_interval` 可分别覆盖这三个值，普通搭建、持续搭建和拆除统一从当前施工投影仪读取。固定虚影保留固定时的结构等级和专属结构信道，调整后重新固定即可使用新结构。瞄准距离由两端的 `projector.previewReach` 设置，默认 16 格，范围 1–64，可用 `xy_preview_reach` 信道覆盖。配置修改后重启。`betterProjector` 在 `config/gtnhadjust-features.properties` 默认开启，联机需两端安装同版本并重启。
 
 当前目标为 GTNH 2.9.2、StructureLib 1.4.47 和 GregTech 5.09.54.277。新放置流程读取使用 StructureLib 结构定义的 GT 多方块主机，也支持经 GregTech `StructureWrapper` 构造的机器，例如 Matter Manipulator 0.1.77-GTNH 的量子上行链路。无法读取放置定义的机器可取消选择后使用已有主机上的原版投影仪交互。
 

@@ -5,7 +5,6 @@ import java.util.BitSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,7 +15,6 @@ import java.util.function.Predicate;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -62,44 +60,7 @@ public final class ProjectorBuild {
     private static final Map<EntityPlayerMP, Job> JOBS = new WeakHashMap<>();
     private static final Map<EntityPlayerMP, Long> LAST_BATCH = new WeakHashMap<>();
     private static final Map<UUID, NBTTagList> SERVER_PINS = new HashMap<>();
-    private static final Map<UUID, Map<NBTTagCompound, CachedPin>> PIN_LAYOUTS = new HashMap<>();
-
-    private static final class CachedPin {
-
-        final ProjectorBlueprint blueprint;
-        final ProjectorBlueprint.Layout layout;
-
-        CachedPin(ProjectorBlueprint blueprint, ProjectorBlueprint.Layout layout) {
-            this.blueprint = blueprint;
-            this.layout = layout;
-        }
-    }
-
     private static final Map<EntityPlayer, NBTTagList> CLIENT_PINS = new WeakHashMap<>();
-
-    // Zero means timing is disabled. Durations are wall-clock time on the server thread.
-    private static long timingStart() {
-        return GTNHAdjust.projectorBuildTiming ? System.nanoTime() : 0;
-    }
-
-    private static long elapsed(long start) {
-        return start == 0 ? 0 : System.nanoTime() - start;
-    }
-
-    private static double millis(long nanos) {
-        return nanos / 1_000_000.0;
-    }
-
-    private static void logStage(World world, ChunkCoordinates controller, String stage, long start) {
-        if (start == 0) return;
-        GTNHAdjust.LOG.info(
-            "Projector timing stage={} dim={} controller={} tick={} ms={}",
-            stage,
-            world.provider.dimensionId,
-            controller,
-            world.getTotalWorldTime(),
-            millis(elapsed(start)));
-    }
 
     static NBTTagList pins(EntityPlayer player) {
         if (player.worldObj.isRemote) return CLIENT_PINS.computeIfAbsent(player, ignored -> new NBTTagList());
@@ -114,7 +75,6 @@ public final class ProjectorBuild {
     public void onLogout(cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.player instanceof EntityPlayerMP player) endJob(player);
         SERVER_PINS.remove(event.player.getUniqueID());
-        PIN_LAYOUTS.remove(event.player.getUniqueID());
     }
 
     @SubscribeEvent
@@ -172,38 +132,10 @@ public final class ProjectorBuild {
         pin.setBoolean("mirror", ProjectorItem.mode(stack, "projectorMirror"));
         pin.setTag("trigger", trigger.getTagCompound());
         pins.appendTag(pin);
-        cachedPins(player).put(pin, new CachedPin(blueprint, layout(blueprint, pin)));
 
         if (count + 1 == available) ProjectorItem.selectController(stack, -1);
         ProjectorRegistration.syncPins(player);
         sync(player);
-    }
-
-    private static Map<NBTTagCompound, CachedPin> cachedPins(EntityPlayerMP player) {
-        return PIN_LAYOUTS.computeIfAbsent(player.getUniqueID(), ignored -> new IdentityHashMap<>());
-    }
-
-    /** Releases cached layouts as pins are removed, including when cut mode clears all pins. */
-    static void prunePinLayouts(EntityPlayerMP player, NBTTagList pins) {
-        Map<NBTTagCompound, CachedPin> cached = PIN_LAYOUTS.get(player.getUniqueID());
-        if (cached == null) return;
-        Set<NBTTagCompound> live = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-        for (int i = 0; i < pins.tagCount(); i++) live.add(pins.getCompoundTagAt(i));
-        cached.keySet()
-            .retainAll(live);
-    }
-
-    private static ProjectorBlueprint.Layout layout(ProjectorBlueprint blueprint, NBTTagCompound pin) {
-        return blueprint.layout(
-            pin.getInteger("x"),
-            pin.getInteger("y"),
-            pin.getInteger("z"),
-            pin.getInteger("rotation"),
-            pin.getBoolean("mirror"),
-            pin.getInteger("corner"),
-            pin.hasKey("viewer") ? pin.getInteger("viewer") : pin.getInteger("rotation"),
-            pin.getInteger("roll"),
-            pin.hasKey("viewer"));
     }
 
     static int aimedPin(net.minecraft.entity.player.EntityPlayer player, ItemStack stack) {
@@ -218,15 +150,19 @@ public final class ProjectorBuild {
         for (int i = 0; i < pins.tagCount(); i++) {
             NBTTagCompound pin = pins.getCompoundTagAt(i);
             if (pin.getInteger("dim") != player.dimension) continue;
-            CachedPin cached = player instanceof EntityPlayerMP server ? cachedPins(server).get(pin) : null;
-            ProjectorBlueprint.Layout layout;
-            if (cached != null) layout = cached.layout;
-            else {
-                var blueprint = ProjectorBlueprint
-                    .read(ProjectorRegistration.controllerStack(pin.getInteger("id")), pinTrigger(stack, pin));
-                if (blueprint == null) continue;
-                layout = layout(blueprint, pin);
-            }
+            var blueprint = ProjectorBlueprint
+                .read(ProjectorRegistration.controllerStack(pin.getInteger("id")), pinTrigger(stack, pin));
+            if (blueprint == null) continue;
+            var layout = blueprint.layout(
+                pin.getInteger("x"),
+                pin.getInteger("y"),
+                pin.getInteger("z"),
+                pin.getInteger("rotation"),
+                pin.getBoolean("mirror"),
+                pin.getInteger("corner"),
+                pin.hasKey("viewer") ? pin.getInteger("viewer") : pin.getInteger("rotation"),
+                pin.getInteger("roll"),
+                pin.hasKey("viewer"));
             var min = layout.min();
             var max = layout.max();
             var box = net.minecraft.util.AxisAlignedBB
@@ -280,33 +216,28 @@ public final class ProjectorBuild {
         for (int i = 0; i < pins.tagCount(); i++) {
             NBTTagCompound pin = pins.getCompoundTagAt(i);
             if (pin.getInteger("dim") != player.dimension) continue;
-            ItemStack trigger = pinTrigger(stack, pin);
-            long layoutStart = timingStart();
-            CachedPin cached = cachedPins(player).get(pin);
-            if (cached == null) {
-                ItemStack controller = ProjectorItem.controller(player, pin.getInteger("id"));
-                if (controller == null) controller = ProjectorRegistration.controllerStack(pin.getInteger("id"));
-                ProjectorBlueprint blueprint = ProjectorBlueprint.read(controller, trigger);
-                if (blueprint == null) {
-                    message(player, "unsupported");
-                    return;
-                }
-                cached = new CachedPin(blueprint, layout(blueprint, pin));
-                cachedPins(player).put(pin, cached);
-                logStage(player.worldObj, cached.layout.controller(), "pinnedLayout", layoutStart);
-            } else {
-                logStage(player.worldObj, cached.layout.controller(), "pinnedLayoutCacheHit", layoutStart);
+            ItemStack controller = ProjectorItem.controller(player, pin.getInteger("id"));
+            if (controller == null) {
+                // A paused build may already have installed its controller.
+                controller = ProjectorRegistration.controllerStack(pin.getInteger("id"));
             }
-            var layout = cached.layout;
-            plans.add(
-                new Plan(
-                    cached.blueprint,
-                    new ArrayList<>(layout.cells()),
-                    trigger,
-                    layout.controller(),
-                    layout.facing(),
-                    pin,
-                    false));
+            ItemStack trigger = pinTrigger(stack, pin);
+            ProjectorBlueprint blueprint = ProjectorBlueprint.read(controller, trigger);
+            if (blueprint == null) {
+                message(player, "unsupported");
+                return;
+            }
+            var layout = blueprint.layout(
+                pin.getInteger("x"),
+                pin.getInteger("y"),
+                pin.getInteger("z"),
+                pin.getInteger("rotation"),
+                pin.getBoolean("mirror"),
+                pin.getInteger("corner"),
+                pin.hasKey("viewer") ? pin.getInteger("viewer") : pin.getInteger("rotation"),
+                pin.getInteger("roll"),
+                pin.hasKey("viewer"));
+            plans.add(new Plan(blueprint, layout.cells(), trigger, layout.controller(), layout.facing(), pin, false));
         }
         if (!plans.isEmpty()) start(player, stack, plans, false);
     }
@@ -330,32 +261,27 @@ public final class ProjectorBuild {
             return true;
         }
         ItemStack trigger = ProjectorItem.trigger(stack);
-        ChunkCoordinates controller = new ChunkCoordinates(x, y, z);
         try {
-            long layoutStart = timingStart();
             ProjectorBlueprint blueprint = ProjectorBlueprint.readPlaced(machine, trigger);
             if (blueprint == null) {
                 return false;
             }
             ExtendedFacing facing = machine.getExtendedFacing();
             boolean dismantle = ProjectorItem.dismantling(stack);
-            logStage(player.worldObj, controller, "existingBlueprint", layoutStart);
-            if (!dismantle) {
-                long hatchStart = timingStart();
-                blueprint.rememberInstalledHatches(machine);
-                logStage(player.worldObj, controller, "installedHatches", hatchStart);
-            }
-            layoutStart = timingStart();
-            Plan plan = new Plan(
-                blueprint,
-                blueprint.placedCells(x, y, z, facing),
-                trigger,
-                controller,
-                facing,
-                null,
-                dismantle);
-            logStage(player.worldObj, controller, "existingLayout", layoutStart);
-            start(player, stack, java.util.Collections.singletonList(plan), true);
+            if (!dismantle) blueprint.rememberInstalledHatches(machine);
+            start(
+                player,
+                stack,
+                java.util.Collections.singletonList(
+                    new Plan(
+                        blueprint,
+                        blueprint.placedCells(x, y, z, facing),
+                        trigger,
+                        new ChunkCoordinates(x, y, z),
+                        facing,
+                        null,
+                        dismantle)),
+                true);
         } catch (RuntimeException error) {
             fail(player, error);
         }
@@ -381,15 +307,11 @@ public final class ProjectorBuild {
         Job job = new Job(stack, player.dimension, plans, continuous, existing);
         try {
             boolean creative = player.capabilities.isCreativeMode;
-            long sharedStart = timingStart();
             boolean shared = findSharedCells(plans);
-            logStage(player.worldObj, plans.get(0).controller, "sharedCells", sharedStart);
             boolean checkMaterials = continuous && !creative;
             boolean checkAll = checkMaterials || creative && !existing;
             if (!plans.get(0).dismantle && (shared || checkAll)) {
-                long preflightStart = timingStart();
                 String result = preflight(player, plans, checkMaterials, checkAll);
-                logStage(player.worldObj, plans.get(0).controller, "preflight", preflightStart);
                 if (result != null) {
                     if (!result.isEmpty()) message(player, result);
                     return;
@@ -734,7 +656,6 @@ public final class ProjectorBuild {
     }
 
     private static void tick(EntityPlayerMP player, Job job) {
-        long batchStart = timingStart();
         int blocks = ProjectorItem.setting(job.stack, ProjectorItem.BLOCKS, GTNHAdjust.projectorBlocks, 65536);
         int layers = ProjectorItem.setting(job.stack, ProjectorItem.LAYERS, GTNHAdjust.projectorLayers, 256);
         LAST_BATCH.put(player, (long) player.ticksExisted);
@@ -745,14 +666,7 @@ public final class ProjectorBuild {
         NBTTagList pins = pins(player);
         for (Plan plan : job.plans) {
             if (plan.done()) continue;
-            if (plan.paused) {
-                long resumeStart = player.ticksExisted >= plan.nextMaterialCheck && plan.materialWait != null
-                    ? timingStart()
-                    : 0;
-                boolean resumed = plan.resumeWithMaterials(player, env);
-                logStage(player.worldObj, plan.controller, "resumeMaterials", resumeStart);
-                if (!resumed) continue;
-            }
+            if (plan.paused && !plan.resumeWithMaterials(player, env)) continue;
             attempted = true;
             boolean controllerPlaced = plan.pin != null && plan.pin.getBoolean("controllerPlaced");
             int before = plan.finished.cardinality();
@@ -778,10 +692,8 @@ public final class ProjectorBuild {
                 }
             }
         }
-        long syncStart = attempted ? timingStart() : 0;
         if (pinsChanged) ProjectorRegistration.syncPins(player);
         if (attempted) sync(player);
-        logStage(player.worldObj, job.plans.get(0).controller, "sync", syncStart);
         if (job.plans.stream()
             .allMatch(Plan::done)) {
             endJob(player);
@@ -791,7 +703,6 @@ public final class ProjectorBuild {
             || job.existing && !job.continuous) {
                 endJob(player);
             }
-        if (attempted) logStage(player.worldObj, job.plans.get(0).controller, "batchTotal", batchStart);
     }
 
     static void sync(EntityPlayerMP player) {
@@ -930,7 +841,6 @@ public final class ProjectorBuild {
         boolean missing;
         boolean paused;
         boolean structureUpdatePending;
-        long fixedWriteNanos;
         Cell materialWait;
         int nextMaterialCheck;
 
@@ -983,32 +893,22 @@ public final class ProjectorBuild {
                 missing = true;
                 return;
             }
-            long scanStart = timingStart();
-            int scanned = 0;
-            int fastMatches = 0;
             List<Integer> solids = new ArrayList<>(), fluids = new ArrayList<>();
             int level = Integer.MIN_VALUE;
             for (int i = cursor; i < cells.size(); i = finished.nextClearBit(i + 1)) {
                 Cell cell = cells.get(i);
                 ChunkCoordinates p = cell.offset();
                 if (p.posY != level && layers == 0) break;
-                scanned++;
                 if (!world.blockExists(p.posX, p.posY, p.posZ)) {
                     positionFailure(
                         player,
                         p,
                         p.posY < 0 || p.posY >= world.getHeight() ? "outside_height" : "unloaded");
                     missing = true;
-                    logStage(player.worldObj, controller, "scanUnloaded", scanStart);
                     return;
                 }
                 SharedCell group = shared.get(cell);
-                boolean fixed = !creative && fastBlock(cell, group);
-                Block current = fixed ? world.getBlock(p.posX, p.posY, p.posZ) : null;
-                boolean matched = fixed && cell.fixed.matches(current, world, p);
-                if (matched) fastMatches++;
-                if (matched || (fixed ? current != Blocks.air && alreadyPlaced(cell, player, env)
-                    : group == null ? alreadyPlaced(cell, player, env) : group.accepts(world))) {
+                if (group == null ? alreadyPlaced(cell, player, env) : group.accepts(world)) {
                     if (pin != null && cell.element() == null) pin.setBoolean("controllerPlaced", true);
                     finished.set(i);
                     continue;
@@ -1017,7 +917,7 @@ public final class ProjectorBuild {
                     if (layers-- == 0) break;
                     level = p.posY;
                 }
-                Fluid fluid = cell.element() == null || fixed ? null
+                Fluid fluid = cell.element() == null ? null
                     : HologramFluidPlacement.fluid(
                         cell.element(),
                         blueprint.probe(),
@@ -1030,15 +930,6 @@ public final class ProjectorBuild {
                 (fluid == null ? solids : fluids).add(i);
             }
             solids.addAll(fluids);
-            long scanNanos = elapsed(scanStart);
-            long placementStart = timingStart();
-            int placementCalls = 0;
-            int fastCalls = 0;
-            long fastPlaceNanos = 0;
-            fixedWriteNanos = 0;
-            int fastPlaced = 0;
-            long placeNanos = 0;
-            long maxPlaceNanos = 0;
             int changed = 0;
             for (int i : solids) {
                 if (changed >= maximum) break;
@@ -1056,30 +947,15 @@ public final class ProjectorBuild {
                         break;
                     }
                 }
-                ChunkCoordinates pos = cell.offset();
-                boolean editable = canEdit(player, pos, trigger);
-                boolean fast = !creative && fastBlock(cell, group)
-                    && world.getBlock(pos.posX, pos.posY, pos.posZ) == Blocks.air;
-                if (!editable || !fast && obstructed(blueprint, cell, facing, player, trigger, env)) {
+                boolean editable = canEdit(player, cell.offset(), trigger);
+                if (!editable || obstructed(blueprint, cell, facing, player, trigger, env)) {
                     positionFailure(player, cell.offset(), editable ? "blocked" : "protected");
                     missing = true;
                     break;
                 }
                 List<IChatComponent> details = new ArrayList<>();
-                long placeStart = timingStart();
-                PlaceResult result = fast ? placeFixed(player, env.getSource(), cell)
-                    : creative ? placeCreative(player, env, cell, group)
-                        : place(player, env.withChatter(details::add), cell);
-                if (placeStart != 0) {
-                    long duration = elapsed(placeStart);
-                    placementCalls++;
-                    placeNanos += duration;
-                    if (fast) {
-                        fastCalls++;
-                        fastPlaceNanos += duration;
-                    }
-                    maxPlaceNanos = Math.max(maxPlaceNanos, duration);
-                }
+                PlaceResult result = creative ? placeCreative(player, env, cell, group)
+                    : place(player, env.withChatter(details::add), cell);
                 if (result != PlaceResult.ACCEPT && result != PlaceResult.ACCEPT_STOP
                     && (result != PlaceResult.SKIP
                         || !(group == null ? alreadyPlaced(cell, player, env) : group.accepts(world)))) {
@@ -1107,7 +983,6 @@ public final class ProjectorBuild {
                 }
                 if (result == PlaceResult.ACCEPT || result == PlaceResult.ACCEPT_STOP) {
                     changed++;
-                    if (fast) fastPlaced++;
                     if (!creative && pin == null) structureUpdatePending = true;
                 }
                 if (group != null && !group.accepts(world)) {
@@ -1120,36 +995,10 @@ public final class ProjectorBuild {
                 finished.set(i);
             }
             cursor = finished.nextClearBit(cursor);
-            if (placementStart != 0) GTNHAdjust.LOG.info(
-                "Projector timing stage=build dim={} controller={} tick={} creative={} cells={} scanned={} queued={} "
-                    + "calls={} placed={} fastMatches={} fastCalls={} fastPlaced={} fallbackCalls={} fastPlaceMs={} fastWriteMs={} "
-                    + "scanMs={} placementLoopMs={} placeMs={} maxPlaceMs={}",
-                player.dimension,
-                controller,
-                world.getTotalWorldTime(),
-                creative,
-                cells.size(),
-                scanned,
-                solids.size(),
-                placementCalls,
-                changed,
-                fastMatches,
-                fastCalls,
-                fastPlaced,
-                placementCalls - fastCalls,
-                millis(fastPlaceNanos),
-                millis(fixedWriteNanos),
-                millis(scanNanos),
-                millis(elapsed(placementStart)),
-                millis(placeNanos),
-                millis(maxPlaceNanos));
             if (creative && changed > 0
                 && pin == null
-                && blueprint.probe() instanceof MTEEnhancedMultiBlockBase<?>machine) {
-                long checkStart = timingStart();
+                && blueprint.probe() instanceof MTEEnhancedMultiBlockBase<?>machine)
                 machine.checkStructure(true, machine.getBaseMetaTileEntity());
-                logStage(player.worldObj, controller, "creativeStructureCheck", checkStart);
-            }
         }
 
         /** Lets GregTech schedule a single refresh when this survival build stops modifying the machine. */
@@ -1162,9 +1011,7 @@ public final class ProjectorBuild {
             World world = base.getWorld();
             int x = controller.posX, y = controller.posY, z = controller.posZ;
             if (world != null && world.blockExists(x, y, z) && world.getTileEntity(x, y, z) == base) {
-                long updateStart = timingStart();
                 machine.onMachineBlockUpdate();
-                logStage(world, controller, "scheduleStructureCheck", updateStart);
             }
         }
 
@@ -1234,39 +1081,6 @@ public final class ProjectorBuild {
                 p.posZ,
                 trigger,
                 cell.environment(env));
-        }
-
-        /** A fixed, unshared cell can use the exact material without consulting the placement element again. */
-        private boolean fastBlock(Cell cell, SharedCell group) {
-            if (group != null || cell.fixedMaterial == null || pin == null && ProjectorItem.replaceTiers(trigger))
-                return false;
-            ItemStack allocation = reserved.get(cell);
-            return allocation == null || same(allocation, cell.fixedMaterial);
-        }
-
-        /** Uses the item's normal placement hook so Forge events and block initialization still run. */
-        private PlaceResult placeFixed(EntityPlayerMP player, IItemSource source, Cell cell) {
-            ItemStack material = cell.fixedMaterial;
-            ChunkCoordinates p = cell.offset();
-            World world = player.worldObj;
-            if (!source.takeOne(material, true)) return PlaceResult.REJECT;
-            long writeStart = timingStart();
-            boolean placed = material.copy()
-                .tryPlaceItemIntoWorld(
-                    player,
-                    world,
-                    p.posX,
-                    p.posY,
-                    p.posZ,
-                    ForgeDirection.UP.ordinal(),
-                    0.5f,
-                    0.5f,
-                    0.5f);
-            fixedWriteNanos += elapsed(writeStart);
-            if (!placed) return PlaceResult.REJECT;
-            if (source.takeOne(material, false)) return PlaceResult.ACCEPT;
-            world.setBlockToAir(p.posX, p.posY, p.posZ);
-            return PlaceResult.REJECT;
         }
 
         private PlaceResult place(EntityPlayerMP player, AutoPlaceEnvironment env, Cell cell) {
@@ -1452,9 +1266,7 @@ public final class ProjectorBuild {
             }
             IConstructable target = ProjectorItem.at(world, controller.posX, controller.posY, controller.posZ);
             if (target == null) return;
-            long constructStart = timingStart();
             target.construct(trigger, false);
-            logStage(player.worldObj, controller, "creativeConstruct", constructStart);
             cursor = cells.size();
             finished.set(0, cursor);
         }
