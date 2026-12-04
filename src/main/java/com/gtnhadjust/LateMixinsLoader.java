@@ -169,6 +169,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         boolean gtnr = Loader.isModLoaded("gtneverreset");
         if (gtnr && Loader.isModLoaded("gregtech")) {
+            if (Loader.isModLoaded("appliedenergistics2")
+                && FeatureConfig.enabled("gtnrGuaranteedPatternOutputs", true)) {
+                mixins.add("gtnr.CrossRecipeGuaranteedOutputsMixin");
+            }
             boolean factoryThaumcraft = jointFactoryThaumcraftEnabled();
             boolean satelliteThaumcraft = assemblySatelliteThaumcraftEnabled();
             boolean satelliteRecipes = mineralSatelliteRecipesEnabled() || fluidSatelliteRecipesEnabled()
