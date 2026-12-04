@@ -195,3 +195,7 @@ gtnhadjust.machine.extreme_greenhouse.threads.parallel=并行数
 gtnhadjust.machine.extreme_greenhouse.threads.row=线程%s
 gtnhadjust.machine.extreme_greenhouse.threads.page=%s/%s 页
 gtnhadjust.machine.extreme_greenhouse.threads.seed=种子名称
+gtnhadjust.machine.substance_reshaping=物质重塑仪
+gtnhadjust.machine.substance_reshaping.processing=每轮重塑耗时 5 秒，无需供电。
+gtnhadjust.machine.substance_reshaping.casings=可替换的机器外壳
+gtnhadjust.recipe.substance_reshaping=物质重塑仪

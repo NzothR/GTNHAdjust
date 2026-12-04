@@ -195,3 +195,7 @@ gtnhadjust.machine.extreme_greenhouse.threads.parallel=Parallel
 gtnhadjust.machine.extreme_greenhouse.threads.row=Thread %s
 gtnhadjust.machine.extreme_greenhouse.threads.page=Page %s/%s
 gtnhadjust.machine.extreme_greenhouse.threads.seed=Seed
+gtnhadjust.machine.substance_reshaping=Substance Reshaping Device
+gtnhadjust.machine.substance_reshaping.processing=Reshapes materials in 5 seconds without consuming EU.
+gtnhadjust.machine.substance_reshaping.casings=Replaceable casing
+gtnhadjust.recipe.substance_reshaping=Substance Reshaping Device

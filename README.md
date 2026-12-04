@@ -64,6 +64,14 @@
 
 移植来源为 EyeOfHarmonyBuffer 提交 `608bc30bd31cdad2878816007a20247c7a0b38e1`。移植代码、结构及风机模型和贴图遵循上游 GPL-3.0，许可全文随 JAR 提供于 `META-INF/LICENSE-EyeOfHarmonyBuffer.txt`。
 
+## 物质重塑仪
+
+移植万宁鸿蒙 [2.9.0 适配版](https://github.com/SafariXiu/EyeOfHarmonyBuffer/commit/1d36dd23) 的 EV 简化版。控制器在 EV 装配机制作，使用 8 个钨钢坚固机械方块、8 个 EV 发射器、8 个 EV 传感器、8 个 EV 力场发生器和 16 个任意 EV 电路板，耗时 30 秒。
+
+多方块沿用上游 9 × 9 × 9 简化结构，可用全息投影仪查看和施工。输入总线、流体输入仓、输出总线、流体输出仓可装在可替换外壳位置。无需能源仓和维护仓，也没有高级版的奇点稳定环等级要求。18 组处理配方均为 5 秒、0 EU/t，单次配方检查最多 10 并行。关闭产物保护后，每轮最多匹配 10 次，可处理多种配方。产物中标为大批量的每种物品或流体每次产出 2,147,483,647 件或 L，按当前产物保护设置与输出端容量出料。
+
+兼容 GTNH 2.9.2 的 GregTech 5.09.54.277、StructureLib 1.4.47 和整合包内的配方材料。开关 `substanceReshapingDevice` 位于 `config/gtnhadjust-features.properties`，默认开启，控制机器和全部配方。联机两端使用相同设置并重启。上游代码和结构遵循 GPL-3.0，许可随 JAR 提供。
+
 ## YSMU × GTNRLib 第一人称手臂
 
 GTNRLib 的第一人称动画进入手臂渲染时，GTNH Adjust 优先使用 YSMU 自定义模型，并沿用动画的肩部变换。GTNRLib 0.1.41 的 YSMU 钩子也会识别 GTNH Adjust 正在获取手臂模型，避免持物和空手动画的接管规则挡住这次查询。没有可用模型时，沿用 GTNRLib 的渲染流程。

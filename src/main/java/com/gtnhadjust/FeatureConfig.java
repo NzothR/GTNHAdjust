@@ -18,12 +18,12 @@ final class FeatureConfig {
         "terminalNeiCraftShortcut", "bookmarkMachineGroups", "hideGtnlShimmerRecipes", "hideGtnrDisassemblerRecipes",
         "cropBreeder", "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
         "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes", "hadronRefineryRecipes",
-        "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray", "advancedMagicSpawner",
-        "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix", "libertasLinkedHatchSettings",
-        "libertasLinkedHatchBuffer", "libertasWirelessCardDisplay", "libertasGtnlLinkedHatchVoltage",
-        "questSearchMissingEntryFix", "singleblockUpgradeCovers", "advancedAssemblyLineHatchVoltage",
-        "tstNetherInterfaceRecipe", "extremeGreenhouse", "mineralSatelliteRecipes", "fluidSatelliteRecipes",
-        "assemblySatelliteRecipes", "assemblySatelliteThaumcraft" };
+        "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray", "substanceReshapingDevice",
+        "advancedMagicSpawner", "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix",
+        "libertasLinkedHatchSettings", "libertasLinkedHatchBuffer", "libertasWirelessCardDisplay",
+        "libertasGtnlLinkedHatchVoltage", "questSearchMissingEntryFix", "singleblockUpgradeCovers",
+        "advancedAssemblyLineHatchVoltage", "tstNetherInterfaceRecipe", "extremeGreenhouse", "mineralSatelliteRecipes",
+        "fluidSatelliteRecipes", "assemblySatelliteRecipes", "assemblySatelliteThaumcraft" };
     private static Properties switches;
 
     private FeatureConfig() {}

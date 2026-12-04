@@ -14,6 +14,7 @@ import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.greenhouse.ExtremeGreenhouse;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.solararray.SolarEnergyArray;
+import com.gtnhadjust.machine.substancereshaping.SubstanceReshapingDevice;
 import com.gtnhadjust.machine.windturbine.WindTurbine;
 import com.gtnhadjust.projector.ProjectorCut;
 import com.gtnhadjust.projector.ProjectorRegistration;
@@ -63,6 +64,7 @@ public class GTNHAdjust {
     private boolean advancedSpawner;
     private boolean extremeGreenhouse;
     private boolean riftBracelet;
+    private SubstanceReshapingDevice substanceReshapingDevice;
     private WindTurbine windTurbine;
     private SolarEnergyArray solarEnergyArray;
 
@@ -88,6 +90,9 @@ public class GTNHAdjust {
         if (hasVersion("gregtech", "5.09.54.277")) {
             if (Loader.isModLoaded("IC2") && Loader.isModLoaded("dreamcraft")
                 && FeatureConfig.enabled("windTurbine", true)) windTurbine = new WindTurbine();
+            if (FeatureConfig.enabled("substanceReshapingDevice", true)) {
+                substanceReshapingDevice = new SubstanceReshapingDevice();
+            }
             if (FeatureConfig.enabled("solarEnergyArray", true)) solarEnergyArray = new SolarEnergyArray();
         }
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
@@ -150,6 +155,7 @@ public class GTNHAdjust {
         if (advancedSpawner) AdvancedSpawner.registerRecipe();
         if (windTurbine != null) windTurbine.registerRecipe();
         if (solarEnergyArray != null) solarEnergyArray.registerRecipe();
+        if (substanceReshapingDevice != null) substanceReshapingDevice.registerRecipes();
     }
 
     /** Registers recipes after the modpack has initialized its items and recipe maps. */
