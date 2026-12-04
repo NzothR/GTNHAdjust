@@ -66,11 +66,7 @@
 
 ## YSMU × GTNRLib 第一人称手臂
 
-使用 YSMU 自定义模型时，GTNRLib 的第一人称持物动画会渲染该模型的手臂。未选择模型或关闭 YSMU 自定义手臂时，沿用 GTNRLib 的原有渲染。
-
-这个功能只在客户端加载，适用于 YSMU 3.1、GTNRLib 0.1.40 和 UniMixins 0.3.1。客户端首次匹配这些模组时，会生成 `config/gtnhadjust-features.properties`，其中 `ysmuAnimatedArms` 默认开启。设为 `false` 并重启客户端即可同时停用两个注入。服务端无需安装 GTNH Adjust 来启用此功能。
-
-构建使用 GTNR 0.1.64 发布中的 `gtneverreset-0.1.64-dev.jar` 和 `gtnrlib-0.1.40-dev.jar`，以及 GTNH 2.9.2 开发实例中的 `ysmu-3.1.jar`，均放在 `ref/libs/`。
+GTNRLib 0.1.41（随 GTNR 0.1.67 发布）原生支持 YSMU 第一人称手臂。GTNH Adjust 0.3.50 移除了临时兼容和 `ysmuAnimatedArms` 开关。升级 GTNRLib 后重启客户端。
 
 ## BetterQuesting 无线 AE 任务检索
 
@@ -94,7 +90,9 @@
 
 `gtnrVirtualTools` 扩展电路、模具、刀具、模头和透镜目录，也包含 TST 白矮星锭模具。开启终端的「保留不消耗物品」后，NEI 导入会保留全部 NC 物品。新样板保存目录内外的 NC 身份，编码时从 ME 原料请求中移除这些项目。目录外工具需要实物或同网 PH 编程器可以提供对应电路，旧样板继续沿用原有格式。TST 恒星冶炼的特殊槽模具沿用机器本身的检查。
 
-兼容 GTNH 2.9.2 的 GTNR 0.1.62 及以上版本、GregTech 5.09.54.277 和 AE2 rv3-beta-1104-GTNH。TST 和 Programmable Hatches 存在时启用对应目录和电路支持。
+兼容 GTNH 2.9.2 的 GTNR 0.1.62 及以上版本、GregTech 5.09.54.277 和 AE2 rv3-beta-1104-GTNH。TST 和 Programmable Hatches 存在时启用对应目录和电路支持。GTNR 0.1.67 的跨配方机器在原生批次数量校验之外，仍会检查 NC 工具的完整身份和供应。
+
+`gtnrVirtualTools` 默认开启，修改后重启客户端和服务端。
 
 ## GTNR 二合一无线终端
 
@@ -112,7 +110,7 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 
 ## NEI 材料查看与机器书签
 
-`terminalNeiAlwaysShowPresence` 在通过 GTNR 终端查看配方时，把库存和缺失标记放到材料右上角，可合成样板标记放在左上角，给底部数量留出空间。需要 NEI 2.8.176-GTNH 和 NotEnoughEnergistics 1.8.0。`terminalSmartIngredients` 在启用 `quickTerminal` 后按收藏、电路和 AE 网络可用状态优先选择实际可用的配方材料。
+`terminalNeiAlwaysShowPresence` 在通过 GTNR 终端查看配方时，把库存和缺失标记常显在材料右上角，给底部数量留出空间。可合成样板图标由 GTNR 0.1.65 起的原生配方页绘制。常显功能需要 NEI 2.8.176-GTNH 和 NotEnoughEnergistics 1.8.0。`terminalSmartIngredients` 在启用 `quickTerminal` 后按收藏、电路和 AE 网络可用状态优先选择实际可用的配方材料。
 
 `bookmarkMachineGroups` 在 NEI 书签组左侧竖线上按 **V**，按实际结构的水平短边、长边、高度和名称排序，无法测量的主机单独成组。按 **Shift+V** 按共同配方池建组，同一主机可进入多个组。需要 NEI 2.8.176-GTNH 和 GregTech 5.09.54.277。
 

@@ -13,10 +13,10 @@ import net.minecraft.launchwrapper.Launch;
 
 final class FeatureConfig {
 
-    private static final String[] DEFAULT_ON = { "ysmuAnimatedArms", "questAeRetrieval", "gtnrVirtualTools",
-        "quickTerminal", "patternDeduplication", "terminalSmartIngredients", "terminalNeiAlwaysShowPresence",
-        "terminalNeiCraftShortcut", "bookmarkMachineGroups", "hideGtnlShimmerRecipes", "hideGtnrDisassemblerRecipes",
-        "cropBreeder", "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
+    private static final String[] DEFAULT_ON = { "questAeRetrieval", "gtnrVirtualTools", "quickTerminal",
+        "patternDeduplication", "terminalSmartIngredients", "terminalNeiAlwaysShowPresence", "terminalNeiCraftShortcut",
+        "bookmarkMachineGroups", "hideGtnlShimmerRecipes", "hideGtnrDisassemblerRecipes", "cropBreeder",
+        "steamGreenhouse", "betterProjector", "offhandPickupFix", "mineralIntegrator", "riftBracelet",
         "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes", "hadronRefineryRecipes",
         "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray", "advancedMagicSpawner",
         "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix", "libertasLinkedHatchSettings",
