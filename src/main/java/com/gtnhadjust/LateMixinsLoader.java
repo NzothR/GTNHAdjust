@@ -165,7 +165,9 @@ public class LateMixinsLoader implements ILateMixinLoader {
         if (gtnr && Loader.isModLoaded("gregtech")) {
             boolean factoryThaumcraft = jointFactoryThaumcraftEnabled();
             boolean satelliteThaumcraft = assemblySatelliteThaumcraftEnabled();
-            if (fluidSatelliteRecipesEnabled() || satelliteThaumcraft) {
+            boolean satelliteRecipes = fluidSatelliteRecipesEnabled() || assemblySatelliteRecipesEnabled()
+                || satelliteThaumcraft;
+            if (satelliteRecipes) {
                 mixins.add("gtnr.NexusSatelliteRecipeMapsMixin");
             }
             if (FeatureConfig.enabled("hadronRefineryRecipes", true)) {
@@ -176,9 +178,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
                 mixins.add("gtnr.JointFactoryPlacerMixin");
                 mixins.add("gtnr.JointFactoryPlacerDataMixin");
             }
+            if (client && (factoryThaumcraft || satelliteRecipes)) {
+                mixins.add("gtnr.RecipeTooltipMixin");
+            }
             if (factoryThaumcraft || satelliteThaumcraft) {
                 mixins.add("gtnr.JointFactoryThaumcraftMixin");
-                if (client) mixins.add("gtnr.ThaumcraftRecipeTooltipMixin");
                 if (client && nei && Loader.isModLoaded("appliedenergistics2"))
                     mixins.add("terminal.QuickTerminalFactoryThaumcraftMixin");
             }
@@ -264,6 +268,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
 
     public static boolean fluidSatelliteRecipesEnabled() {
         return FeatureConfig.enabled("fluidSatelliteRecipes", true);
+    }
+
+    public static boolean assemblySatelliteRecipesEnabled() {
+        return FeatureConfig.enabled("assemblySatelliteRecipes", true);
     }
 
     public static boolean assemblySatelliteThaumcraftEnabled() {

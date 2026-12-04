@@ -54,16 +54,23 @@ public abstract class NexusSatelliteRecipeMapsMixin {
             } else {
                 cir.setReturnValue(gtnhadjust$fluidMaps);
             }
-        } else if (factoryType == 3 && LateMixinsLoader.assemblySatelliteThaumcraftEnabled()) {
-            if (gtnhadjust$assemblyMaps == null) {
-                var maps = new ArrayList<>(cir.getReturnValue());
-                gtnhadjust$append(maps, GTNLRecipeMaps.IndustrialCrucibleRecipes);
-                gtnhadjust$append(maps, GTNLRecipeMaps.IndustrialInfusionCraftingRecipes);
-                gtnhadjust$append(maps, GTNLRecipeMaps.IndustrialShapedArcaneCraftingRecipes);
-                gtnhadjust$assemblyMaps = Collections.unmodifiableList(maps);
+        } else if (factoryType == 3 && (LateMixinsLoader.assemblySatelliteThaumcraftEnabled()
+            || LateMixinsLoader.assemblySatelliteRecipesEnabled())) {
+                if (gtnhadjust$assemblyMaps == null) {
+                    var maps = new ArrayList<>(cir.getReturnValue());
+                    if (LateMixinsLoader.assemblySatelliteThaumcraftEnabled()) {
+                        gtnhadjust$append(maps, GTNLRecipeMaps.IndustrialCrucibleRecipes);
+                        gtnhadjust$append(maps, GTNLRecipeMaps.IndustrialInfusionCraftingRecipes);
+                        gtnhadjust$append(maps, GTNLRecipeMaps.IndustrialShapedArcaneCraftingRecipes);
+                    }
+                    if (LateMixinsLoader.assemblySatelliteRecipesEnabled()) {
+                        gtnhadjust$append(maps, RecipeMaps.laserEngraverRecipes);
+                        gtnhadjust$append(maps, RecipeMaps.multiblockChemicalReactorRecipes);
+                    }
+                    gtnhadjust$assemblyMaps = Collections.unmodifiableList(maps);
+                }
+                cir.setReturnValue(gtnhadjust$assemblyMaps);
             }
-            cir.setReturnValue(gtnhadjust$assemblyMaps);
-        }
     }
 
     @Unique
