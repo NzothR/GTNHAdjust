@@ -690,7 +690,10 @@ public final class ProjectorBuild {
     /** Recompute the interval from the current projector so channel edits also apply to an outstanding cooldown. */
     private static boolean ready(EntityPlayerMP player, ItemStack stack) {
         Long last = LAST_BATCH.get(player);
-        int interval = ProjectorItem.setting(stack, ProjectorItem.INTERVAL, GTNHAdjust.projectorInterval, 1200);
+        boolean continuousBuild = !player.capabilities.isCreativeMode && !ProjectorItem.dismantling(stack)
+            && ProjectorItem.mode(stack, "projectorContinuous");
+        int fallback = continuousBuild ? GTNHAdjust.projectorContinuousInterval : GTNHAdjust.projectorInterval;
+        int interval = ProjectorItem.setting(stack, ProjectorItem.INTERVAL, fallback, 1200);
         return last == null || player.ticksExisted - last >= interval;
     }
 

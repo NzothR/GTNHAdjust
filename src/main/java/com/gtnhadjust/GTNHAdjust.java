@@ -52,6 +52,7 @@ public class GTNHAdjust {
     public static boolean terminalDebug;
     public static boolean debug;
     public static int projectorInterval = 20;
+    public static int projectorContinuousInterval = 1;
     public static int projectorReach = 16;
     public static int projectorLayers = 1;
     public static boolean projectorBuildTiming;
@@ -115,6 +116,13 @@ public class GTNHAdjust {
             projectorReach = config
                 .getInt("previewReach", "projector", 16, 1, 64, "Maximum preview targeting distance in blocks.");
             projectorInterval = config.getInt("intervalTicks", "projector", 20, 1, 1200, "Ticks between batches.");
+            projectorContinuousInterval = config.getInt(
+                "continuousIntervalTicks",
+                "projector",
+                1,
+                1,
+                1200,
+                "Minimum ticks between survival continuous construction rounds.");
             projectorLayers = config.getInt("layersPerBatch", "projector", 1, 1, 256, "Layers per batch.");
             projectorBuildTiming = config
                 .getBoolean("buildTiming", "projector", false, "Log server-side projector construction timings.");
