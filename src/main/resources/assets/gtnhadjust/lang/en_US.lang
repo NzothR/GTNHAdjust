@@ -202,14 +202,12 @@ gtnhadjust.recipe.substance_reshaping=Substance Reshaping Device
 
 gtnhadjust.machine.singularity=Singularity
 gtnhadjust.machine.singularity.selector=Insert an ecosystem machine into the controller slot to choose a product pool.
-gtnhadjust.machine.singularity.production=Draws random products every 3 seconds without power. Each extra selector doubles the output, up to the parallel limit.
-gtnhadjust.machine.singularity.optional_fluid_hatch=Fluid output hatches are optional. Ecosystem products use item output buses.
-gtnhadjust.machine.singularity.drawn_product_kinds=Product types drawn this cycle: %s
+gtnhadjust.machine.singularity.production=Supplies all selected products through ME after a powered 6.4 s cycle.
 gtnhadjust.machine.singularity.front=Front center
 gtnhadjust.machine.singularity.casing=Stable Titanium Machine Casing
 gtnhadjust.machine.singularity.hatch=Any casing
 recipe.gtnhadjust.singularity.ecosystem=Singularity Ecosystem
-recipe.gtnhadjust.singularity.ecosystem.description=Random output every 3 s, 0 EU.
+recipe.gtnhadjust.singularity.ecosystem.description=ME supply starts after 6.4 s.
 recipe.gtnhadjust.singularity.ecosystem.page=Product pool page %s/%s
 recipe.gtnhadjust.singularity.ecosystem.selector=The controller keeps the selector.
 
@@ -219,3 +217,9 @@ gtnhadjust.aruReflection.layout=Hollow 3×3×3 structure with the controller at 
 gtnhadjust.aruReflection.casing=Any Computer Casing
 gtnhadjust.aruReflection.dataOutput=Data Output Hatch
 gtnhadjust.aruReflection.dataOutputCount=Requires exactly one Data Output Hatch
+gtnhadjust.machine.singularity.power_source=Uses installed energy hatches or the owner's wireless grid if none are installed.
+gtnhadjust.machine.singularity.product_kinds=Product types: %s
+gtnhadjust.machine.singularity.power=Required power: %s EU/t
+recipe.gtnhadjust.singularity.ecosystem.maximum=Max with one selector (%s types)
+GT5U.gui.text.recipe_result.singularity_me_offline=The ME hatch needs a powered AE network and a channel
+GT5U.gui.text.recipe_result.singularity_me_supplying=The ME hatch is supplying unlimited products

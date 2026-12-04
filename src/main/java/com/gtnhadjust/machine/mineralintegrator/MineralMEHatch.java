@@ -17,6 +17,7 @@ import com.gtnewhorizons.modularui.api.screen.ModularWindow;
 import com.gtnewhorizons.modularui.api.screen.UIBuildContext;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.gtnewhorizons.modularui.common.widget.textfield.NumericWidget;
+import com.xyp.gtneverreset.utils.enums.GTNRItemList;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
@@ -33,6 +34,8 @@ import appeng.api.storage.ICellContainer;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.StorageChannel;
+import appeng.api.storage.data.IAEFluidStack;
+import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
 import appeng.api.util.AECableType;
@@ -40,6 +43,7 @@ import appeng.api.util.DimensionalCoord;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
+import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Textures;
 import gregtech.api.gui.modularui.GTUITextures;
 import gregtech.api.interfaces.IMEConnectable;
@@ -48,18 +52,23 @@ import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.render.TextureFactory;
+import gregtech.api.util.GTModHandler;
+import gregtech.api.util.GTUtility;
 
 public final class MineralMEHatch extends MTEHatch implements ICellContainer, IGridProxyable, IMEConnectable {
 
     private static final String NAME = "gtnhadjust.hatch.mineral_me";
-    static final String NAME_KEY = "gt.blockmachines." + NAME + ".name";
+    // AE creative cell stock size.
+    public static final long INFINITE_STOCK = (1L << 52) - 1;
+    public static final String NAME_KEY = "gt.blockmachines." + NAME + ".name";
     private static final int ID = 31005;
     private static ItemStack registeredStack;
 
     private final BaseActionSource source = new MachineSource(this);
     private AENetworkProxy proxy;
-    private MineralIntegrator owner;
-    private MineralInfiniteProducts products;
+    private Owner owner;
+    private IItemList<IAEItemStack> itemStock;
+    private IItemList<IAEFluidStack> fluidStock;
     private InfiniteInventory<?> items;
     private InfiniteInventory<?> fluids;
     private int priority;
@@ -79,28 +88,51 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
         super(name, tier, 0, description, textures);
     }
 
-    static void register() {
-        registeredStack = new MineralMEHatch().getStackForm(1);
+    public static void register() {
+        if (registeredStack == null) registeredStack = new MineralMEHatch().getStackForm(1);
     }
 
-    static ItemStack stack() {
+    public static void registerRecipe(boolean useVaultPort) {
+        ItemStack base = useVaultPort ? GTNRItemList.VaultPortHatch.get(1) : ItemList.Hatch_Output_Bus_ME.get(1);
+        GTModHandler.addShapelessCraftingRecipe(stack(), new Object[] { base, GTUtility.getIntegratedCircuit(0) });
+    }
+
+    public static ItemStack stack() {
         return registeredStack.copy();
     }
 
-    boolean availableTo(MineralIntegrator machine) {
+    public interface Owner {
+
+        boolean isValid();
+
+        boolean canExposeInfiniteProducts(MineralMEHatch hatch);
+    }
+
+    public boolean availableTo(Owner machine) {
         return owner == null || owner == machine || !owner.isValid();
     }
 
-    void publish(MineralIntegrator machine, MineralInfiniteProducts next) {
-        if (!availableTo(machine) || (next == null && owner != machine)) return;
-        owner = next == null ? null : machine;
-        if (products == next) return;
+    public boolean isPublishedFor(Owner machine) {
+        return owner == machine;
+    }
+
+    public boolean isNetworkActive() {
+        return isValid() && getProxy() != null && getProxy().isActive();
+    }
+
+    public void publish(Owner machine, IItemList<IAEItemStack> nextItems, IItemList<IAEFluidStack> nextFluids) {
+        boolean withdrawing = nextItems == null && nextFluids == null;
+        if (!availableTo(machine) || (withdrawing && owner != machine)) return;
+        owner = withdrawing ? null : machine;
+        if (itemStock == nextItems && fluidStock == nextFluids) return;
         var previousItems = items;
         var previousFluids = fluids;
-        products = next;
-        items = next == null || next.items.isEmpty() ? null : new InfiniteInventory<>(StorageChannel.ITEMS, next.items);
-        fluids = next == null || next.fluids.isEmpty() ? null
-            : new InfiniteInventory<>(StorageChannel.FLUIDS, next.fluids);
+        itemStock = nextItems;
+        fluidStock = nextFluids;
+        items = nextItems == null || nextItems.isEmpty() ? null
+            : new InfiniteInventory<>(StorageChannel.ITEMS, nextItems);
+        fluids = nextFluids == null || nextFluids.isEmpty() ? null
+            : new InfiniteInventory<>(StorageChannel.FLUIDS, nextFluids);
         refresh();
         if (previousItems != null) previousItems.notifyStorage(-1);
         if (previousFluids != null) previousFluids.notifyStorage(-1);
@@ -110,12 +142,12 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
 
     @MENetworkEventSubscribe
     public void onNetworkPower(MENetworkPowerStatusChange event) {
-        if (products != null) refreshPending = true;
+        if (owner != null) refreshPending = true;
     }
 
     @MENetworkEventSubscribe
     public void onNetworkChannels(MENetworkChannelsChanged event) {
-        if (products != null) refreshPending = true;
+        if (owner != null) refreshPending = true;
     }
 
     private void refresh() {
@@ -133,19 +165,19 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
     public void onPostTick(IGregTechTileEntity tile, long tick) {
         super.onPostTick(tile, tick);
         if (!tile.isServerSide()) return;
-        if (owner != null && !owner.canExposeInfiniteProducts(this)) publish(owner, null);
+        if (owner != null && !owner.canExposeInfiniteProducts(this)) publish(owner, null, null);
         if (refreshPending && tick % 20 == 0) refresh();
     }
 
     @Override
     public void onRemoval() {
-        if (owner != null) publish(owner, null);
+        if (owner != null) publish(owner, null, null);
         super.onRemoval();
     }
 
     @Override
     public void onUnload() {
-        if (owner != null) publish(owner, null);
+        if (owner != null) publish(owner, null, null);
         super.onUnload();
     }
 
@@ -216,10 +248,7 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
     }
 
     private boolean online() {
-        return isValid() && owner != null
-            && owner.canExposeInfiniteProducts(this)
-            && getProxy() != null
-            && getProxy().isActive();
+        return owner != null && owner.canExposeInfiniteProducts(this) && isNetworkActive();
     }
 
     @Override
@@ -275,7 +304,7 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
                         if (next == priority) return;
                         priority = next;
                         getBaseMetaTileEntity().markDirty();
-                        if (products != null) refresh();
+                        if (owner != null) refresh();
                     })
                     .setBounds(Integer.MIN_VALUE, Integer.MAX_VALUE)
                     .setBackground(GTUITextures.BACKGROUND_TEXT_FIELD)

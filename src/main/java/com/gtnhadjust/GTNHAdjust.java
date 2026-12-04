@@ -13,6 +13,7 @@ import com.gtnhadjust.libertas.WirelessCardDisplay;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.greenhouse.ExtremeGreenhouse;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
+import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
 import com.gtnhadjust.machine.singularity.Singularity;
 import com.gtnhadjust.machine.solararray.SolarEnergyArray;
 import com.gtnhadjust.machine.substancereshaping.SubstanceReshapingDevice;
@@ -98,6 +99,7 @@ public class GTNHAdjust {
             if (FeatureConfig.enabled("singularity", true)) singularity = new Singularity();
             if (FeatureConfig.enabled("solarEnergyArray", true)) solarEnergyArray = new SolarEnergyArray();
         }
+        if (mineralIntegrator || singularity != null) MineralMEHatch.register();
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
         patternDeduplication = LateMixinsLoader.quickTerminalEnabled()
             && FeatureConfig.enabled("patternDeduplication", true);
@@ -175,6 +177,7 @@ public class GTNHAdjust {
             NetherInterfaceRecipe.register();
         }
         if (extremeGreenhouse) ExtremeGreenhouse.registerRecipe();
+        if (mineralIntegrator || singularity != null) MineralMEHatch.registerRecipe(integratorGtnrSupported());
         if (mineralIntegrator) MineralIntegrator.scheduleRecipes();
         if (singularity != null) singularity.loadEcosystem();
     }

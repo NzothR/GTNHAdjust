@@ -63,7 +63,7 @@ import gregtech.common.tileentities.machines.IDualInputHatch;
 /** A local or remote dimension collector with a circuit-selected output form. */
 @IMetaTileEntity.SkipGenerateDescription
 public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIntegrator>
-    implements ISurvivalConstructable {
+    implements ISurvivalConstructable, MineralMEHatch.Owner {
 
     private static final String NAME = "gtnhadjust.machine.mineral_integrator";
     private static final String PIECE = "main";
@@ -97,7 +97,6 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     /** Registers the controller during pre-initialization, before GregTech closes MTE registration. */
     public static void register() {
         controller = new MineralIntegrator().getStackForm(1);
-        MineralMEHatch.register();
         // Initialize the recipe maps before NEI registers GregTech handlers.
         MineralRecipes.initializeMaps();
     }
@@ -111,9 +110,6 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         GTModHandler.addShapelessCraftingRecipe(
             controllerStack(),
             new Object[] { GTNRItemList.FragmentWorldCollector.get(1), GTNRItemList.LargeOreProcessor.get(1) });
-        GTModHandler.addShapelessCraftingRecipe(
-            MineralMEHatch.stack(),
-            new Object[] { GTNRItemList.VaultPortHatch.get(1), GTUtility.getIntegratedCircuit(0) });
         if (GregTechAPI.sGTCompleteLoad == null) MineralRecipes.load();
         else GregTechAPI.sGTCompleteLoad.add(MineralRecipes::load);
     }
@@ -380,7 +376,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             InfiniteInputs current = readInfiniteInputs();
             if (current.equals(infiniteInputs)) {
                 publishedHatch = meHatch;
-                publishedHatch.publish(this, infiniteProducts);
+                publishedHatch.publish(this, infiniteProducts.items, infiniteProducts.fluids);
             } else {
                 withdrawInfiniteProducts();
             }
@@ -450,7 +446,8 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
             : CheckRecipeResultRegistry.SUCCESSFUL;
     }
 
-    boolean canExposeInfiniteProducts(MineralMEHatch hatch) {
+    @Override
+    public boolean canExposeInfiniteProducts(MineralMEHatch hatch) {
         return publishedHatch == hatch && meHatch == hatch
             && isValid()
             && mMachine
@@ -462,7 +459,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         if (publishedHatch == null) return;
         MineralMEHatch hatch = publishedHatch;
         publishedHatch = null;
-        hatch.publish(this, null);
+        hatch.publish(this, null, null);
     }
 
     private void clearInfiniteCycle() {

@@ -32,7 +32,11 @@ final class SingularityRecipeFrontend extends RecipeMapFrontend {
     public void drawDescription(RecipeDisplayInfo info) {
         info.drawText(StatCollector.translateToLocal(SingularityRecipes.NAME + ".description"));
         info.drawText(StatCollector.translateToLocal(SingularityRecipes.NAME + ".selector"));
-        if (info.recipe.mSpecialItems instanceof SingularityRecipes.Page page && page.count() > 1) {
+        if (!(info.recipe.mSpecialItems instanceof SingularityRecipes.Page page)) return;
+        info.drawText(
+            StatCollector.translateToLocalFormatted(SingularityRecipes.NAME + ".maximum", page.productKinds()));
+        info.drawText(Singularity.voltageText(Singularity.euPerTick(page.productKinds(), 1)));
+        if (page.count() > 1) {
             info.drawText(
                 StatCollector
                     .translateToLocalFormatted(SingularityRecipes.NAME + ".page", page.number(), page.count()));

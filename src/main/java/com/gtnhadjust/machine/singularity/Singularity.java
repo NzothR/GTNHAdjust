@@ -3,17 +3,22 @@
 package com.gtnhadjust.machine.singularity;
 
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
+import static gregtech.api.enums.HatchElement.Energy;
+import static gregtech.api.enums.HatchElement.ExoticEnergy;
 import static gregtech.api.enums.HatchElement.Maintenance;
 import static gregtech.api.enums.HatchElement.OutputBus;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
+import static gregtech.api.util.GTStructureUtility.ofHatchAdder;
 
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Random;
+import java.util.Locale;
+import java.util.StringJoiner;
+
+import javax.annotation.Nonnull;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -33,12 +38,15 @@ import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
 import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
+import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
 
 import gregtech.api.GregTechAPI;
+import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.Textures.BlockIcons;
+import gregtech.api.enums.TierEU;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -46,6 +54,7 @@ import gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBas
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
+import gregtech.api.recipe.check.SimpleCheckRecipeResult;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.ErrorType;
 import gregtech.api.structure.error.StructureError;
@@ -53,19 +62,27 @@ import gregtech.api.structure.error.StructureErrors;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
+import gregtech.api.util.shutdown.ShutDownReason;
+import gregtech.common.misc.WirelessNetworkManager;
 
-public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularity> implements ISurvivalConstructable {
+public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularity>
+    implements ISurvivalConstructable, MineralMEHatch.Owner {
 
     private static final String NAME = "gtnhadjust.machine.singularity";
     private static final String MAIN = "main";
-    static final int DURATION = 60;
-    private static final int DRAWS = 64;
-    private static final int ITEMS_PER_DRAW = 64;
+    static final int DURATION = 128;
+    private static final CheckRecipeResult ME_OFFLINE = SimpleCheckRecipeResult.ofFailure("singularity_me_offline");
+    private static final CheckRecipeResult ME_SUPPLYING = SimpleCheckRecipeResult.ofSuccess("singularity_me_supplying");
     private static int casingTexture;
     private static IStructureDefinition<Singularity> structure;
     private final SingularityRecipes recipes;
     private int casings;
-    private int drawnProductKinds;
+    private MineralMEHatch meHatch;
+    private MineralMEHatch publishedHatch;
+    private SingularityRecipes.Pool cyclePool;
+    private int selectorCount;
+    private int productKinds;
+    private long requiredPower;
 
     public Singularity() {
         super(31007, NAME, "Singularity");
@@ -116,15 +133,31 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
                         new String[][] { { "hhh", "hhh", "hhh" }, { "h~h", "h-h", "hhh" }, { "hhh", "hhh", "hhh" } }))
                 .addElement(
                     'h',
-                    buildHatchAdder(Singularity.class)
-                        .atLeast(ImmutableMap.of(OutputBus, 1, Maintenance, 1, OutputHatch, 0))
-                        .casingIndex(casingTexture())
-                        .hint(1)
-                        .buildAndChain(
-                            onElementPass(machine -> machine.casings++, ofBlock(GregTechAPI.sBlockCasings4, 2))))
+                    ofChain(
+                        ofHatchAdder(Singularity::addMEHatch, casingTexture(), 1),
+                        buildHatchAdder(Singularity.class).atLeast(
+                            ImmutableMap.of(Maintenance, 1, OutputBus, 0, OutputHatch, 0, Energy, 0, ExoticEnergy, 0))
+                            .casingIndex(casingTexture())
+                            .hint(1)
+                            .buildAndChain(
+                                onElementPass(machine -> machine.casings++, ofBlock(GregTechAPI.sBlockCasings4, 2)))))
                 .build();
         }
         return structure;
+    }
+
+    private boolean addMEHatch(IGregTechTileEntity tile, int texture) {
+        if (!(tile.getMetaTileEntity() instanceof MineralMEHatch hatch) || meHatch != null || !hatch.availableTo(this))
+            return false;
+        hatch.updateTexture(texture);
+        meHatch = hatch;
+        return true;
+    }
+
+    @Override
+    public void clearHatches() {
+        super.clearHatches();
+        meHatch = null;
     }
 
     private static int casingTexture() {
@@ -141,7 +174,7 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
         if (!checkPiece(MAIN, 1, 1, 0, errors)) return;
 
         if (casings < 4) errors.add(StructureErrors.missingCasings(casings, 4));
-        if (mOutputBusses.isEmpty()) errors.add(StructureErrors.missingHatch(OutputBus));
+        if (meHatch == null) errors.add(StructureErrors.missingHatch(MineralMEHatch.stack()));
         int maintenance = mMaintenanceHatches.size();
         if (maintenance != 1) {
             errors.add(StructureErrors.hatchCount(ErrorType.NOT_MATCH, Maintenance, maintenance, 1));
@@ -181,12 +214,14 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
         return new MultiblockTooltipBuilder().addMachineType(StatCollector.translateToLocal(SingularityRecipes.NAME))
             .addInfo(StatCollector.translateToLocal(NAME + ".selector"))
             .addInfo(StatCollector.translateToLocal(NAME + ".production"))
-            .addInfo(StatCollector.translateToLocal(NAME + ".optional_fluid_hatch"))
+            .addInfo(StatCollector.translateToLocal(NAME + ".power_source"))
             .beginStructureBlock(3, 3, 3, true)
             .addController(StatCollector.translateToLocal(NAME + ".front"))
             .addCasingInfoRange(StatCollector.translateToLocal(NAME + ".casing"), 4, 23, false)
             .addMaintenanceHatch(StatCollector.translateToLocal(NAME + ".hatch"), 1)
-            .addOutputBus(StatCollector.translateToLocal(NAME + ".hatch"), 1)
+            .addOtherStructurePart(
+                StatCollector.translateToLocal(MineralMEHatch.NAME_KEY),
+                StatCollector.translateToLocal(NAME + ".hatch"))
             .toolTipFinisher();
     }
 
@@ -221,64 +256,160 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
             .widget(new FakeSyncWidget.IntegerSyncer(() -> mProgresstime, value -> mProgresstime = value))
             .widget(new FakeSyncWidget.IntegerSyncer(() -> mMaxProgresstime, value -> mMaxProgresstime = value));
         screen.widget(
-            TextWidget.dynamicString(() -> productKindsText(drawnProductKinds))
+            TextWidget.dynamicString(() -> productKindsText(productKinds))
                 .setSynced(false)
                 .setTextAlignment(Alignment.CenterLeft)
-                .setEnabled(widget -> drawnProductKinds > 0))
-            .widget(new FakeSyncWidget.IntegerSyncer(this::activeProductKinds, value -> drawnProductKinds = value));
+                .setEnabled(widget -> productKinds > 0))
+            .widget(new FakeSyncWidget.IntegerSyncer(this::productKinds, value -> productKinds = value));
+        screen.widget(
+            TextWidget.dynamicString(() -> powerText(requiredPower))
+                .setSynced(false)
+                .setTextAlignment(Alignment.CenterLeft)
+                .setEnabled(widget -> requiredPower > 0))
+            .widget(new FakeSyncWidget.LongSyncer(this::requiredPower, value -> requiredPower = value));
     }
 
     static String productKindsText(int kinds) {
-        return StatCollector.translateToLocalFormatted(NAME + ".drawn_product_kinds", kinds);
+        return StatCollector.translateToLocalFormatted(NAME + ".product_kinds", kinds);
     }
 
-    int activeProductKinds() {
-        return mMaxProgresstime > 0 ? drawnProductKinds : 0;
+    static String powerText(long power) {
+        return StatCollector.translateToLocalFormatted(NAME + ".power", String.format(Locale.ROOT, "%,d", power));
+    }
+
+    static long euPerTick(int kinds, int selectors) {
+        return (kinds * TierEU.UV + selectors - 1) / selectors;
+    }
+
+    static String voltageText(long power) {
+        StringJoiner result = new StringJoiner(" + ");
+        for (int tier = GTValues.V.length - 1; tier >= 0 && power > 0; tier--) {
+            long amps = power / GTValues.V[tier];
+            if (amps == 0) continue;
+            result.add(amps + "A " + GTValues.VN[tier]);
+            power %= GTValues.V[tier];
+        }
+        if (power > 0) result.add(power + " EU/t");
+        return result.toString();
+    }
+
+    int productKinds() {
+        return productKinds;
+    }
+
+    long requiredPower() {
+        return requiredPower;
     }
 
     @Override
     public void loadNBTData(NBTTagCompound tag) {
         super.loadNBTData(tag);
-        var distinct = new HashSet<GTUtility.ItemId>();
-        if (mOutputItems != null) {
-            for (ItemStack output : mOutputItems) {
-                if (output != null && output.stackSize > 0) distinct.add(GTUtility.ItemId.createNoCopy(output));
-            }
-        }
-        drawnProductKinds = distinct.size();
+        // Retire queued random outputs from saves created before the ME conversion.
+        mOutputItems = null;
+        mProgresstime = 0;
+        mMaxProgresstime = 0;
+        lEUt = 0;
     }
 
     @Override
-    public CheckRecipeResult checkProcessing() {
-        ItemStack selector = getControllerSlot();
-        List<ItemStack> pool = recipes.products(selector);
-        if (pool.isEmpty()) return CheckRecipeResultRegistry.NO_RECIPE;
-
-        long multiplier = selector.stackSize < 31 ? 1L << selector.stackSize : Integer.MAX_VALUE;
-        long itemsPerDraw = ITEMS_PER_DRAW * multiplier;
-        int[] draws = new int[pool.size()];
-        Random random = getBaseMetaTileEntity().getWorld().rand;
-        drawnProductKinds = 0;
-        for (int i = 0; i < DRAWS; i++) {
-            int index = random.nextInt(pool.size());
-            if (draws[index]++ == 0) drawnProductKinds++;
+    protected void runMachine(IGregTechTileEntity tile, long tick) {
+        if (!tile.isAllowedToWork()) {
+            resetSupply();
+            return;
         }
 
-        // GT combines the output stacks into a long-valued histogram before it visits the output buses.
-        var outputs = new ArrayList<ItemStack>();
-        for (int i = 0; i < draws.length; i++) {
-            long remaining = draws[i] * itemsPerDraw;
-            while (remaining > 0) {
-                int amount = (int) Math.min(remaining, Integer.MAX_VALUE);
-                outputs.add(GTUtility.copyAmountUnsafe(amount, pool.get(i)));
-                remaining -= amount;
+        ItemStack selector = getControllerSlot();
+        SingularityRecipes.Pool selected = recipes.products(selector);
+        if (selected == null) {
+            resetSupply();
+            checkRecipeResult = CheckRecipeResultRegistry.NO_RECIPE;
+            return;
+        }
+
+        MineralMEHatch hatch = meHatch;
+        int count = selector.stackSize;
+        if (cyclePool != selected || selectorCount != count
+            || publishedHatch != null && (publishedHatch != hatch || !publishedHatch.isPublishedFor(this))) {
+            resetSupply();
+            cyclePool = selected;
+            selectorCount = count;
+            productKinds = selected.size();
+            requiredPower = euPerTick(productKinds, count);
+        }
+        if (hatch == null || !hatch.availableTo(this) || !hatch.isNetworkActive()) {
+            pauseSupply();
+            checkRecipeResult = ME_OFFLINE;
+            return;
+        }
+
+        if (!drawPower(tile)) {
+            pauseSupply();
+            checkRecipeResult = CheckRecipeResultRegistry.insufficientPower(requiredPower);
+            return;
+        }
+
+        mMaxProgresstime = DURATION;
+        mEfficiency = 10000;
+        lEUt = -requiredPower;
+        if (++mProgresstime == DURATION) {
+            mProgresstime = 0;
+            if (publishedHatch == null) {
+                publishedHatch = hatch;
+                hatch.publish(this, selected.stock(), null);
             }
         }
-        mOutputItems = outputs.toArray(new ItemStack[0]);
-        mMaxProgresstime = DURATION;
+        checkRecipeResult = publishedHatch == null ? CheckRecipeResultRegistry.SUCCESSFUL : ME_SUPPLYING;
+    }
+
+    private boolean drawPower(IGregTechTileEntity tile) {
+        if (!mEnergyHatches.isEmpty() || !mExoticEnergyHatches.isEmpty()) {
+            return requiredPower <= getMaxInputEu() && drainEnergyInput(requiredPower);
+        }
+        var owner = tile.getOwnerUuid();
+        return owner != null && WirelessNetworkManager.addEUToGlobalEnergyMap(owner, -requiredPower);
+    }
+
+    @Override
+    public boolean canExposeInfiniteProducts(MineralMEHatch hatch) {
+        return publishedHatch == hatch && meHatch == hatch
+            && isValid()
+            && mMachine
+            && getBaseMetaTileEntity().isAllowedToWork();
+    }
+
+    private void pauseSupply() {
+        MineralMEHatch hatch = publishedHatch;
+        publishedHatch = null;
+        if (hatch != null) hatch.publish(this, null, null);
+        mProgresstime = 0;
+        mMaxProgresstime = 0;
         lEUt = 0;
-        mEfficiencyIncrease = 10000;
-        return CheckRecipeResultRegistry.SUCCESSFUL;
+    }
+
+    private void resetSupply() {
+        pauseSupply();
+        cyclePool = null;
+        selectorCount = 0;
+        productKinds = 0;
+        requiredPower = 0;
+    }
+
+    @Override
+    public void stopMachine(@Nonnull ShutDownReason reason) {
+        resetSupply();
+        super.stopMachine(reason);
+    }
+
+    @Override
+    public void onRemoval() {
+        resetSupply();
+        super.onRemoval();
+    }
+
+    @Override
+    public void onUnload() {
+        resetSupply();
+        super.onUnload();
     }
 
     @Override

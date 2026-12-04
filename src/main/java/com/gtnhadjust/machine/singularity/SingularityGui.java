@@ -11,6 +11,7 @@ import com.cleanroommc.modularui.network.NetworkUtils;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.value.sync.GenericListSyncHandler;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
+import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.ListWidget;
 
@@ -18,6 +19,7 @@ import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 
 final class SingularityGui extends MTEMultiBlockBaseGui<Singularity> {
 
+    private static final String POWER = "singularityRequiredPower";
     private static final String PRODUCT_KINDS = "singularityProductKinds";
 
     SingularityGui(Singularity machine) {
@@ -46,13 +48,15 @@ final class SingularityGui extends MTEMultiBlockBaseGui<Singularity> {
                 NetworkUtils::writeFluidStack,
                 FluidStack::equals,
                 FluidStack::copy));
-        sync.syncValue(PRODUCT_KINDS, new IntSyncValue(multiblock::activeProductKinds));
+        sync.syncValue(POWER, new LongSyncValue(multiblock::requiredPower));
+        sync.syncValue(PRODUCT_KINDS, new IntSyncValue(multiblock::productKinds));
     }
 
     @Override
     protected ListWidget<IWidget, ?> createTerminalTextWidget(PanelSyncManager sync, ModularPanel parent) {
         IntSyncValue duration = sync.findSyncHandler("maxProgressTime", IntSyncValue.class);
         IntSyncValue kinds = sync.findSyncHandler(PRODUCT_KINDS, IntSyncValue.class);
+        LongSyncValue power = sync.findSyncHandler(POWER, LongSyncValue.class);
         return super.createTerminalTextWidget(sync, parent)
             .child(
                 IKey.dynamic(multiblock::generateCurrentRecipeInfoString)
@@ -65,6 +69,12 @@ final class SingularityGui extends MTEMultiBlockBaseGui<Singularity> {
                     .asWidget()
                     .fullWidth()
                     .marginBottom(2)
-                    .setEnabledIf(widget -> kinds.getIntValue() > 0));
+                    .setEnabledIf(widget -> kinds.getIntValue() > 0))
+            .child(
+                IKey.dynamic(() -> Singularity.powerText(power.getLongValue()))
+                    .asWidget()
+                    .fullWidth()
+                    .marginBottom(2)
+                    .setEnabledIf(widget -> power.getLongValue() > 0));
     }
 }

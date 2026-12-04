@@ -18,9 +18,6 @@ import appeng.util.item.AEItemStack;
 @SuppressWarnings("unchecked")
 final class MineralInfiniteProducts {
 
-    // Match the amount advertised by AE's creative storage cell.
-    private static final long INFINITE = (1L << 52) - 1;
-
     final IItemList<IAEItemStack> items = StorageChannel.ITEMS.createPrimitiveList();
     final IItemList<IAEFluidStack> fluids = StorageChannel.FLUIDS.createPrimitiveList();
     final int chanceTypes;
@@ -65,7 +62,7 @@ final class MineralInfiniteProducts {
             list.add(
                 entry.getKey()
                     .copy()
-                    .setStackSize(INFINITE));
+                    .setStackSize(MineralMEHatch.INFINITE_STOCK));
             if (entry.getValue() < 10000) probabilistic++;
         }
         return probabilistic;

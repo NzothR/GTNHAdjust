@@ -2,7 +2,6 @@ package com.gtnhadjust.machine.singularity;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -23,7 +22,12 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.bsideup.jabel.Desugar;
 import com.gtnhadjust.GTNHAdjust;
+import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
 
+import appeng.api.storage.StorageChannel;
+import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.data.IItemList;
+import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.registry.GameData;
 import gregtech.api.enums.ItemList;
 import gregtech.api.recipe.RecipeMap;
@@ -38,7 +42,7 @@ final class SingularityRecipes {
     static final String NAME = "recipe.gtnhadjust.singularity.ecosystem";
     private static final int PAGE_SIZE = 48;
     final RecipeMap<?> map;
-    private final Map<ItemId, List<ItemStack>> pools = new HashMap<>();
+    private final Map<ItemId, Pool> pools = new HashMap<>();
 
     SingularityRecipes(ItemStack controller) {
         map = RecipeMapBuilder.of(NAME)
@@ -50,7 +54,7 @@ final class SingularityRecipes {
             .frontend(SingularityRecipeFrontend::new)
             .neiHandlerInfo(
                 info -> info.setDisplayStack(controller)
-                    .setHeight(215)
+                    .setHeight(231)
                     .setMaxRecipesPerPage(1))
             .build();
     }
@@ -65,9 +69,9 @@ final class SingularityRecipes {
         register(ItemList.TreeGrowSimulator.get(1), add -> readOutputs(RecipeMaps.treeGrowthSimulatorFakeRecipes, add));
     }
 
-    List<ItemStack> products(ItemStack selector) {
-        if (selector == null || selector.stackSize <= 0) return Collections.emptyList();
-        return pools.getOrDefault(ItemId.createWithoutNBT(selector), Collections.emptyList());
+    Pool products(ItemStack selector) {
+        if (selector == null || selector.stackSize <= 0) return null;
+        return pools.get(ItemId.createWithoutNBT(selector));
     }
 
     private void register(ItemStack selector, Consumer<Consumer<ItemStack>> collect, ItemStack... alternates) {
@@ -93,19 +97,28 @@ final class SingularityRecipes {
                         .getNameForObject(stack.getItem()))
                     .thenComparingInt(ItemStack::getItemDamage))
             .collect(Collectors.toList());
-        if (GTNHAdjust.debug) {
-            GTNHAdjust.LOG
-                .info("Singularity ecosystem selector {} has {} products", selector.getUnlocalizedName(), pool.size());
-        }
+        GTNHAdjust.LOG.info(
+            "Singularity ecosystem {}: {} products, maximum {}",
+            selector.getUnlocalizedName(),
+            pool.size(),
+            Singularity.voltageText(Singularity.euPerTick(pool.size(), 1)));
         if (pool.isEmpty()) return;
-        pools.put(ItemId.createWithoutNBT(selector), pool);
+
+        IItemList<IAEItemStack> stock = StorageChannel.ITEMS.createPrimitiveList();
+        for (ItemStack stack : pool) {
+            stock.add(
+                AEItemStack.create(stack)
+                    .setStackSize(MineralMEHatch.INFINITE_STOCK));
+        }
+        Pool supply = new Pool(pool.size(), stock);
+        pools.put(ItemId.createWithoutNBT(selector), supply);
         var selectors = new ArrayList<ItemStack>();
         ItemStack reusable = selector.copy();
         reusable.stackSize = 0;
         selectors.add(reusable);
         for (ItemStack alternate : alternates) {
             if (alternate == null) continue;
-            if (pools.putIfAbsent(ItemId.createWithoutNBT(alternate), pool) == null) {
+            if (pools.putIfAbsent(ItemId.createWithoutNBT(alternate), supply) == null) {
                 ItemStack alias = alternate.copy();
                 alias.stackSize = 0;
                 selectors.add(alias);
@@ -126,7 +139,7 @@ final class SingularityRecipes {
                     false,
                     new ItemStack[] { reusable },
                     outputs,
-                    new Page(i + 1, pages),
+                    new Page(i + 1, pages, supply.size()),
                     null,
                     null,
                     null,
@@ -134,7 +147,7 @@ final class SingularityRecipes {
                     null,
                     null,
                     Singularity.DURATION,
-                    0,
+                    (int) Math.min(Integer.MAX_VALUE, Singularity.euPerTick(supply.size(), 1)),
                     0,
                     inputOptions,
                     null));
@@ -198,5 +211,8 @@ final class SingularityRecipes {
     }
 
     @Desugar
-    record Page(int number, int count) {}
+    record Pool(int size, IItemList<IAEItemStack> stock) {}
+
+    @Desugar
+    record Page(int number, int count, int productKinds) {}
 }
