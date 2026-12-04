@@ -2,10 +2,14 @@
 package com.gtnhadjust.machine.solararray;
 
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
+import static gregtech.api.enums.HatchElement.Maintenance;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_DTPF_OFF;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_DTPF_ON;
 import static gregtech.api.enums.Textures.BlockIcons.OVERLAY_FUSION1_GLOW;
 import static gregtech.api.enums.Textures.BlockIcons.casingTexturePages;
+import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
+import static gregtech.api.util.GTStructureUtility.ofHatchAdder;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
@@ -29,7 +33,6 @@ import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.MultiblockTooltipBuilder;
-import tectech.thing.CustomItemList;
 import tectech.thing.casing.BlockGTCasingsTT;
 import tectech.thing.casing.TTCasingsContainer;
 
@@ -38,9 +41,6 @@ public final class SolarEnergyArray extends RenewableGenerator {
     private static final String NAME = LANG + "solar";
     private static final long POWER = (long) Integer.MAX_VALUE * Integer.MAX_VALUE;
     private static IStructureDefinition<SolarEnergyArray> structure;
-    private static ItemStack wirelessUpgrade;
-
-    private boolean wireless;
 
     public SolarEnergyArray() {
         super(31002, NAME, "Solar Energy Array", 15, 10, 14);
@@ -50,9 +50,8 @@ public final class SolarEnergyArray extends RenewableGenerator {
         super(name, 15, 10, 14);
     }
 
-    /** Registers the upstream UV assembler recipe and resolves the wireless upgrade. */
+    /** Registers the upstream UV assembler recipe. */
     public void registerRecipe() {
-        wirelessUpgrade = CustomItemList.astralArrayFabricator.get(1);
         GTValues.RA.stdBuilder()
             .itemInputs(
                 GTOreDictUnificator.get(OrePrefixes.plateDense, Materials.SiliconSG, 16),
@@ -79,11 +78,14 @@ public final class SolarEnergyArray extends RenewableGenerator {
                 .addElement('D', ofBlock(GregTechAPI.sBlockCasings9, 13))
                 .addElement(
                     'E',
-                    serviceCasing(
-                        SolarEnergyArray.class,
-                        TTCasingsContainer.sBlockCasingsTT,
-                        1,
-                        BlockGTCasingsTT.textureOffset + 1))
+                    ofChain(
+                        buildHatchAdder(SolarEnergyArray.class).atLeast(Maintenance)
+                            .casingIndex(BlockGTCasingsTT.textureOffset + 1)
+                            .hint(1)
+                            .build(),
+                        // Accept old dynamos in place. Survival construction only requests maintenance and casings.
+                        ofHatchAdder(SolarEnergyArray::addDynamoToMachineList, BlockGTCasingsTT.textureOffset + 1, 1),
+                        ofBlock(TTCasingsContainer.sBlockCasingsTT, 1)))
                 .addElement('F', ofBlock(TTCasingsContainer.sBlockCasingsTT, 2))
                 .addElement('G', ofBlock(TTCasingsContainer.sBlockCasingsTT, 3))
                 .build();
@@ -101,25 +103,9 @@ public final class SolarEnergyArray extends RenewableGenerator {
         return StatCollector.translateToLocal(NAME);
     }
 
-    private boolean hasWirelessUpgrade() {
-        ItemStack stack = getControllerSlot();
-        return stack != null && stack.isItemEqual(wirelessUpgrade);
-    }
-
     @Override
     protected boolean wireless() {
-        return wireless;
-    }
-
-    @Override
-    protected void updateOutputMode() {
-        wireless = hasWirelessUpgrade();
-    }
-
-    /** Rechecks the dynamo requirement when the controller upgrade changes. */
-    @Override
-    protected boolean cyclicUpdate_EM() {
-        return wireless != hasWirelessUpgrade() || super.cyclicUpdate_EM();
+        return true;
     }
 
     @Override
@@ -142,7 +128,6 @@ public final class SolarEnergyArray extends RenewableGenerator {
             .beginStructureBlock(31, 13, 32, false)
             .addController(StatCollector.translateToLocal(LANG + "controller"))
             .addMaintenanceHatch(StatCollector.translateToLocal(LANG + "solar.casings"), 1)
-            .addDynamoHatch(StatCollector.translateToLocal(LANG + "solar.casings"), 1)
             .toolTipFinisher("GTNH Adjust");
     }
 

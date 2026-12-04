@@ -108,18 +108,15 @@ public abstract class RenewableGenerator extends TTMultiblockBase implements ISu
         return survivalBuildPiece(MAIN, stack, horizontalOffset, verticalOffset, depthOffset, budget, env, false, true);
     }
 
-    /** Re-evaluates the mode before applying the dynamo requirement. */
+    /** Checks the structure and applies the dynamo requirement for hatch output. */
     @Override
     public final void checkMachine(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors) {
-        updateOutputMode();
         if (!checkPiece(MAIN, horizontalOffset, verticalOffset, depthOffset, errors)) return;
         if (mMaintenanceHatches.size() != 1) errors.add(StructureErrors.of(LANG + "maintenance"));
         if (!wireless() && mDynamoHatches.size() + eDynamoMulti.size() != 1) {
             errors.add(StructureErrors.of(LANG + "dynamo"));
         }
     }
-
-    protected void updateOutputMode() {}
 
     protected abstract boolean wireless();
 
