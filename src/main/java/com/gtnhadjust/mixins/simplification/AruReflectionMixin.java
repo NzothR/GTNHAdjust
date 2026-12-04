@@ -1,6 +1,7 @@
 package com.gtnhadjust.mixins.simplification;
 
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
+import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static gregtech.api.enums.HatchElement.Energy;
 import static gregtech.api.enums.HatchElement.ExoticEnergy;
@@ -22,8 +23,10 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 
@@ -86,18 +89,58 @@ public abstract class AruReflectionMixin extends MTEExtendedPowerMultiBlockBase<
                 .addShape(
                     "main",
                     transpose(
-                        new String[][] { { "~CC", "CCC", "CCC" }, { "CCC", "C-C", "CCC" }, { "CCC", "CDC", "CCC" } }))
+                        new String[][] { { "CCC", "CCC", "CCC" }, { "C~C", "C-C", "CCC" }, { "CCC", "CCC", "CCC" } }))
                 .addElement(
                     'C',
-                    buildHatchAdder(AruReflectionMixin.class).atLeast(
-                        Maintenance,
-                        Energy.or(MultiAmpEnergy)
-                            .or(ExoticEnergy))
-                        .casingIndex(GTNHADJUST$CASING)
-                        .hint(1)
-                        .buildAndChain(ofBlock(TTCasingsContainer.sBlockCasingsTT, 1)))
-                .addElement('D', ofHatchAdder(AruReflectionMixin::addDataOutputToMachineList, GTNHADJUST$CASING, 2))
+                    ofChain(
+                        ofHatchAdder(AruReflectionMixin::addDataOutputToMachineList, GTNHADJUST$CASING, 1),
+                        buildHatchAdder(AruReflectionMixin.class).atLeast(
+                            Maintenance,
+                            Energy.or(MultiAmpEnergy)
+                                .or(ExoticEnergy))
+                            .casingIndex(GTNHADJUST$CASING)
+                            .hint(1)
+                            .buildAndChain(ofBlock(TTCasingsContainer.sBlockCasingsTT, 1))))
                 .build());
+    }
+
+    @ModifyArgs(
+        method = "checkMachine",
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/qionsi/simplification/machine/MTEAruReflection;checkPiece(Ljava/lang/String;IIILjava/util/List;)Z"),
+        require = 1)
+    private void gtnhadjust$checkMachineOrigin(Args args) {
+        if (gtnhadjust$usesFallback()) {
+            args.set(1, 1);
+            args.set(2, 1);
+        }
+    }
+
+    @ModifyArgs(
+        method = "construct",
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/qionsi/simplification/machine/MTEAruReflection;buildPiece(Ljava/lang/String;Lnet/minecraft/item/ItemStack;ZIII)Z"),
+        require = 1)
+    private void gtnhadjust$constructOrigin(Args args) {
+        if (gtnhadjust$usesFallback()) {
+            args.set(3, 1);
+            args.set(4, 1);
+        }
+    }
+
+    @ModifyArgs(
+        method = "survivalConstruct",
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/qionsi/simplification/machine/MTEAruReflection;survivalBuildPiece(Ljava/lang/String;Lnet/minecraft/item/ItemStack;IIIILcom/gtnewhorizon/structurelib/structure/ISurvivalBuildEnvironment;ZZ)I"),
+        require = 1)
+    private void gtnhadjust$survivalConstructOrigin(Args args) {
+        if (gtnhadjust$usesFallback()) {
+            args.set(2, 1);
+            args.set(3, 1);
+        }
     }
 
     @Override
@@ -111,8 +154,8 @@ public abstract class AruReflectionMixin extends MTEExtendedPowerMultiBlockBase<
     @Inject(method = "checkMachine", at = @At("RETURN"), require = 1)
     private void gtnhadjust$checkDataOutput(IGregTechTileEntity tile, ItemStack stack, List<StructureError> errors,
         CallbackInfo ci) {
-        if (gtnhadjust$usesFallback() && mDataOutHatches.isEmpty()) {
-            errors.add(StructureErrors.of(GTNHADJUST$LANG + "dataOutputMissing"));
+        if (gtnhadjust$usesFallback() && mDataOutHatches.size() != 1) {
+            errors.add(StructureErrors.of(GTNHADJUST$LANG + "dataOutputCount"));
         }
     }
 
@@ -163,7 +206,7 @@ public abstract class AruReflectionMixin extends MTEExtendedPowerMultiBlockBase<
                 .beginStructureBlock(3, 3, 3, true)
                 .addMaintenanceHatch(gtnhadjust$text("casing"), 1)
                 .addEnergyHatch(gtnhadjust$text("casing"), 1)
-                .addOtherStructurePart(gtnhadjust$text("dataOutput"), gtnhadjust$text("rear"), 2)
+                .addOtherStructurePart(gtnhadjust$text("dataOutput"), gtnhadjust$text("casing"), 1)
                 .toolTipFinisher());
     }
 

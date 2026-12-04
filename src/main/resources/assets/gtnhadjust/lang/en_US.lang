@@ -214,8 +214,7 @@ recipe.gtnhadjust.singularity.ecosystem.selector=The controller keeps the select
 
 gtnhadjust.aruReflection.type=Computation Generator
 gtnhadjust.aruReflection.operation=Generates 1 computation per 100 EU and sends it through the data output hatch once per second
-gtnhadjust.aruReflection.layout=Hollow 3×3×3 structure with the controller at the front upper-left corner and the data output at the rear center
+gtnhadjust.aruReflection.layout=Hollow 3×3×3 structure with the controller at the front center. Hatches fit in any casing position
 gtnhadjust.aruReflection.casing=Any Computer Casing
-gtnhadjust.aruReflection.rear=Rear center
 gtnhadjust.aruReflection.dataOutput=Data Output Hatch
-gtnhadjust.aruReflection.dataOutputMissing=Place a Data Output Hatch at the rear center
+gtnhadjust.aruReflection.dataOutputCount=Requires exactly one Data Output Hatch

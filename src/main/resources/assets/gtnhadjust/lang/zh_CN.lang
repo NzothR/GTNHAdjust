@@ -214,8 +214,7 @@ recipe.gtnhadjust.singularity.ecosystem.selector=主机槽中的机器保留。
 
 gtnhadjust.aruReflection.type=算力发生器
 gtnhadjust.aruReflection.operation=每消耗 100 EU 产生 1 点算力，每秒通过数据输出仓发送
-gtnhadjust.aruReflection.layout=3×3×3 空心结构，主机在正面左上角，数据输出仓在背面正中
+gtnhadjust.aruReflection.layout=3×3×3 空心结构，主机在正面正中，仓室可放在任意外壳位置
 gtnhadjust.aruReflection.casing=任意计算机机械方块位置
-gtnhadjust.aruReflection.rear=背面正中
 gtnhadjust.aruReflection.dataOutput=数据输出仓
-gtnhadjust.aruReflection.dataOutputMissing=背面正中需要一个数据输出仓
+gtnhadjust.aruReflection.dataOutputCount=需要恰好一个数据输出仓
