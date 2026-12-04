@@ -54,6 +54,7 @@ public class GTNHAdjust {
     public static int projectorInterval = 20;
     public static int projectorReach = 16;
     public static int projectorLayers = 1;
+    public static boolean projectorBuildTiming = true;
     public static int projectorBlocks = 1024;
     public static int steamGreenhouseMaxSeeds = 64;
 
@@ -115,6 +116,8 @@ public class GTNHAdjust {
                 .getInt("previewReach", "projector", 16, 1, 64, "Maximum preview targeting distance in blocks.");
             projectorInterval = config.getInt("intervalTicks", "projector", 20, 1, 1200, "Ticks between batches.");
             projectorLayers = config.getInt("layersPerBatch", "projector", 1, 1, 256, "Layers per batch.");
+            projectorBuildTiming = config
+                .getBoolean("buildTiming", "projector", true, "Log server-side projector construction timings.");
             projectorBlocks = config.getInt("blocksPerBatch", "projector", 1024, 1, 65536, "Blocks per batch.");
             if (config.hasChanged()) config.save();
             ProjectorRegistration.register();
