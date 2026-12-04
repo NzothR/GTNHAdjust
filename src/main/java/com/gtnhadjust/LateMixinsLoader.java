@@ -97,6 +97,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("animation.GtnrAnimatedArmMixin");
             mixins.add("animation.GtnrYsmuContextMixin");
         }
+        if (loadedMods.contains("simplification") && FeatureConfig.enabled("simplificationAruReflection", true)) {
+            mixins.add("simplification.AruReflectionMixin");
+            mixins.add("simplification.AruReflectionRecipeMixin");
+        }
         boolean nei = Loader.isModLoaded("NotEnoughItems");
         boolean nee = Loader.isModLoaded("neenergistics");
         if (virtualToolsEnabled()) {

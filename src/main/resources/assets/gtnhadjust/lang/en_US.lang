@@ -210,3 +210,11 @@ recipe.gtnhadjust.singularity.ecosystem=Singularity Ecosystem
 recipe.gtnhadjust.singularity.ecosystem.description=Random output every 3 s, 0 EU.
 recipe.gtnhadjust.singularity.ecosystem.page=Product pool page %s/%s
 recipe.gtnhadjust.singularity.ecosystem.selector=The controller keeps the selector.
+
+gtnhadjust.aruReflection.type=Computation Generator
+gtnhadjust.aruReflection.operation=Generates 1 computation per 100 EU and sends it through the data output hatch once per second
+gtnhadjust.aruReflection.layout=Hollow 3×3×3 structure with the controller at the front upper-left corner and the data output at the rear center
+gtnhadjust.aruReflection.casing=Any Computer Casing
+gtnhadjust.aruReflection.rear=Rear center
+gtnhadjust.aruReflection.dataOutput=Data Output Hatch
+gtnhadjust.aruReflection.dataOutputMissing=Place a Data Output Hatch at the rear center

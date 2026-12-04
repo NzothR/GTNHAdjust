@@ -290,3 +290,9 @@ GTNL 真空冷冻机等使用 GTNL 通用多方块基类的机器，会按联动
 ### Warp Ward Ring 放置崩溃修复
 
 `warpWardRingChatFix` 默认开启。适用于 GTNH 2.9.2 下 NHUtilities 1.7.0 与 WarpTheory 1.5.11-GTNH 的组合。当 WarpTheory 缺少旧版聊天格式类时，戒指的扣扭曲提示改用原版紫色斜体格式，保留原有触发概率和扣除逻辑。联机由服务端处理，单人游戏由客户端内置服务端处理。在 `config/gtnhadjust-features.properties` 修改开关后，重启运行世界的一端。
+
+### 阿如的倒影
+
+GTNH 2.9.2 搭配 GregTech Production Line Simplification `GTSV0.1.3+2.9.x` 时，`simplificationAruReflection` 默认启用。客户端和服务端使用相同设置，改动开关后需重启。
+
+装配线配方延后到初生白枝与量子计算机完成注册后加载，研究与装配参数沿用原模组。若原机只有 1×1×1 占位结构，则使用 3×3×3 空心计算机机械方块结构。主机在正面左上角，数据输出仓在背面正中。其它外壳位置可安装一个维护仓及至少一个能源仓。通电后每 100 EU 产生 1 点算力，每秒经数据输出仓发送。
