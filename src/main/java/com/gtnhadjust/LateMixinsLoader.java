@@ -201,6 +201,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         if (projectorEnabled()) {
             mixins.add("projector.ProjectorStructureCaptureMixin");
+            if (projectorFastPlacementEnabled()) mixins.add("projector.ProjectorFixedBlockMixin");
             mixins.add("projector.ProjectorCheckedPieceMixin");
             mixins.add("projector.ProjectorHatchTextureMixin");
             mixins.add("projector.ProjectorWrapperCaptureMixin");
@@ -238,6 +239,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
 
     static boolean wirelessCardDisplayEnabled() {
         return FeatureConfig.enabled("libertasWirelessCardDisplay", true);
+    }
+
+    static boolean projectorFastPlacementEnabled() {
+        return FeatureConfig.enabled("projectorFastPlacement", true);
     }
 
     static boolean projectorEnabled() {

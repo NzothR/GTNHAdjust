@@ -74,11 +74,15 @@ public final class ProjectorBlueprint {
         private final ChunkCoordinates offset;
         private final PieceCell piece;
         private final ExtendedFacing facing;
+        final FixedProjectorBlock fixed;
+        final ItemStack fixedMaterial;
 
         Cell(ChunkCoordinates offset, PieceCell piece, ExtendedFacing facing) {
             this.offset = offset;
             this.piece = piece;
             this.facing = facing;
+            fixed = piece == null ? null : FixedProjectorBlock.of(piece.element);
+            fixedMaterial = fixed == null ? null : fixed.material();
         }
 
         public ChunkCoordinates offset() {

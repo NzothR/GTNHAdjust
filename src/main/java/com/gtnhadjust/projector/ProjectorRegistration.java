@@ -11,6 +11,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTSizeTracker;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.Fluid;
@@ -96,10 +97,9 @@ public final class ProjectorRegistration implements IGuiHandler {
 
     static void syncPins(EntityPlayerMP player) {
         PinSnapshot message = new PinSnapshot();
-        message.data.setTag(
-            "pins",
-            ProjectorBuild.pins(player)
-                .copy());
+        NBTTagList pins = ProjectorBuild.pins(player);
+        ProjectorBuild.prunePinLayouts(player, pins);
+        message.data.setTag("pins", pins.copy());
         channel.sendTo(message, player);
     }
 
