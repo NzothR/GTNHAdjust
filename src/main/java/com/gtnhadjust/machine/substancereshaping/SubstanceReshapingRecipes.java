@@ -9,7 +9,6 @@ import static gtPlusPlus.core.material.MaterialsElements.STANDALONE.ASTRAL_TITAN
 import static gtPlusPlus.core.material.MaterialsElements.STANDALONE.CELESTIAL_TUNGSTEN;
 import static gtnhlanth.common.register.WerkstoffMaterialPool.Iodine;
 
-import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 
 import bartworks.system.material.WerkstoffLoader;
@@ -259,25 +258,6 @@ final class SubstanceReshapingRecipes {
             .duration(5 * SECONDS)
             .addTo(RESHAPING);
 
-        // 一些奇怪的东西......
-        GTValues.RA.stdBuilder()
-            .itemInputs(
-                GTUtility.getIntegratedCircuit(24),
-                new ItemStack(Items.iron_ingot, 4),
-                new ItemStack(Items.stick, 3))
-            .itemOutputs(
-                getModItem(Mods.SGCraft.ID, "stargateRing", 16, 0),
-                getModItem(Mods.SGCraft.ID, "stargateRing", 14, 1),
-                getModItem(Mods.SGCraft.ID, "stargateBase", 2, 0),
-                getModItem(Mods.SGCraft.ID, "stargateController", 2, 0),
-                getModItem(Mods.SGCraft.ID, "rfPowerUnit", 2, 0),
-                getModItem(Mods.SGCraft.ID, "ocInterface", 2, 0),
-                getModItem(Mods.SGCraft.ID, "sgChevronUpgrade", 2, 0),
-                getModItem(Mods.SGCraft.ID, "sgIrisUpgrade", 2, 0))
-            .eut(0)
-            .duration(5 * SECONDS)
-            .addTo(RESHAPING);
-
         // 无尽之类的
         GTValues.RA.stdBuilder()
             .itemInputs(GTUtility.getIntegratedCircuit(1), getModItem(Mods.Avaritia.ID, "Resource", 1, 5))
@@ -287,29 +267,6 @@ final class SubstanceReshapingRecipes {
                 Materials.Eternity.getMolten(Integer.MAX_VALUE),
                 Materials.MagMatter.getMolten(Integer.MAX_VALUE),
                 Materials.QuarkGluonPlasma.getFluid(Integer.MAX_VALUE))
-            .eut(0)
-            .duration(5 * SECONDS)
-            .addTo(RESHAPING);
-
-        // 电路板
-        GTValues.RA.stdBuilder()
-            .itemInputs(GTUtility.getIntegratedCircuit(2), getModItem(Mods.IndustrialCraft2.ID, "itemPartCircuit", 1))
-            .itemOutputs(
-                bulk(getModItem("dreamcraft", "CircuitULV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitLV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitMV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitHV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitEV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitIV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitLuV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitZPM", 1)),
-                bulk(getModItem("dreamcraft", "CircuitUV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitUHV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitUEV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitUIV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitUMV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitUXV", 1)),
-                bulk(getModItem("dreamcraft", "CircuitMAX", 1)))
             .eut(0)
             .duration(5 * SECONDS)
             .addTo(RESHAPING);
