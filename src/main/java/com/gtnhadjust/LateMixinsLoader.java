@@ -178,6 +178,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             }
             if (factoryThaumcraft || satelliteThaumcraft) {
                 mixins.add("gtnr.JointFactoryThaumcraftMixin");
+                if (client) mixins.add("gtnr.ThaumcraftRecipeTooltipMixin");
                 if (client && nei && Loader.isModLoaded("appliedenergistics2"))
                     mixins.add("terminal.QuickTerminalFactoryThaumcraftMixin");
             }
