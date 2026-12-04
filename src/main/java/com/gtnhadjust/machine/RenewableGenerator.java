@@ -28,7 +28,7 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnhadjust.GTNHAdjust;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.implementations.MTEHatch;
+import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.structure.error.StructureError;
@@ -85,7 +85,7 @@ public abstract class RenewableGenerator extends TTMultiblockBase implements ISu
         return transpose(layers.toArray(new String[0][]));
     }
 
-    /** Accepts maintenance and both normal and laser/multi-amp dynamos in the casing positions. */
+    /** Accepts maintenance and normal, multi-amp, laser and wireless dynamos in the casing positions. */
     protected static <T extends RenewableGenerator> IStructureElement<T> serviceCasing(Class<T> type, Block casing,
         int meta, int texture) {
         return ofChain(
@@ -136,18 +136,19 @@ public abstract class RenewableGenerator extends TTMultiblockBase implements ISu
             return;
         }
 
-        for (MTEHatch hatch : validMTEList(mDynamoHatches)) {
+        for (MTEHatchDynamo hatch : validMTEList(mDynamoHatches)) {
             generatedEUt = fillDynamo(hatch, output);
         }
-        for (MTEHatch hatch : validMTEList(eDynamoMulti)) {
+        for (MTEHatchDynamo hatch : validMTEList(eDynamoMulti)) {
             generatedEUt = fillDynamo(hatch, output);
         }
     }
 
-    private static long fillDynamo(MTEHatch hatch, long output) {
-        long stored = hatch.getBaseMetaTileEntity()
-            .getStoredEU();
-        long accepted = Math.min(output, Math.max(0, hatch.maxEUStore() - stored));
+    /** Respects the dynamo's per-tick rating so large wireless buffers fill at a steady rate. */
+    private static long fillDynamo(MTEHatchDynamo hatch, long output) {
+        long stored = hatch.getEUVar();
+        long throughput = hatch.maxEUOutput() * hatch.maxAmperesOut();
+        long accepted = Math.min(Math.min(output, throughput), Math.max(0, hatch.maxEUStore() - stored));
         if (accepted > 0) hatch.setEUVar(stored + accepted);
         return accepted;
     }
