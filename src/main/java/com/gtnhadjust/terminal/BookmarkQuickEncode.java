@@ -57,7 +57,8 @@ public final class BookmarkQuickEncode {
             }
             RecipeHandlerRef ref = RecipeHandlerRef.of(clicked.recipeId);
             IRecipeHandler handler = ref == null ? null : ref.handler;
-            if (LateMixinsLoader.jointFactoryThaumcraftEnabled()
+            if ((LateMixinsLoader.jointFactoryThaumcraftEnabled()
+                || LateMixinsLoader.assemblySatelliteThaumcraftEnabled())
                 && FactoryThaumcraftIngredients.isFactoryRecipe(handler))
                 inputs.removeIf(item -> FactoryThaumcraftIngredients.isAspectDisplay(oneRecipe(item)));
             String identifier = handler == null ? "" : handler.getOverlayIdentifier();

@@ -164,15 +164,19 @@ public class LateMixinsLoader implements ILateMixinLoader {
         boolean gtnr = Loader.isModLoaded("gtneverreset");
         if (gtnr && Loader.isModLoaded("gregtech")) {
             boolean factoryThaumcraft = jointFactoryThaumcraftEnabled();
+            boolean satelliteThaumcraft = assemblySatelliteThaumcraftEnabled();
+            if (fluidSatelliteRecipesEnabled() || satelliteThaumcraft) {
+                mixins.add("gtnr.NexusSatelliteRecipeMapsMixin");
+            }
             if (FeatureConfig.enabled("hadronRefineryRecipes", true)) {
                 mixins.add("gtnr.HadronRefineryRecipeMapsMixin");
             }
-            if (factoryThaumcraft || jointFactoryPreciseAssemblerEnabled()) {
-                mixins.add("gtnr.JointFactoryRecipeMapsMixin");
-            }
             if (factoryThaumcraft) {
+                mixins.add("gtnr.JointFactoryRecipeMapsMixin");
                 mixins.add("gtnr.JointFactoryPlacerMixin");
                 mixins.add("gtnr.JointFactoryPlacerDataMixin");
+            }
+            if (factoryThaumcraft || satelliteThaumcraft) {
                 mixins.add("gtnr.JointFactoryThaumcraftMixin");
                 if (client && nei && Loader.isModLoaded("appliedenergistics2"))
                     mixins.add("terminal.QuickTerminalFactoryThaumcraftMixin");
@@ -257,9 +261,13 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && Loader.isModLoaded("thaumicenergistics");
     }
 
-    /** Enables the GoodGenerator recipe map independently of the Thaumcraft modes. */
-    public static boolean jointFactoryPreciseAssemblerEnabled() {
-        return Loader.isModLoaded("GoodGenerator") && FeatureConfig.enabled("jointFactoryPreciseAssembler", true);
+    public static boolean fluidSatelliteRecipesEnabled() {
+        return FeatureConfig.enabled("fluidSatelliteRecipes", true);
+    }
+
+    public static boolean assemblySatelliteThaumcraftEnabled() {
+        return FeatureConfig.enabled("assemblySatelliteThaumcraft", true) && Loader.isModLoaded("sciencenotleisure")
+            && Loader.isModLoaded("Thaumcraft");
     }
 
     /** Number of retired mode slots in pre-0.3.28 factory saves. */

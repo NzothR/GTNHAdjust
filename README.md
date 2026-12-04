@@ -191,13 +191,19 @@ GTNH 2.9.2 默认关闭施工计时。排查时可在单人客户端或独立服
 
 适用于 GTNH 2.9.2。客户端与服务端的 `config/gtnhadjust-features.properties` 使用相同的 `riftBracelet` 设置，默认开启。服务端 `config/gtnhadjust.cfg` 的 `riftBracelet.lifetimeTicks` 默认 200 tick（20 TPS 时为 10 秒），范围 20–72000 tick。修改配置后重启对应端。安装 NEI-Guess 1.2.2 的客户端同时支持拼音搜索。
 
-## 通用工厂配方扩展
+## GTNR 卫星与通用工厂配方
 
-`jointFactoryPreciseAssembler` 默认开启，追加 GoodGenerator 的精密组装配方池。普通输入切换到精密组装模式，跨配方 ME 样板可直接指定该配方池。材料与产物沿用原配方，线程、并行、供电与超频按通用工厂规则计算。适配 GTNH 2.9.2 的 GregTech 5.09.54.277（含 GoodGenerator）和 GTNR。设置独立于神秘时代扩展，联机两端使用相同设置并重启。
+`fluidSatelliteRecipes` 默认开启，为流体处理卫星 Mk I–IV 追加化工厂、GTNL 合金搅拌与浅层化学耦合，以及 TST 深度化学扭曲配方池。GTNL 与 TST 的配方池随对应模组启用。强子催化精炼厂继续支持这些配方。
+
+`assemblySatelliteThaumcraft` 默认开启。装有 GTNL 和神秘时代 4 时，组装卫星 Mk I–IV 能执行工业坩埚、工业奥术注魔和工业奥术装配室配方。卫星及空间站主机无需安装魔导源质存储元件，配方无需供给源质或奥术 Vis。带研究要求的配方会检查卫星的 GregTech 所有者是否已解锁。普通输入可选择追加模式，跨配方 ME 样板可指定对应配方池。
+
+精密组装使用组装卫星的原生配方池。通用工厂已移除原先追加的精密组装模式，保存在该模式的通用工厂读档后回到第一个原生模式。
+
+卫星扩展适用 GTNH 2.9.2 和含对应卫星的 GTNR（以 0.1.64 开发包为编译基线）。联机两端使用相同的 `config/gtnhadjust-features.properties` 设置，修改后重启。
 
 `jointFactoryThaumcraft` 默认开启，在通用工厂末尾追加 GTNL 工业坩埚、工业注魔和工业奥术装配室三种模式。普通输入使用选中的模式，跨配方 ME 样板可指定对应配方池。启动任一配方都要求主机槽放入魔导源质元件（魔导能源的创造源质存储元件）。元件留在槽内，配方无需供给源质或奥术 Vis，物品与耗电按通用工厂的规则结算。带研究要求的配方还会检查放置机器的玩家是否完成对应的神秘时代 4 研究。启用功能以后放置的主机会保存放置者，已有主机沿用 GregTech 保存的所有者。
 
-二合一接口终端从 NEI 写入这三种配方时会跳过源质和奥术 Vis 的显示项。普通写入、Alt+左键点击配方上传和 Alt+左键点击「+」上传都使用过滤后的输入，保留实际材料、产物和配方池标记。此行为也由 `jointFactoryThaumcraft` 控制。
+二合一接口终端从 NEI 写入这三种配方时会跳过源质和奥术 Vis 的显示项。普通写入、Alt+左键点击配方上传和 Alt+左键点击「+」上传都使用过滤后的输入，保留实际材料、产物和配方池标记。开启 `jointFactoryThaumcraft` 或 `assemblySatelliteThaumcraft` 时启用此行为。
 
 神秘时代模式面向 GTNH 2.9.2，需要 GTNR、提供上述配方池和研究数据的 GTNL、神秘时代 4 与魔导能源。Mixin 按模组是否存在启用，兼容目标含 GTNR 0.1.62–0.1.66 和 GTNL 0.2.7 开发版（290.930.1、290.935.1）。
 
