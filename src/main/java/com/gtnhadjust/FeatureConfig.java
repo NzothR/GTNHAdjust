@@ -20,10 +20,10 @@ final class FeatureConfig {
         "quickTerminalPinRowsFix", "libertasWirelessTemplateStacking", "carpenterRecipes", "hadronRefineryRecipes",
         "jointFactoryThaumcraft", "thaumometerAeScan", "windTurbine", "solarEnergyArray", "substanceReshapingDevice",
         "advancedMagicSpawner", "knowledgeFragmentBatch", "matrixPatternRecovery", "warpWardRingChatFix",
-        "libertasLinkedHatchSettings", "libertasLinkedHatchBuffer", "libertasWirelessCardDisplay",
-        "libertasGtnlLinkedHatchVoltage", "questSearchMissingEntryFix", "singleblockUpgradeCovers",
-        "advancedAssemblyLineHatchVoltage", "tstNetherInterfaceRecipe", "extremeGreenhouse", "mineralSatelliteRecipes",
-        "gtnrGuaranteedPatternOutputs", "fluidSatelliteRecipes", "assemblySatelliteRecipes",
+        "libertasLinkedHatchStructureRefresh", "libertasLinkedHatchSettings", "libertasLinkedHatchBuffer",
+        "libertasWirelessCardDisplay", "libertasGtnlLinkedHatchVoltage", "questSearchMissingEntryFix",
+        "singleblockUpgradeCovers", "advancedAssemblyLineHatchVoltage", "tstNetherInterfaceRecipe", "extremeGreenhouse",
+        "mineralSatelliteRecipes", "gtnrGuaranteedPatternOutputs", "fluidSatelliteRecipes", "assemblySatelliteRecipes",
         "assemblySatelliteThaumcraft", "autoFeeder", "singularity", "simplificationAruReflection" };
     private static Properties switches;
 

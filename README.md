@@ -265,6 +265,10 @@ GTNL 真空冷冻机等使用 GTNL 通用多方块基类的机器，会按联动
 
 适用于 GTNH 2.9.2、Libertas `v1.1.3-2.9.2`，电压识别修正按本项目的 GTNL 2.9.2 开发基线编写。设置界面与自定义输出由 `libertasLinkedHatchSettings` 控制，GTNL 电压识别由 `libertasGtnlLinkedHatchVoltage` 控制。两个开关默认开启，联机时两端在 `config/gtnhadjust-features.properties` 使用相同设置，修改后重启两端。
 
+更换控制中心的模板或调整联动仓后，使用联动仓的 GregTech 多方块会在运行前检查实际电压和电流。规格变化时会重新检查结构，进阶装配线也会在接单前重算输入电压与总功率。运行中的进阶装配线仍按自身规则处理供电规格变化。
+
+适用于 GTNH 2.9.2 和 Libertas `v1.1.3-2.9.2`。开关 `libertasLinkedHatchStructureRefresh` 默认开启，联机时两端在 `config/gtnhadjust-features.properties` 使用相同设置，修改后重启两端。
+
 ### 联动能源仓缓存
 
 联动仓优先直接从控制中心所属的 GT 无线电网扣电，缓存也由该账号充入并随仓存档。控制中心被拆下、取空模板或无线余额不足时，缓存可补足供电。控制中心失联时，仓沿用断线前的实际电压和电流，缓存耗尽后停供。控制中心恢复后按更新后的实际规格调整容量，容量降低时把溢出部分退回无线账户。
