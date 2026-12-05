@@ -22,6 +22,7 @@ dependencies {
         "ref/libs/gtnllib-1.1.11.jar",
         "ref/libs/cropsnh-2.0.142.jar",
         "ref/libs/SpiceOfLife-2.2.13-carrot.jar",
+        "ref/libs/AppleCore-3.3.13.jar",
         "ref/libs/sciencenotleisure-0.2.7-dev.dev-290.930.1+38b693dd-fde37b9871fd.jar"
     ))
     compileOnly(rfg.deobf(project.files(

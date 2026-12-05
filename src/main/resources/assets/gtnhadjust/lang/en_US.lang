@@ -224,5 +224,5 @@ recipe.gtnhadjust.singularity.ecosystem.maximum=Max with one selector (%s types)
 GT5U.gui.text.recipe_result.singularity_me_offline=The ME hatch needs a powered AE network and a channel
 GT5U.gui.text.recipe_result.singularity_me_supplying=The ME hatch is supplying unlimited products
 item.gtnhadjust.auto_feeder.name=Automatic Feeder
-gtnhadjust.auto_feeder.unavailable=The ME network is offline or extraction is denied.
+gtnhadjust.auto_feeder.unavailable=Carry a linked, powered ME wireless terminal in range with extraction permission.
 gtnhadjust.auto_feeder.finished=Automatic feeding complete. Foods tasted: %s.

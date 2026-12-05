@@ -4,9 +4,9 @@
 
 ## 自动喂食器
 
-暴食指环与 ME 终端可无序合成自动喂食器。装有 GTNR 时，ME 无线二合一接口终端也可以作为合成材料。手持喂食器时饱食度与饱和度归零。潜行右击已接入网络的 ME 终端、接口或线缆，按 Spice of Life 食物日志筛选库存中从未吃过的食物，每 2 tick 最多试吃一份。换下喂食器、离开连接点 6 格或网络断开会停止本次试吃。吃完留下的容器进入背包，背包满时掉落。
+暴食指环与 ME 终端可无序合成自动喂食器。装有 GTNR 时，ME 无线二合一接口终端也可以作为合成材料。手持喂食器时饱食度与饱和度归零。携带已绑定网络的 ME 无线终端（支持 GTNR 无线二合一接口终端），手持喂食器潜行右击空气即可开始。喂食器会从背包或饰品栏的无线终端连接网络，按 Spice of Life 食物日志筛选库存中从未吃过的食物，每 2 tick 最多试吃一份，并按无线终端规则扣电。换下喂食器或终端失去网络访问时立即停止。吃完留下的容器进入背包，背包满时掉落。
 
-适配 GTNH 2.9.2、AE2 rv3-beta-1104-GTNH、NH Utilities 1.7.0、Spice of Life 2.2.13-carrot，二合一终端配方按 GTNR 物品是否存在注册。客户端和服务端的 `config/gtnhadjust-features.properties` 可设置 `autoFeeder=false` 关闭物品和配方，修改后重启。构建使用 `ref/libs/SpiceOfLife-2.2.13-carrot.jar`。
+适配 GTNH 2.9.2、AE2 rv3-beta-1104-GTNH、NH Utilities 1.7.0、Spice of Life 2.2.13-carrot、AppleCore 3.3.13，二合一终端配方按 GTNR 物品是否存在注册。客户端和服务端的 `config/gtnhadjust-features.properties` 可设置 `autoFeeder=false` 关闭物品和配方，修改后重启。构建使用 `ref/libs/SpiceOfLife-2.2.13-carrot.jar` 和 `ref/libs/AppleCore-3.3.13.jar`。
 
 ## 奇点
 

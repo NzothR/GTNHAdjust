@@ -224,5 +224,5 @@ recipe.gtnhadjust.singularity.ecosystem.maximum=单个标记物时的最大功�
 GT5U.gui.text.recipe_result.singularity_me_offline=ME 接口需要已供电的 AE 网络和可用频道
 GT5U.gui.text.recipe_result.singularity_me_supplying=ME 接口正在无限供应产物
 item.gtnhadjust.auto_feeder.name=自动喂食器
-gtnhadjust.auto_feeder.unavailable=ME 网络离线或没有提取权限。
+gtnhadjust.auto_feeder.unavailable=请携带已绑定、有电、在范围内且允许提取的 ME 无线终端。
 gtnhadjust.auto_feeder.finished=自动喂食完成，试吃了 %s 种食物。

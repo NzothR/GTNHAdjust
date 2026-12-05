@@ -8,37 +8,36 @@ import java.util.Queue;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.ForgeEventFactory;
 
 import com.gtnhadjust.GTNHAdjust;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
+import appeng.api.config.PowerMultiplier;
 import appeng.api.config.SecurityPermissions;
+import appeng.api.features.IWirelessTermHandler;
 import appeng.api.networking.IGrid;
-import appeng.api.networking.IGridHost;
-import appeng.api.networking.IGridNode;
-import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.PlayerSource;
-import appeng.api.networking.storage.IStorageGrid;
-import appeng.api.parts.IPart;
-import appeng.api.parts.IPartHost;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
+import appeng.helpers.WirelessTerminalGuiObject;
+import appeng.util.Platform;
+import baubles.api.BaublesApi;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
+import squeek.applecore.api.AppleCoreAPI;
 import squeek.spiceoflife.foodtracker.FoodHistory;
 import squeek.spiceoflife.helpers.FoodHelper;
 
@@ -77,34 +76,47 @@ public final class AutoFeeder extends Item {
     }
 
     @Override
-    public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
-        float hitX, float hitY, float hitZ) {
-        if (!(player instanceof EntityPlayerMP server) || !player.isSneaking()) return false;
-        TileEntity tile = world.getTileEntity(x, y, z);
-        IGridNode node = null;
-        if (tile instanceof IPartHost host) {
-            IPart part = host.selectPart(Vec3.createVectorHelper(hitX, hitY, hitZ)).part;
-            if (part != null) node = part.getGridNode();
-        }
-        if (node == null && tile instanceof IGridHost host) {
-            node = host.getGridNode(ForgeDirection.getOrientation(side));
-        }
-        if (node == null) return false;
-        if (canExtract(server, node.getGrid(), node)) {
-            FeedingJob current = jobs.get(server);
-            if (current == null || current.grid != node.getGrid() || current.feeder != stack) {
-                start(server, stack, tile, node);
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (player instanceof EntityPlayerMP server && player.isSneaking() && !jobs.containsKey(server)) {
+            TerminalAccess access = findTerminal(server, server.inventory);
+            if (access == null && Loader.isModLoaded("Baubles")) {
+                IInventory baubles = BaublesApi.getBaubles(server);
+                if (baubles != null) access = findTerminal(server, baubles);
             }
-        } else {
-            server.addChatMessage(new ChatComponentTranslation("gtnhadjust.auto_feeder.unavailable"));
+            if (access != null) {
+                start(server, stack, access);
+            } else {
+                server.addChatMessage(new ChatComponentTranslation("gtnhadjust.auto_feeder.unavailable"));
+            }
         }
-        return true;
+        return stack;
     }
 
-    private void start(EntityPlayerMP player, ItemStack feeder, TileEntity tile, IGridNode node) {
-        IGrid grid = node.getGrid();
-        IStorageGrid storage = grid.getCache(IStorageGrid.class);
-        IMEMonitor<IAEItemStack> inventory = storage.getItemInventory();
+    private static TerminalAccess findTerminal(EntityPlayerMP player, IInventory inventory) {
+        for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+            ItemStack terminal = inventory.getStackInSlot(slot);
+            if (terminal == null) continue;
+            IWirelessTermHandler handler = AEApi.instance()
+                .registries()
+                .wireless()
+                .getWirelessTerminalHandler(terminal);
+            if (handler == null || !handler.hasPower(player, 1, terminal)) continue;
+            WirelessTerminalGuiObject host = new WirelessTerminalGuiObject(
+                handler,
+                terminal,
+                player,
+                player.worldObj,
+                -1,
+                0,
+                0);
+            TerminalAccess access = new TerminalAccess(inventory, slot, terminal, host);
+            if (access.canExtract(player) && host.getItemInventory() != null) return access;
+        }
+        return null;
+    }
+
+    private void start(EntityPlayerMP player, ItemStack feeder, TerminalAccess access) {
+        IMEMonitor<IAEItemStack> inventory = access.host.getItemInventory();
         FoodHistory history = FoodHistory.get(player);
         Queue<IAEItemStack> foods = new ArrayDeque<>();
         for (IAEItemStack stack : inventory.getStorageList()) {
@@ -123,19 +135,13 @@ public final class AutoFeeder extends Item {
                 foods.size(),
                 player.getCommandSenderName());
         }
-        jobs.put(player, new FeedingJob(feeder, tile, node, grid, inventory, foods));
+        jobs.put(player, new FeedingJob(feeder, access, inventory, foods));
     }
 
     private static boolean isFood(ItemStack stack) {
         EnumAction action = stack.getItemUseAction();
         return (action == EnumAction.eat || action == EnumAction.drink) && FoodHelper.isValidFood(stack)
             && FoodHelper.isDirectlyEdible(stack);
-    }
-
-    private static boolean canExtract(EntityPlayerMP player, IGrid grid, IGridNode node) {
-        if (grid == null || !node.isActive() || node.getGrid() != grid) return false;
-        ISecurityGrid security = grid.getCache(ISecurityGrid.class);
-        return security.hasPermission(player, SecurityPermissions.EXTRACT);
     }
 
     @SubscribeEvent
@@ -146,7 +152,7 @@ public final class AutoFeeder extends Item {
         FeedingJob job = jobs.get(player);
         if (holdingFeeder) clearHunger(player);
         if (job == null) return;
-        if (!holdingFeeder || held != job.feeder || !job.canContinue(player)) {
+        if (!holdingFeeder || held != job.feeder || !job.access.canExtract(player)) {
             jobs.remove(player);
             return;
         }
@@ -160,15 +166,13 @@ public final class AutoFeeder extends Item {
     }
 
     private static void clearHunger(EntityPlayer player) {
-        player.getFoodStats()
-            .setFoodLevel(0);
-        player.getFoodStats()
-            .setFoodSaturationLevel(0);
+        AppleCoreAPI.mutator.setHunger(player, 0);
+        AppleCoreAPI.mutator.setSaturation(player, 0);
     }
 
     private static void eatNext(EntityPlayerMP player, FeedingJob job) {
         FoodHistory history = FoodHistory.get(player);
-        IActionHost host = job.node.getMachine() instanceof IActionHost actionHost ? actionHost : null;
+        WirelessTerminalGuiObject host = job.access.host;
         PlayerSource source = new PlayerSource(player, host);
         for (int i = 0; i < MAX_ATTEMPTS_PER_TICK && !job.foods.isEmpty(); i++) {
             IAEItemStack request = job.foods.remove();
@@ -176,7 +180,7 @@ public final class AutoFeeder extends Item {
             if (history.hasEverEaten(sample) || ForgeEventFactory.onItemUseStart(player, sample, EAT_TICKS) <= 0) {
                 continue;
             }
-            IAEItemStack extracted = job.inventory.extractItems(request, Actionable.MODULATE, source);
+            IAEItemStack extracted = Platform.poweredExtraction(host, job.inventory, request, source);
             if (extracted == null) continue;
             ItemStack food = extracted.getItemStack();
             ItemStack result = food.onFoodEaten(player.worldObj, player);
@@ -199,31 +203,44 @@ public final class AutoFeeder extends Item {
         jobs.clear();
     }
 
+    private static final class TerminalAccess {
+
+        final IInventory inventory;
+        final int slot;
+        final ItemStack terminal;
+        final WirelessTerminalGuiObject host;
+
+        TerminalAccess(IInventory inventory, int slot, ItemStack terminal, WirelessTerminalGuiObject host) {
+            this.inventory = inventory;
+            this.slot = slot;
+            this.terminal = terminal;
+            this.host = host;
+        }
+
+        boolean canExtract(EntityPlayerMP player) {
+            IGrid grid = host.getGrid();
+            if (inventory.getStackInSlot(slot) != terminal || grid == null || !host.rangeCheck()) return false;
+            ISecurityGrid security = grid.getCache(ISecurityGrid.class);
+            return security.hasPermission(player, SecurityPermissions.EXTRACT)
+                && host.extractAEPower(1, Actionable.SIMULATE, PowerMultiplier.CONFIG) >= 1;
+        }
+    }
+
     private static final class FeedingJob {
 
         final ItemStack feeder;
-        final TileEntity tile;
-        final IGridNode node;
-        final IGrid grid;
+        final TerminalAccess access;
         final IMEMonitor<IAEItemStack> inventory;
         final Queue<IAEItemStack> foods;
         int eaten;
         int delay = EAT_TICKS;
 
-        FeedingJob(ItemStack feeder, TileEntity tile, IGridNode node, IGrid grid, IMEMonitor<IAEItemStack> inventory,
+        FeedingJob(ItemStack feeder, TerminalAccess access, IMEMonitor<IAEItemStack> inventory,
             Queue<IAEItemStack> foods) {
             this.feeder = feeder;
-            this.tile = tile;
-            this.node = node;
-            this.grid = grid;
+            this.access = access;
             this.inventory = inventory;
             this.foods = foods;
-        }
-
-        boolean canContinue(EntityPlayerMP player) {
-            return player.worldObj == tile.getWorldObj() && !tile.isInvalid()
-                && player.getDistanceSq(tile.xCoord + 0.5, tile.yCoord + 0.5, tile.zCoord + 0.5) <= 36
-                && canExtract(player, grid, node);
         }
     }
 }
