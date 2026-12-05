@@ -1,5 +1,10 @@
 package com.gtnhadjust.machine.singularity;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -12,6 +17,8 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import net.minecraft.init.Items;
+import net.minecraft.item.EnumAction;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemFishFood;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
@@ -29,12 +36,16 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.registry.GameData;
+import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.Mods;
+import gregtech.api.items.MetaGeneratedItem;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility.ItemId;
+import gregtech.common.items.CombType;
 import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 
 final class SingularityRecipes {
@@ -163,6 +174,13 @@ final class SingularityRecipes {
     }
 
     private static void collectCombs(Consumer<ItemStack> add) {
+        Item gregTechComb = GameRegistry.findItem(Mods.GregTech.ID, "gt.comb");
+        if (gregTechComb != null) {
+            for (CombType type : CombType.VALUES) {
+                if (type.showInList) add.accept(new ItemStack(gregTechComb, 1, type.getId()));
+            }
+        }
+        collectCatalog("combs", add);
         List<ItemStack> oreCombs = OreDictionary.getOres("beeComb");
         oreCombs.forEach(add);
         for (var source : Arrays.asList(RecipeMaps.centrifugeRecipes, RecipeMaps.centrifugeNonCellRecipes)) {
@@ -184,11 +202,19 @@ final class SingularityRecipes {
     }
 
     private static void collectFood(Consumer<ItemStack> add) {
+        collectCatalog("food", add);
         Consumer<ItemStack> addFood = stack -> {
             if (stack != null && stack.getItem() instanceof ItemFood) add.accept(stack);
         };
         for (Object entry : GameData.getItemRegistry()) {
             if (entry instanceof ItemFood food) add.accept(new ItemStack(food));
+            if (entry instanceof MetaGeneratedItem metaItem) {
+                metaItem.mFoodStats.forEach((damage, stat) -> {
+                    ItemStack stack = new ItemStack(metaItem, 1, damage);
+                    EnumAction action = stat.getFoodAction(metaItem, stack);
+                    if (action == EnumAction.eat || action == EnumAction.drink) add.accept(stack);
+                });
+            }
         }
         for (ItemFishFood.FishType fish : ItemFishFood.FishType.values()) {
             add.accept(new ItemStack(Items.fish, 1, fish.func_150976_a()));
@@ -207,6 +233,29 @@ final class SingularityRecipes {
                 OreDictionary.getOres(name)
                     .forEach(addFood);
             }
+        }
+    }
+
+    // Some edible items and combs only expose their metadata variants in client creative tabs.
+    private static void collectCatalog(String category, Consumer<ItemStack> add) {
+        String resource = "/assets/gtnhadjust/recipes/singularity/" + category + ".tsv";
+        try (InputStream stream = SingularityRecipes.class.getResourceAsStream(resource)) {
+            if (stream == null) throw new IOException("Missing " + resource);
+            try (var reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    String[] fields = line.split("\t");
+                    Item item = GameRegistry.findItem(Mods.valueOf(fields[0]).ID, fields[1]);
+                    if (item == null) continue;
+                    for (String metadata : fields[2].split(",")) {
+                        int damage = Integer.parseInt(metadata);
+                        if (damage == 0 || item.getHasSubtypes()) add.accept(new ItemStack(item, 1, damage));
+                    }
+                }
+            }
+        } catch (IOException error) {
+            GTNHAdjust.LOG.error("Could not read Singularity catalog {}", resource, error);
         }
     }
 
