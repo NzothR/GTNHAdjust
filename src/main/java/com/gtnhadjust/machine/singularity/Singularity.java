@@ -355,7 +355,7 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
             mProgresstime = 0;
             if (publishedHatch == null) {
                 publishedHatch = hatch;
-                hatch.publish(this, selected.stock(), null);
+                hatch.publish(this, selected.createStock(), null);
             }
         }
         checkRecipeResult = publishedHatch == null ? CheckRecipeResultRegistry.SUCCESSFUL : ME_SUPPLYING;

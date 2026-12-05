@@ -115,13 +115,7 @@ final class SingularityRecipes {
             Singularity.voltageText(Singularity.euPerTick(pool.size(), 1)));
         if (pool.isEmpty()) return;
 
-        IItemList<IAEItemStack> stock = StorageChannel.ITEMS.createPrimitiveList();
-        for (ItemStack stack : pool) {
-            stock.add(
-                AEItemStack.create(stack)
-                    .setStackSize(MineralMEHatch.INFINITE_STOCK));
-        }
-        Pool supply = new Pool(pool.size(), stock);
+        Pool supply = new Pool(pool);
         pools.put(ItemId.createWithoutNBT(selector), supply);
         var selectors = new ArrayList<ItemStack>();
         ItemStack reusable = selector.copy();
@@ -260,7 +254,23 @@ final class SingularityRecipes {
     }
 
     @Desugar
-    record Pool(int size, IItemList<IAEItemStack> stock) {}
+    record Pool(List<ItemStack> products) {
+
+        int size() {
+            return products.size();
+        }
+
+        IItemList<IAEItemStack> createStock() {
+            // AE keys cache the numeric item ID. Build the index after the world has applied its registry mappings.
+            IItemList<IAEItemStack> stock = StorageChannel.ITEMS.createPrimitiveList();
+            for (ItemStack product : products) {
+                stock.add(
+                    AEItemStack.create(product)
+                        .setStackSize(MineralMEHatch.INFINITE_STOCK));
+            }
+            return stock;
+        }
+    }
 
     @Desugar
     record Page(int number, int count, int productKinds) {}
