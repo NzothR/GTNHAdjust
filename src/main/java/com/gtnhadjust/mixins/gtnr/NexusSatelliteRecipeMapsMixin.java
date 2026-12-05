@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.gtnhadjust.LateMixinsLoader;
+import com.gtnhadjust.compat.OthAssemblyRecipeMaps;
 import com.science.gtnl.common.material.GTNLRecipeMaps;
 import com.xyp.gtneverreset.common.machine.multiblock.NexusSatelliteFactory;
 
@@ -68,6 +69,7 @@ public abstract class NexusSatelliteRecipeMapsMixin {
             || LateMixinsLoader.assemblySatelliteRecipesEnabled())) {
                 if (gtnhadjust$assemblyMaps == null) {
                     var maps = new ArrayList<>(cir.getReturnValue());
+                    boolean ready = true;
                     if (LateMixinsLoader.assemblySatelliteThaumcraftEnabled()) {
                         gtnhadjust$append(maps, GTNLRecipeMaps.IndustrialCrucibleRecipes);
                         gtnhadjust$append(maps, GTNLRecipeMaps.IndustrialInfusionCraftingRecipes);
@@ -76,10 +78,24 @@ public abstract class NexusSatelliteRecipeMapsMixin {
                     if (LateMixinsLoader.assemblySatelliteRecipesEnabled()) {
                         gtnhadjust$append(maps, RecipeMaps.laserEngraverRecipes);
                         gtnhadjust$append(maps, RecipeMaps.multiblockChemicalReactorRecipes);
+                        if (Loader.isModLoaded("123technology") || Loader.isModLoaded("123Technology")) {
+                            for (String id : OthAssemblyRecipeMaps.IDS) {
+                                RecipeMap<?> map = RecipeMap.ALL_RECIPE_MAPS.get(id);
+                                if (map == null) {
+                                    ready = false;
+                                } else {
+                                    gtnhadjust$append(maps, map);
+                                }
+                            }
+                        }
                     }
-                    gtnhadjust$assemblyMaps = Collections.unmodifiableList(maps);
+                    List<RecipeMap<?>> result = Collections.unmodifiableList(maps);
+                    // An early query can precede 123Technology's recipe map registration.
+                    if (ready) gtnhadjust$assemblyMaps = result;
+                    cir.setReturnValue(result);
+                } else {
+                    cir.setReturnValue(gtnhadjust$assemblyMaps);
                 }
-                cir.setReturnValue(gtnhadjust$assemblyMaps);
             }
     }
 

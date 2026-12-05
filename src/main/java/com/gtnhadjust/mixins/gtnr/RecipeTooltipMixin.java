@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.gtnhadjust.LateMixinsLoader;
+import com.gtnhadjust.compat.OthAssemblyRecipeMaps;
 import com.science.gtnl.common.material.GTNLRecipeMaps;
 import com.xyp.gtneverreset.common.machine.multiblock.NexusSatelliteFactory;
 import com.xyp.gtneverreset.common.machine.multiblock.UniversalJointFactory;
@@ -43,6 +44,10 @@ public abstract class RecipeTooltipMixin {
         gtnhadjust$appendIfMissing(maps, RecipeMaps.vacuumFreezerRecipes, tooltip, missingNames);
         gtnhadjust$appendIfMissing(maps, RecipeMaps.laserEngraverRecipes, tooltip, missingNames);
         gtnhadjust$appendIfMissing(maps, RecipeMaps.multiblockChemicalReactorRecipes, tooltip, missingNames);
+        for (RecipeMap<?> map : maps) {
+            if (OthAssemblyRecipeMaps.IDS.contains(map.unlocalizedName))
+                gtnhadjust$appendIfMissing(maps, map, tooltip, missingNames);
+        }
         gtnhadjust$appendIfMissing(maps, RecipeMaps.chemicalPlantRecipes, tooltip, missingNames);
         gtnhadjust$appendIfMissing(
             maps,
