@@ -226,3 +226,5 @@ GT5U.gui.text.recipe_result.singularity_me_supplying=ME 接口正在无限供应
 item.gtnhadjust.auto_feeder.name=自动喂食器
 gtnhadjust.auto_feeder.unavailable=请携带已绑定、有电、在范围内且允许提取的 ME 无线终端。
 gtnhadjust.auto_feeder.finished=自动喂食完成，试吃了 %s 种食物。
+gtnhadjust.auto_feeder.started=自动喂食已开始，找到 %s 个待试吃的食物条目。
+gtnhadjust.auto_feeder.empty=无线网络里没有未吃过的食物。

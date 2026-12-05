@@ -226,3 +226,5 @@ GT5U.gui.text.recipe_result.singularity_me_supplying=The ME hatch is supplying u
 item.gtnhadjust.auto_feeder.name=Automatic Feeder
 gtnhadjust.auto_feeder.unavailable=Carry a linked, powered ME wireless terminal in range with extraction permission.
 gtnhadjust.auto_feeder.finished=Automatic feeding complete. Foods tasted: %s.
+gtnhadjust.auto_feeder.started=Automatic feeding started. Food entries queued: %s.
+gtnhadjust.auto_feeder.empty=Your wireless network has no untasted food.

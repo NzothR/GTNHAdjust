@@ -4,8 +4,10 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
@@ -13,8 +15,11 @@ import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.FoodStats;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 import com.gtnhadjust.GTNHAdjust;
 
@@ -33,11 +38,18 @@ import appeng.util.Platform;
 import baubles.api.BaublesApi;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
+import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.common.registry.GameRegistry;
-import squeek.applecore.api.AppleCoreAPI;
+import cpw.mods.fml.relauncher.Side;
+import io.netty.buffer.ByteBuf;
 import squeek.spiceoflife.foodtracker.FoodHistory;
 import squeek.spiceoflife.helpers.FoodHelper;
 
@@ -45,6 +57,9 @@ public final class AutoFeeder extends Item {
 
     private static final int EAT_TICKS = 2;
     private static final int MAX_ATTEMPTS_PER_TICK = 32;
+
+    private static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel("gtnha_feeder");
+    private static final Queue<EntityPlayerMP> START_REQUESTS = new ConcurrentLinkedQueue<>();
 
     private final Map<EntityPlayerMP, FeedingJob> jobs = new HashMap<>();
 
@@ -54,6 +69,8 @@ public final class AutoFeeder extends Item {
         setCreativeTab(CreativeTabs.tabTools);
         setMaxStackSize(1);
         GameRegistry.registerItem(this, "auto_feeder");
+        CHANNEL.registerMessage(StartHandler.class, StartFeeding.class, 0, Side.SERVER);
+        MinecraftForge.EVENT_BUS.register(this);
         FMLCommonHandler.instance()
             .bus()
             .register(this);
@@ -75,21 +92,44 @@ public final class AutoFeeder extends Item {
         }
     }
 
-    @Override
-    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (player instanceof EntityPlayerMP server && player.isSneaking() && !jobs.containsKey(server)) {
-            TerminalAccess access = findTerminal(server, server.inventory);
-            if (access == null && Loader.isModLoaded("Baubles")) {
-                IInventory baubles = BaublesApi.getBaubles(server);
-                if (baubles != null) access = findTerminal(server, baubles);
-            }
-            if (access != null) {
-                start(server, stack, access);
-            } else {
-                server.addChatMessage(new ChatComponentTranslation("gtnhadjust.auto_feeder.unavailable"));
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public void onAirClick(PlayerInteractEvent event) {
+        EntityPlayer player = event.entityPlayer;
+        if (event.action == PlayerInteractEvent.Action.RIGHT_CLICK_AIR && player.worldObj.isRemote
+            && player.isSneaking()
+            && isHoldingFeeder(player)) {
+            CHANNEL.sendToServer(new StartFeeding());
+        }
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) return;
+        for (EntityPlayerMP player; (player = START_REQUESTS.poll()) != null;) {
+            if (player.playerNetServerHandler.netManager.isChannelOpen() && player.isSneaking()
+                && isHoldingFeeder(player)
+                && !jobs.containsKey(player)) {
+                startFromTerminal(player);
             }
         }
-        return stack;
+    }
+
+    private boolean isHoldingFeeder(EntityPlayer player) {
+        ItemStack held = player.getHeldItem();
+        return player.isEntityAlive() && held != null && held.getItem() == this;
+    }
+
+    private void startFromTerminal(EntityPlayerMP player) {
+        TerminalAccess access = findTerminal(player, player.inventory);
+        if (access == null && Loader.isModLoaded("Baubles")) {
+            IInventory baubles = BaublesApi.getBaubles(player);
+            if (baubles != null) access = findTerminal(player, baubles);
+        }
+        if (access == null) {
+            player.addChatMessage(new ChatComponentTranslation("gtnhadjust.auto_feeder.unavailable"));
+            return;
+        }
+        start(player, access);
     }
 
     private static TerminalAccess findTerminal(EntityPlayerMP player, IInventory inventory) {
@@ -115,7 +155,7 @@ public final class AutoFeeder extends Item {
         return null;
     }
 
-    private void start(EntityPlayerMP player, ItemStack feeder, TerminalAccess access) {
+    private void start(EntityPlayerMP player, TerminalAccess access) {
         IMEMonitor<IAEItemStack> inventory = access.host.getItemInventory();
         FoodHistory history = FoodHistory.get(player);
         Queue<IAEItemStack> foods = new ArrayDeque<>();
@@ -135,7 +175,12 @@ public final class AutoFeeder extends Item {
                 foods.size(),
                 player.getCommandSenderName());
         }
-        jobs.put(player, new FeedingJob(feeder, access, inventory, foods));
+        if (foods.isEmpty()) {
+            player.addChatMessage(new ChatComponentTranslation("gtnhadjust.auto_feeder.empty"));
+            return;
+        }
+        jobs.put(player, new FeedingJob(player.inventory.currentItem, access, inventory, foods));
+        player.addChatMessage(new ChatComponentTranslation("gtnhadjust.auto_feeder.started", foods.size()));
     }
 
     private static boolean isFood(ItemStack stack) {
@@ -147,13 +192,15 @@ public final class AutoFeeder extends Item {
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP player)) return;
-        ItemStack held = player.getHeldItem();
-        boolean holdingFeeder = player.isEntityAlive() && held != null && held.getItem() == this;
         FeedingJob job = jobs.get(player);
-        if (holdingFeeder) clearHunger(player);
         if (job == null) return;
-        if (!holdingFeeder || held != job.feeder || !job.access.canExtract(player)) {
+        if (!isHoldingFeeder(player) || player.inventory.currentItem != job.feederSlot) {
             jobs.remove(player);
+            return;
+        }
+        if (!job.access.canExtract(player)) {
+            jobs.remove(player);
+            player.addChatMessage(new ChatComponentTranslation("gtnhadjust.auto_feeder.unavailable"));
             return;
         }
         if (--job.delay > 0) return;
@@ -165,9 +212,16 @@ public final class AutoFeeder extends Item {
         }
     }
 
+    @Override
+    public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
+        if (selected && entity instanceof EntityPlayer player && isHoldingFeeder(player)) clearHunger(player);
+    }
+
     private static void clearHunger(EntityPlayer player) {
-        AppleCoreAPI.mutator.setHunger(player, 0);
-        AppleCoreAPI.mutator.setSaturation(player, 0);
+        FoodStats food = player.getFoodStats();
+        if (food.getFoodLevel() > 0 || food.getSaturationLevel() > 0) {
+            food.addStats(-food.getFoodLevel(), 0);
+        }
     }
 
     private static void eatNext(EntityPlayerMP player, FeedingJob job) {
@@ -200,7 +254,26 @@ public final class AutoFeeder extends Item {
     }
 
     public void stop() {
+        START_REQUESTS.clear();
         jobs.clear();
+    }
+
+    public static final class StartFeeding implements IMessage {
+
+        @Override
+        public void fromBytes(ByteBuf buf) {}
+
+        @Override
+        public void toBytes(ByteBuf buf) {}
+    }
+
+    public static final class StartHandler implements IMessageHandler<StartFeeding, IMessage> {
+
+        @Override
+        public IMessage onMessage(StartFeeding message, MessageContext context) {
+            START_REQUESTS.add(context.getServerHandler().playerEntity);
+            return null;
+        }
     }
 
     private static final class TerminalAccess {
@@ -228,16 +301,16 @@ public final class AutoFeeder extends Item {
 
     private static final class FeedingJob {
 
-        final ItemStack feeder;
+        final int feederSlot;
         final TerminalAccess access;
         final IMEMonitor<IAEItemStack> inventory;
         final Queue<IAEItemStack> foods;
         int eaten;
         int delay = EAT_TICKS;
 
-        FeedingJob(ItemStack feeder, TerminalAccess access, IMEMonitor<IAEItemStack> inventory,
+        FeedingJob(int feederSlot, TerminalAccess access, IMEMonitor<IAEItemStack> inventory,
             Queue<IAEItemStack> foods) {
-            this.feeder = feeder;
+            this.feederSlot = feederSlot;
             this.access = access;
             this.inventory = inventory;
             this.foods = foods;

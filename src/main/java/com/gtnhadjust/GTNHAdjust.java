@@ -42,7 +42,7 @@ import cpw.mods.fml.common.versioning.VersionRange;
     name = "GTNH Adjust",
     version = Tags.VERSION,
     acceptableRemoteVersions = "*",
-    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas;after:kubatech;after:appliedenergistics2;after:NHUtilities;after:SpiceOfLife;after:AppleCore")
+    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas;after:kubatech;after:appliedenergistics2;after:NHUtilities;after:SpiceOfLife")
 public class GTNHAdjust {
 
     private static final VersionRange INTEGRATOR_GTNR_VERSIONS = VersionParser.parseRange("[0.1.62,)");
