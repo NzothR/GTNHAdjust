@@ -228,3 +228,13 @@ gtnhadjust.auto_feeder.unavailable=Carry a linked, powered ME wireless terminal 
 gtnhadjust.auto_feeder.finished=Automatic feeding complete. Foods tasted: %s.
 gtnhadjust.auto_feeder.started=Automatic feeding started. Food entries queued: %s.
 gtnhadjust.auto_feeder.empty=Your wireless network has no untasted food.
+
+gtnhadjust.subnetoutput.bus=Standalone Max Capacity ME Storage Output Bus
+gtnhadjust.subnetoutput.hatch=Standalone Max Capacity ME Storage Output Hatch
+gtnhadjust.subnetoutput.description=Self-powered ME controller with an extract-only multiblock output cache of 2^63 - 1
+gtnhadjust.subnetoutput.wirecutter=Wire cutters toggle front-only or six-sided connections, with 32 channels per face
+gtnhadjust.subnetoutput.mode=Toggle internal storage and cell output
+gtnhadjust.subnetoutput.internal=Internal mode
+gtnhadjust.subnetoutput.export=Cell output mode
+gtnhadjust.subnetoutput.filters=Cell partition
+gtnhadjust.subnetoutput.unfiltered=Accept all

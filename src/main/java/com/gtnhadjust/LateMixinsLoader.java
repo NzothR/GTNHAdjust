@@ -34,10 +34,23 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && Loader.isModLoaded("kubatech");
     }
 
+    static boolean subnetOutputsEnabled() {
+        return Loader.isModLoaded("gregtech") && Loader.isModLoaded("appliedenergistics2")
+            && Loader.isModLoaded("gtneverreset")
+            && Loader.isModLoaded("programmablehatches")
+            && FeatureConfig.enabled("subnetOutputs", true);
+    }
+
     /** Selects the common hooks and physical-client hooks before their targets load. */
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
+        if (subnetOutputsEnabled()) {
+            mixins.add("subnetoutput.SubnetPathGridMixin");
+            mixins.add("subnetoutput.SubnetGridNodeMixin");
+            mixins.add("subnetoutput.SubnetPathingCalculationMixin");
+            mixins.add("subnetoutput.SubnetOutputProviderMixin");
+        }
         if (extremeGreenhouseEnabled()) {
             mixins.add("gregtech.IndustrialGreenhouseStructureAccessor");
         }

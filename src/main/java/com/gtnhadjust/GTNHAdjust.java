@@ -17,6 +17,7 @@ import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
 import com.gtnhadjust.machine.singularity.Singularity;
 import com.gtnhadjust.machine.solararray.SolarEnergyArray;
+import com.gtnhadjust.machine.subnetoutput.SubnetOutputRegistration;
 import com.gtnhadjust.machine.substancereshaping.SubstanceReshapingDevice;
 import com.gtnhadjust.machine.windturbine.WindTurbine;
 import com.gtnhadjust.projector.ProjectorCut;
@@ -42,7 +43,7 @@ import cpw.mods.fml.common.versioning.VersionRange;
     name = "GTNH Adjust",
     version = Tags.VERSION,
     acceptableRemoteVersions = "*",
-    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas;after:kubatech;after:appliedenergistics2;after:NHUtilities;after:SpiceOfLife")
+    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:programmablehatches;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas;after:kubatech;after:appliedenergistics2;after:NHUtilities;after:SpiceOfLife")
 public class GTNHAdjust {
 
     private static final VersionRange INTEGRATOR_GTNR_VERSIONS = VersionParser.parseRange("[0.1.62,)");
@@ -79,6 +80,7 @@ public class GTNHAdjust {
         if (Loader.isModLoaded("libertas") && LateMixinsLoader.wirelessCardDisplayEnabled())
             WirelessCardDisplay.register();
         MachineUpgradeCovers.registerItem();
+        if (LateMixinsLoader.subnetOutputsEnabled()) SubnetOutputRegistration.register();
         if (FeatureConfig.enabled("autoFeeder", true) && Loader.isModLoaded("appliedenergistics2")
             && Loader.isModLoaded("NHUtilities")
             && Loader.isModLoaded("SpiceOfLife")) {
@@ -165,6 +167,7 @@ public class GTNHAdjust {
         if (Loader.isModLoaded("gregtech") && Loader.isModLoaded("gtneverreset")) {
             MachineUpgradeCovers.registerCoversAndRecipes(LateMixinsLoader.singleblockUpgradeCoversEnabled());
         }
+        if (LateMixinsLoader.subnetOutputsEnabled()) SubnetOutputRegistration.registerRecipes();
         if (autoFeeder != null) autoFeeder.registerRecipes();
         if (advancedSpawner) AdvancedSpawner.registerRecipe();
         if (windTurbine != null) windTurbine.registerRecipe();

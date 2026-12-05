@@ -24,7 +24,7 @@ final class FeatureConfig {
         "libertasWirelessCardDisplay", "libertasGtnlLinkedHatchVoltage", "questSearchMissingEntryFix",
         "singleblockUpgradeCovers", "advancedAssemblyLineHatchVoltage", "tstNetherInterfaceRecipe", "extremeGreenhouse",
         "mineralSatelliteRecipes", "gtnrGuaranteedPatternOutputs", "fluidSatelliteRecipes", "assemblySatelliteRecipes",
-        "assemblySatelliteThaumcraft", "autoFeeder", "singularity", "simplificationAruReflection" };
+        "assemblySatelliteThaumcraft", "autoFeeder", "singularity", "simplificationAruReflection", "subnetOutputs" };
     private static Properties switches;
 
     private FeatureConfig() {}

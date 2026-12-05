@@ -228,3 +228,13 @@ gtnhadjust.auto_feeder.unavailable=请携带已绑定、有电、在范围内且
 gtnhadjust.auto_feeder.finished=自动喂食完成，试吃了 %s 种食物。
 gtnhadjust.auto_feeder.started=自动喂食已开始，找到 %s 个待试吃的食物条目。
 gtnhadjust.auto_feeder.empty=无线网络里没有未吃过的食物。
+
+gtnhadjust.subnetoutput.bus=自组网络最大容量 ME 存储输出总线
+gtnhadjust.subnetoutput.hatch=自组网络最大容量 ME 存储输出仓
+gtnhadjust.subnetoutput.description=自供电 ME 控制器，向子网提供可取出的多方块产物，内部容量为 2^63 - 1
+gtnhadjust.subnetoutput.wirecutter=剪线钳切换正面或六面接网，每面 32 频道
+gtnhadjust.subnetoutput.mode=切换内部模式和元件输出模式
+gtnhadjust.subnetoutput.internal=内部模式
+gtnhadjust.subnetoutput.export=输出模式
+gtnhadjust.subnetoutput.filters=过滤标记
+gtnhadjust.subnetoutput.unfiltered=接收全部
