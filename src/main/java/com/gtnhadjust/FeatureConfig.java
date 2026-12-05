@@ -24,7 +24,7 @@ final class FeatureConfig {
         "libertasGtnlLinkedHatchVoltage", "questSearchMissingEntryFix", "singleblockUpgradeCovers",
         "advancedAssemblyLineHatchVoltage", "tstNetherInterfaceRecipe", "extremeGreenhouse", "mineralSatelliteRecipes",
         "gtnrGuaranteedPatternOutputs", "fluidSatelliteRecipes", "assemblySatelliteRecipes",
-        "assemblySatelliteThaumcraft", "singularity", "simplificationAruReflection" };
+        "assemblySatelliteThaumcraft", "autoFeeder", "singularity", "simplificationAruReflection" };
     private static Properties switches;
 
     private FeatureConfig() {}

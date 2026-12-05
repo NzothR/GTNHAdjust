@@ -9,6 +9,7 @@ import org.apache.logging.log4j.Logger;
 import com.gtnhadjust.bracelet.BraceletNetwork;
 import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.cover.MachineUpgradeCovers;
+import com.gtnhadjust.feeder.AutoFeeder;
 import com.gtnhadjust.libertas.WirelessCardDisplay;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.greenhouse.ExtremeGreenhouse;
@@ -41,7 +42,7 @@ import cpw.mods.fml.common.versioning.VersionRange;
     name = "GTNH Adjust",
     version = Tags.VERSION,
     acceptableRemoteVersions = "*",
-    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas;after:kubatech")
+    dependencies = "after:structurelib;after:gregtech;after:gtneverreset;after:Forestry;after:IC2;after:dreamcraft;after:sciencenotleisure;after:EnderIO;after:libertas;after:kubatech;after:appliedenergistics2;after:NHUtilities;after:SpiceOfLife")
 public class GTNHAdjust {
 
     private static final VersionRange INTEGRATOR_GTNR_VERSIONS = VersionParser.parseRange("[0.1.62,)");
@@ -62,6 +63,7 @@ public class GTNHAdjust {
 
     public static int riftLifetime;
 
+    private AutoFeeder autoFeeder;
     private boolean mineralIntegrator;
     private boolean advancedSpawner;
     private boolean extremeGreenhouse;
@@ -77,6 +79,11 @@ public class GTNHAdjust {
         if (Loader.isModLoaded("libertas") && LateMixinsLoader.wirelessCardDisplayEnabled())
             WirelessCardDisplay.register();
         MachineUpgradeCovers.registerItem();
+        if (FeatureConfig.enabled("autoFeeder", true) && Loader.isModLoaded("appliedenergistics2")
+            && Loader.isModLoaded("NHUtilities")
+            && Loader.isModLoaded("SpiceOfLife")) {
+            autoFeeder = new AutoFeeder();
+        }
         if (LateMixinsLoader.thaumometerAeScanEnabled()) AeThaumometerScan.register();
         mineralIntegrator = FeatureConfig.enabled("mineralIntegrator", true) && integratorGtnrSupported()
             && hasVersion("gregtech", "5.09.54.277");
@@ -148,6 +155,7 @@ public class GTNHAdjust {
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
         ProjectorCut.stop();
+        if (autoFeeder != null) autoFeeder.stop();
         if (riftBracelet) BraceletNetwork.stop();
     }
 
@@ -157,6 +165,7 @@ public class GTNHAdjust {
         if (Loader.isModLoaded("gregtech") && Loader.isModLoaded("gtneverreset")) {
             MachineUpgradeCovers.registerCoversAndRecipes(LateMixinsLoader.singleblockUpgradeCoversEnabled());
         }
+        if (autoFeeder != null) autoFeeder.registerRecipes();
         if (advancedSpawner) AdvancedSpawner.registerRecipe();
         if (windTurbine != null) windTurbine.registerRecipe();
         if (solarEnergyArray != null) solarEnergyArray.registerRecipe();
