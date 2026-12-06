@@ -19,7 +19,7 @@ record ConfiguratorSettings(boolean syncVoltage, boolean syncAmperage, long volt
     static final String AUTO_CONNECT = "AutoConnect";
 
     static ConfiguratorSettings read(ItemStack stack) {
-        NBTTagCompound tag = stack.hasTagCompound() ? stack.getTagCompound()
+        NBTTagCompound tag = stack != null && stack.hasTagCompound() ? stack.getTagCompound()
             .getCompoundTag(TAG) : new NBTTagCompound();
         long voltage = tag.getLong(VOLTAGE);
         long amperage = tag.getLong(AMPERAGE);

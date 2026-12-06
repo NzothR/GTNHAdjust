@@ -6,7 +6,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
-import com.cleanroommc.modularui.factory.GuiData;
+import com.cleanroommc.modularui.factory.PlayerInventoryGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
@@ -21,30 +21,29 @@ final class JointWirelessConfiguratorGui {
 
     private JointWirelessConfiguratorGui() {}
 
-    static ModularPanel build(GuiData data, PanelSyncManager syncManager) {
-        ItemStack stack = data.getMainHandItem();
+    static ModularPanel build(PlayerInventoryGuiData data, PanelSyncManager syncManager) {
         BooleanSyncValue syncVoltage = new BooleanSyncValue(
-            () -> ConfiguratorSettings.read(stack)
+            () -> ConfiguratorSettings.read(data.getUsedItemStack())
                 .syncVoltage(),
-            sync -> edit(data, stack, tag -> tag.setBoolean(ConfiguratorSettings.MANUAL_VOLTAGE, !sync))).allowC2S();
+            sync -> edit(data, tag -> tag.setBoolean(ConfiguratorSettings.MANUAL_VOLTAGE, !sync))).allowC2S();
         BooleanSyncValue syncAmperage = new BooleanSyncValue(
-            () -> ConfiguratorSettings.read(stack)
+            () -> ConfiguratorSettings.read(data.getUsedItemStack())
                 .syncAmperage(),
-            sync -> edit(data, stack, tag -> tag.setBoolean(ConfiguratorSettings.MANUAL_AMPERAGE, !sync))).allowC2S();
+            sync -> edit(data, tag -> tag.setBoolean(ConfiguratorSettings.MANUAL_AMPERAGE, !sync))).allowC2S();
         BooleanSyncValue autoConnect = new BooleanSyncValue(
-            () -> ConfiguratorSettings.read(stack)
+            () -> ConfiguratorSettings.read(data.getUsedItemStack())
                 .autoConnect(),
-            enabled -> edit(data, stack, tag -> tag.setBoolean(ConfiguratorSettings.AUTO_CONNECT, enabled))).allowC2S();
+            enabled -> edit(data, tag -> tag.setBoolean(ConfiguratorSettings.AUTO_CONNECT, enabled))).allowC2S();
         StringSyncValue voltage = new StringSyncValue(
             () -> Long.toString(
-                ConfiguratorSettings.read(stack)
+                ConfiguratorSettings.read(data.getUsedItemStack())
                     .voltage()),
-            text -> setLimit(data, stack, text, true)).allowC2S();
+            text -> setLimit(data, text, true)).allowC2S();
         StringSyncValue amperage = new StringSyncValue(
             () -> Long.toString(
-                ConfiguratorSettings.read(stack)
+                ConfiguratorSettings.read(data.getUsedItemStack())
                     .amperage()),
-            text -> setLimit(data, stack, text, false)).allowC2S();
+            text -> setLimit(data, text, false)).allowC2S();
 
         return ModularPanel.defaultPanel("gtnhadjust:joint_wireless_configurator", 254, 133)
             .child(
@@ -96,20 +95,22 @@ final class JointWirelessConfiguratorGui {
             .size(14, 14);
     }
 
-    private static void setLimit(GuiData data, ItemStack stack, String text, boolean voltage) {
-        ConfiguratorSettings preset = ConfiguratorSettings.read(stack);
+    private static void setLimit(PlayerInventoryGuiData data, String text, boolean voltage) {
+        ConfiguratorSettings preset = ConfiguratorSettings.read(data.getUsedItemStack());
         if (voltage ? preset.syncVoltage() : preset.syncAmperage()) return;
         long value = ConfiguratorSettings.parseLimit(text, voltage);
         if (value > 0) {
             edit(
                 data,
-                stack,
                 tag -> tag.setLong(voltage ? ConfiguratorSettings.VOLTAGE : ConfiguratorSettings.AMPERAGE, value));
         }
     }
 
-    private static void edit(GuiData data, ItemStack stack, Consumer<NBTTagCompound> editor) {
-        if (data.isClient() || data.getMainHandItem() != stack) return;
+    private static void edit(PlayerInventoryGuiData data, Consumer<NBTTagCompound> editor) {
+        if (data.isClient() || data.getPlayer().inventory.currentItem != data.getSlotIndex()) return;
+        // Minecraft copies the held stack after right-click, so resolve the live stack on every edit.
+        ItemStack stack = data.getUsedItemStack();
+        if (stack == null || !(stack.getItem() instanceof JointWirelessConfigurator)) return;
         editor.accept(ConfiguratorSettings.editableTag(stack));
         data.getPlayer().inventory.markDirty();
     }

@@ -13,8 +13,8 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.cleanroommc.modularui.api.IGuiHolder;
-import com.cleanroommc.modularui.factory.GuiData;
-import com.cleanroommc.modularui.factory.ItemGuiFactory;
+import com.cleanroommc.modularui.factory.PlayerInventoryGuiData;
+import com.cleanroommc.modularui.factory.PlayerInventoryGuiFactory;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.UISettings;
@@ -29,7 +29,7 @@ import gregtech.api.modularui2.GTModularScreen;
 import gregtech.common.misc.spaceprojects.SpaceProjectManager;
 
 /** Records a controller and applies a reusable power preset to joint energy hatches. */
-public class JointWirelessConfigurator extends Item implements IGuiHolder<GuiData> {
+public class JointWirelessConfigurator extends Item implements IGuiHolder<PlayerInventoryGuiData> {
 
     private static final String LINK_TAG = "WirelessController";
 
@@ -43,7 +43,7 @@ public class JointWirelessConfigurator extends Item implements IGuiHolder<GuiDat
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         if (player.isSneaking() && !world.isRemote && player.getHeldItem() == stack)
-            ItemGuiFactory.INSTANCE.open(player);
+            PlayerInventoryGuiFactory.INSTANCE.openFromMainHand(player);
         return stack;
     }
 
@@ -124,13 +124,13 @@ public class JointWirelessConfigurator extends Item implements IGuiHolder<GuiDat
     }
 
     @Override
-    public ModularPanel buildUI(GuiData data, PanelSyncManager syncManager, UISettings uiSettings) {
+    public ModularPanel buildUI(PlayerInventoryGuiData data, PanelSyncManager syncManager, UISettings uiSettings) {
         return JointWirelessConfiguratorGui.build(data, syncManager);
     }
 
     @Override
     @SideOnly(Side.CLIENT)
-    public ModularScreen createScreen(GuiData data, ModularPanel mainPanel) {
+    public ModularScreen createScreen(PlayerInventoryGuiData data, ModularPanel mainPanel) {
         return new GTModularScreen(mainPanel, GTGuiThemes.STANDARD);
     }
 
