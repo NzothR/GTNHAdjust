@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
@@ -24,6 +25,17 @@ public final class WirelessCardOverlay {
     }
 
     @SubscribeEvent
+    public void onScroll(MouseEvent event) {
+        if (event.dwheel == 0) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen != null || mc.thePlayer == null || !mc.thePlayer.isSneaking()) return;
+        ItemStack held = mc.thePlayer.getHeldItem();
+        if (held == null || !(held.getItem() instanceof JointWirelessConfigurator)) return;
+        event.setCanceled(true);
+        WirelessCardDisplay.requestToggle(mc.thePlayer.inventory.currentItem);
+    }
+
+    @SubscribeEvent
     public void render(RenderWorldLastEvent event) {
         var snapshot = WirelessCardDisplay.latest;
         Minecraft mc = Minecraft.getMinecraft();
@@ -33,8 +45,7 @@ public final class WirelessCardOverlay {
             || mc.thePlayer.dimension != snapshot.dimension
             || System.nanoTime() - snapshot.received > 2_000_000_000L) return;
         ItemStack card = mc.thePlayer.getHeldItem();
-        int mode = WirelessCardDisplay.mode(card);
-        if (mode == WirelessCardDisplay.OFF
+        if (!WirelessCardDisplay.showsNodes(card)
             || !snapshot.network.equals(JointWirelessConfigurator.getControllerId(card))) return;
 
         double x = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * event.partialTicks;
@@ -49,15 +60,6 @@ public final class WirelessCardOverlay {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glLineWidth(1.5F);
-            if (mode == WirelessCardDisplay.LINKS && snapshot.center != null) {
-                GL11.glColor4f(0.2F, 0.85F, 1F, 0.65F);
-                GL11.glBegin(GL11.GL_LINES);
-                for (ChunkCoordinates node : snapshot.nodes) {
-                    vertex(snapshot.center, x, y, z);
-                    vertex(node, x, y, z);
-                }
-                GL11.glEnd();
-            }
             GL11.glBegin(GL11.GL_LINES);
             GL11.glColor4f(0.2F, 0.85F, 1F, 0.92F);
             for (ChunkCoordinates node : snapshot.nodes) outline(node, x, y, z);

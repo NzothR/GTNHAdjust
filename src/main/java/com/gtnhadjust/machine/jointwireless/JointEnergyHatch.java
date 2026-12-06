@@ -27,7 +27,6 @@ import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.machine.jointwireless.JointWirelessWorldData.Controller;
 
-import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -74,8 +73,12 @@ public class JointEnergyHatch extends MTEHatchEnergy {
         return new JointEnergyHatch(mName, mDescriptionArray, mTextures);
     }
 
-    public void bindController(UUID id) {
+    void applyConfigurator(UUID id, ConfiguratorSettings settings) {
         controllerId = id;
+        manualVoltage = !settings.syncVoltage();
+        manualAmperage = !settings.syncAmperage();
+        voltageLimit = settings.voltage();
+        amperageLimit = settings.amperage();
         markDirty();
         refreshProfile();
     }
@@ -578,7 +581,7 @@ public class JointEnergyHatch extends MTEHatchEnergy {
         Controller center = controller();
         if (center == null || !center.profile.isEnabled()) return;
         long maximum = voltage ? center.profile.voltage : center.profile.amperage;
-        long limit = parseLimit(text.trim(), voltage, maximum);
+        long limit = Math.min(ConfiguratorSettings.parseLimit(text, voltage), maximum);
         if (limit > 0) storeLimit(limit, voltage);
     }
 
@@ -587,19 +590,5 @@ public class JointEnergyHatch extends MTEHatchEnergy {
         else amperageLimit = limit;
         markDirty();
         refreshProfile();
-    }
-
-    private static long parseLimit(String text, boolean voltage, long maximum) {
-        if (voltage) {
-            for (int tier = 0; tier < GTValues.VN.length && tier < GTValues.V.length; tier++) {
-                if (GTValues.VN[tier].equalsIgnoreCase(text)) return Math.min(maximum, GTValues.V[tier]);
-            }
-        }
-        if (!text.matches("[0-9]{1,24}")) return 0;
-        try {
-            return Math.min(maximum, Long.parseLong(text));
-        } catch (NumberFormatException e) {
-            return maximum;
-        }
     }
 }

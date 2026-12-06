@@ -4,6 +4,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.MinecraftForgeClient;
+import net.minecraftforge.common.MinecraftForge;
 
 import com.gtnhadjust.machine.jointwireless.client.JsonBlockRenderer;
 import com.gtnhadjust.machine.jointwireless.client.JsonItemRenderer;
@@ -37,6 +38,7 @@ public final class JointWirelessGrid {
         GameRegistry.registerItem(configurator, "jointWirelessConfigurator");
         hatch = new JointEnergyHatch(HATCH_ID, "hatch.jointenergy", "Joint Energy Hatch").getStackForm(1);
         WirelessCardDisplay.register();
+        MinecraftForge.EVENT_BUS.register(new JointHatchPlacement());
         if (FMLCommonHandler.instance()
             .getSide()
             .isClient()) registerRenderers();
