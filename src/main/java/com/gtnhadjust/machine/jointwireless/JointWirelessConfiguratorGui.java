@@ -9,8 +9,10 @@ import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.factory.PlayerInventoryGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
+import com.cleanroommc.modularui.value.sync.InteractionSyncHandler;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
+import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.ToggleButton;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 
@@ -35,15 +37,11 @@ final class JointWirelessConfiguratorGui {
                 .autoConnect(),
             enabled -> edit(data, tag -> tag.setBoolean(ConfiguratorSettings.AUTO_CONNECT, enabled))).allowC2S();
         StringSyncValue voltage = new StringSyncValue(
-            () -> Long.toString(
-                ConfiguratorSettings.read(data.getUsedItemStack())
-                    .voltage()),
-            text -> setLimit(data, text, true)).allowC2S();
+            () -> limitText(data, true),
+            text -> setLimit(data, ConfiguratorSettings.parseLimit(text, true), true)).allowC2S();
         StringSyncValue amperage = new StringSyncValue(
-            () -> Long.toString(
-                ConfiguratorSettings.read(data.getUsedItemStack())
-                    .amperage()),
-            text -> setLimit(data, text, false)).allowC2S();
+            () -> limitText(data, false),
+            text -> setLimit(data, ConfiguratorSettings.parseLimit(text, false), false)).allowC2S();
 
         return ModularPanel.defaultPanel("gtnhadjust:joint_wireless_configurator", 254, 133)
             .child(
@@ -59,13 +57,20 @@ final class JointWirelessConfiguratorGui {
             .child(
                 IKey.lang("gtnhadjust.jointwireless.linked.voltage")
                     .asWidget()
-                    .pos(27, 48))
+                    .pos(9, 48))
             .child(
                 new TextFieldWidget().setMaxLength(24)
                     .value(voltage)
-                    .pos(144, 45)
-                    .size(100, 15)
+                    .pos(106, 45)
+                    .size(92, 15)
                     .setEnabledIf(widget -> !syncVoltage.getBoolValue()))
+            .child(
+                IKey.dynamic(voltage::getValue)
+                    .asWidget()
+                    .pos(108, 48)
+                    .setEnabledIf(widget -> syncVoltage.getBoolValue()))
+            .child(scaleButton(data, syncVoltage, true, false, 202, 45))
+            .child(scaleButton(data, syncVoltage, true, true, 225, 45))
             .child(toggle(syncAmperage, 64))
             .child(
                 IKey.lang("gtnhadjust.jointwireless.linked.sync_amperage")
@@ -74,13 +79,20 @@ final class JointWirelessConfiguratorGui {
             .child(
                 IKey.lang("gtnhadjust.jointwireless.linked.amperage")
                     .asWidget()
-                    .pos(27, 86))
+                    .pos(9, 86))
             .child(
                 new TextFieldWidget().setMaxLength(24)
                     .value(amperage)
-                    .pos(144, 83)
-                    .size(100, 15)
+                    .pos(106, 83)
+                    .size(92, 15)
                     .setEnabledIf(widget -> !syncAmperage.getBoolValue()))
+            .child(
+                IKey.dynamic(amperage::getValue)
+                    .asWidget()
+                    .pos(108, 86)
+                    .setEnabledIf(widget -> syncAmperage.getBoolValue()))
+            .child(scaleButton(data, syncAmperage, false, false, 202, 83))
+            .child(scaleButton(data, syncAmperage, false, true, 225, 83))
             .child(toggle(autoConnect, 107))
             .child(
                 IKey.lang("gtnhadjust.jointwireless.card.auto_connect")
@@ -95,15 +107,37 @@ final class JointWirelessConfiguratorGui {
             .size(14, 14);
     }
 
-    private static void setLimit(PlayerInventoryGuiData data, String text, boolean voltage) {
-        ConfiguratorSettings preset = ConfiguratorSettings.read(data.getUsedItemStack());
-        if (voltage ? preset.syncVoltage() : preset.syncAmperage()) return;
-        long value = ConfiguratorSettings.parseLimit(text, voltage);
-        if (value > 0) {
-            edit(
-                data,
-                tag -> tag.setLong(voltage ? ConfiguratorSettings.VOLTAGE : ConfiguratorSettings.AMPERAGE, value));
+    private static String limitText(PlayerInventoryGuiData data, boolean voltage) {
+        ItemStack stack = data.getUsedItemStack();
+        ConfiguratorSettings preset = ConfiguratorSettings.read(stack);
+        if (!(voltage ? preset.syncVoltage() : preset.syncAmperage())) {
+            return Long.toString(voltage ? preset.voltage() : preset.amperage());
         }
+        JointWirelessWorldData grids = JointWirelessWorldData.get(data.getWorld());
+        var center = grids == null ? null : grids.find(JointWirelessConfigurator.getControllerId(stack));
+        if (!JointWirelessConfigurator.canUseGrid(data.getPlayer(), center)) return "—";
+        return Long.toString(voltage ? center.profile.voltage : center.profile.amperage);
+    }
+
+    private static ButtonWidget<?> scaleButton(PlayerInventoryGuiData data, BooleanSyncValue sync, boolean voltage,
+        boolean increase, int x, int y) {
+        return new ButtonWidget<>().overlay(IKey.str(increase ? "×4" : "÷4"))
+            .pos(x, y)
+            .size(21, 15)
+            .setEnabledIf(widget -> !sync.getBoolValue())
+            .syncHandler(new InteractionSyncHandler().setOnMousePressed(click -> {
+                ConfiguratorSettings preset = ConfiguratorSettings.read(data.getUsedItemStack());
+                long current = voltage ? preset.voltage() : preset.amperage();
+                long next = increase ? (current > Long.MAX_VALUE / 4 ? Long.MAX_VALUE : current * 4)
+                    : Math.max(1, current / 4);
+                setLimit(data, next, voltage);
+            }));
+    }
+
+    private static void setLimit(PlayerInventoryGuiData data, long value, boolean voltage) {
+        ConfiguratorSettings preset = ConfiguratorSettings.read(data.getUsedItemStack());
+        if (value <= 0 || (voltage ? preset.syncVoltage() : preset.syncAmperage())) return;
+        edit(data, tag -> tag.setLong(voltage ? ConfiguratorSettings.VOLTAGE : ConfiguratorSettings.AMPERAGE, value));
     }
 
     private static void edit(PlayerInventoryGuiData data, Consumer<NBTTagCompound> editor) {
