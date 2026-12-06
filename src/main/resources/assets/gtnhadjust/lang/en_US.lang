@@ -274,3 +274,5 @@ gtnhadjust.machine.infinite_divinity.front=Center of the shell on any horizontal
 gtnhadjust.machine.infinite_divinity.shell=Replaces Universium Reinforced Borosilicate Glass on the shell
 gtnhadjust.machine.infinite_divinity.fluids=Optional shell positions for water and liquid DNA
 GT5U.gui.text.recipe_result.infinite_divinity_fluid=Insufficient water or liquid DNA for the full cycle
+
+gtnhadjust.machine.infinite_divinity.computing=Computing unlimited %s

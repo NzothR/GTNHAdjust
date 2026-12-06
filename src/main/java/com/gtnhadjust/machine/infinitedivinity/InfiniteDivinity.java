@@ -9,7 +9,9 @@ import static gregtech.api.util.GTStructureUtility.ofHatchAdder;
 import static gregtech.api.util.GTUtility.validMTEList;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +21,8 @@ import javax.annotation.Nonnull;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagString;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -26,6 +30,7 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentLimits;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
@@ -37,6 +42,8 @@ import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
 import com.gtnhadjust.machine.singularity.Singularity;
 
+import appeng.api.networking.IGrid;
+import appeng.me.GridAccessException;
 import bartworks.common.loaders.ItemRegistry;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
@@ -84,6 +91,10 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
     private NBTTagCompound paidSnapshot;
     private int ticksLeft;
     private long nextAttempt;
+    // Partial AE extractions are credited to the next round if a later extraction falls short.
+    private long heldWater;
+    private long heldDna;
+    private List<String> paidSources = Collections.emptyList();
 
     public InfiniteDivinity(Singularity singularity, boolean stormEffects) {
         super(31011, NAME, "Infinite Divinity");
@@ -171,8 +182,7 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
     }
 
     private boolean addFluidHatch(IGregTechTileEntity tile, int texture) {
-        if (!(tile.getMetaTileEntity() instanceof MTEHatchInput hatch) || hatch instanceof MTEHatchInputME
-            || hatch instanceof MTEHatchInputDebug
+        if (!(tile.getMetaTileEntity() instanceof MTEHatchInput hatch) || hatch instanceof MTEHatchInputDebug
             || hatch instanceof MTEHatchSolidifier) return false;
         return addInputHatchToMachineList(tile, texture);
     }
@@ -310,8 +320,9 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
             return false;
         }
         Map<FluidStack, Integer> drains = new IdentityHashMap<>();
-        if (!planDrain(FluidRegistry.WATER, cachedPlan.water(), drains)
-            || !planDrain(FluidRegistry.getFluid("liquiddna"), cachedPlan.dna(), drains)) {
+        List<NetworkDrain> networkDrains = new ArrayList<>();
+        if (!planDrain(FluidRegistry.WATER, cachedPlan.water() - heldWater, drains, networkDrains)
+            || !planDrain(FluidRegistry.getFluid("liquiddna"), cachedPlan.dna() - heldDna, drains, networkDrains)) {
             checkRecipeResult = SimpleCheckRecipeResult.ofFailure("infinite_divinity_fluid");
             return false;
         }
@@ -323,6 +334,36 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
             checkRecipeResult = CheckRecipeResultRegistry.insufficientPower(power);
             return false;
         }
+        for (var debit : networkDrains) {
+            FluidStack drawn = debit.hatch()
+                .drain(ForgeDirection.UNKNOWN, debit.request(), true);
+            int received = drawn == null ? 0 : drawn.amount;
+            if (debit.request()
+                .getFluid() == FluidRegistry.WATER) heldWater += received;
+            else heldDna += received;
+            if (received < debit.request().amount) {
+                WirelessNetworkManager.addEUToGlobalEnergyMap(owner, cost);
+                markDirty();
+                checkRecipeResult = SimpleCheckRecipeResult.ofFailure("infinite_divinity_fluid");
+                return false;
+            }
+        }
+        long physicalWater = drains.entrySet()
+            .stream()
+            .filter(
+                d -> d.getKey()
+                    .getFluid() == FluidRegistry.WATER)
+            .mapToLong(Map.Entry::getValue)
+            .sum();
+        long physicalDna = drains.entrySet()
+            .stream()
+            .filter(
+                d -> d.getKey()
+                    .getFluid() != FluidRegistry.WATER)
+            .mapToLong(Map.Entry::getValue)
+            .sum();
+        heldWater -= cachedPlan.water() - physicalWater;
+        heldDna -= cachedPlan.dna() - physicalDna;
         drains.forEach((stack, amount) -> stack.amount -= amount);
         if (!drains.isEmpty()) {
             for (var hatch : validMTEList(mInputHatches)) {
@@ -335,15 +376,21 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
             paidSnapshot = null;
             if (publishedHatch == meHatch) meHatch.publish(this, products.items, products.fluids);
         }
+        paidSources = cachedPlan.sources();
         ticksLeft = DURATION;
         checkRecipeResult = SimpleCheckRecipeResult.ofSuccess("singularity_me_supplying");
         return true;
     }
 
-    private boolean planDrain(Fluid fluid, long amount, Map<FluidStack, Integer> drains) {
-        if (amount == 0) return true;
+    @Desugar
+    private record NetworkDrain(MTEHatchInputME hatch, FluidStack request) {}
+
+    private boolean planDrain(Fluid fluid, long amount, Map<FluidStack, Integer> drains,
+        List<NetworkDrain> networkDrains) {
+        if (amount <= 0) return true;
         if (fluid == null) return false;
         for (var hatch : validMTEList(mInputHatches)) {
+            if (hatch instanceof MTEHatchInputME) continue;
             if (hatch instanceof MTEHatchMultiInput multi) {
                 for (FluidStack tank : multi.getStoredFluid()) {
                     amount -= planTankDrain(tank, fluid, amount, drains);
@@ -352,6 +399,26 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
             } else {
                 amount -= planTankDrain(hatch.getFillableStack(), fluid, amount, drains);
                 if (amount == 0) return true;
+            }
+        }
+        // Hatches on the same grid share stock. Try an alternate hatch only when the first cannot supply this fluid.
+        var countedGrids = new HashSet<IGrid>();
+        for (var hatch : validMTEList(mInputHatches)) {
+            if (!(hatch instanceof MTEHatchInputME ae) || !ae.isAllowedToWork()) continue;
+            try {
+                IGrid grid = ae.getProxy()
+                    .getGrid();
+                if (countedGrids.contains(grid)) continue;
+                var request = new FluidStack(fluid, (int) Math.min(Integer.MAX_VALUE, amount));
+                var available = ae.drain(ForgeDirection.UNKNOWN, request, false);
+                if (available == null || available.amount <= 0) continue;
+                countedGrids.add(grid);
+                request.amount = available.amount;
+                networkDrains.add(new NetworkDrain(ae, request));
+                amount -= request.amount;
+                if (amount == 0) return true;
+            } catch (GridAccessException ignored) {
+                // The disconnected hatch supplies nothing.
             }
         }
         return false;
@@ -400,6 +467,7 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
         withdraw();
         if (ticksLeft > 0) markDirty();
         paidProducts = null;
+        paidSources = Collections.emptyList();
         paidSnapshot = null;
         ticksLeft = 0;
         mProgresstime = 0;
@@ -407,13 +475,32 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
         lEUt = 0;
     }
 
+    String paidSourceText() {
+        return String.join("\n", paidSources);
+    }
+
+    @Override
+    public boolean hasRunningText() {
+        return false;
+    }
+
+    @Override
+    protected InfiniteDivinityGui getGui() {
+        return new InfiniteDivinityGui(this);
+    }
+
     @Override
     public void saveNBTData(NBTTagCompound tag) {
         super.saveNBTData(tag);
+        tag.setLong("heldWater", heldWater);
+        tag.setLong("heldDna", heldDna);
         if (ticksLeft > 0) {
             if (paidSnapshot == null) paidSnapshot = paidProducts.save();
             tag.setInteger("paidTicks", ticksLeft);
             tag.setTag("paidProducts", paidSnapshot);
+            var sources = new NBTTagList();
+            for (String source : paidSources) sources.appendTag(new NBTTagString(source));
+            tag.setTag("paidSources", sources);
         }
     }
 
@@ -421,9 +508,14 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
     public void loadNBTData(NBTTagCompound tag) {
         super.loadNBTData(tag);
         clearRound();
+        heldWater = Math.max(0, tag.getLong("heldWater"));
+        heldDna = Math.max(0, tag.getLong("heldDna"));
         if (tag.hasKey("paidProducts", 10)) {
             ticksLeft = Math.min(DURATION, Math.max(0, tag.getInteger("paidTicks")));
             paidSnapshot = tag.getCompoundTag("paidProducts");
+            var sources = tag.getTagList("paidSources", 8);
+            paidSources = new ArrayList<>(sources.tagCount());
+            for (int i = 0; i < sources.tagCount(); i++) paidSources.add(sources.getStringTagAt(i));
         }
     }
 

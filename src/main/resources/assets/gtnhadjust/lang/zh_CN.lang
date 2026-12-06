@@ -274,3 +274,5 @@ gtnhadjust.machine.infinite_divinity.front=球壳赤道的东、南、西或北�
 gtnhadjust.machine.infinite_divinity.shell=替换球壳上的宇宙素强化硼玻璃
 gtnhadjust.machine.infinite_divinity.fluids=可选，替换球壳玻璃，为温室和蜂箱提供水与液态 DNA
 GT5U.gui.text.recipe_result.infinite_divinity_fluid=整轮所需的水或液态 DNA 不足
+
+gtnhadjust.machine.infinite_divinity.computing=无限演算%s中

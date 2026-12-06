@@ -407,6 +407,10 @@ public final class MineralRecipes {
             return stationBase + circuit - 1;
         }
 
+        public String dimensionName() {
+            return stationDimension(stationBase);
+        }
+
         public GTRecipe recipe(int circuit) {
             return outputs[circuit - 1];
         }

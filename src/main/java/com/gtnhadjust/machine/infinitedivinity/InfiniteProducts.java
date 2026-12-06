@@ -1,7 +1,10 @@
 package com.gtnhadjust.machine.infinitedivinity;
 
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -36,18 +39,20 @@ final class InfiniteProducts {
     final IItemList<IAEFluidStack> fluids = StorageChannel.FLUIDS.createPrimitiveList();
 
     @Desugar
-    record Plan(InfiniteProducts products, long water, long dna) {}
+    record Plan(InfiniteProducts products, long water, long dna, List<String> sources) {}
 
     static Plan collect(Map<ItemId, Long> inputs, Singularity singularity) {
         var products = new InfiniteProducts();
-        Map<ICropCard, Long> crops = new HashMap<>();
+        Map<ICropCard, Long> crops = new LinkedHashMap<>();
         Set<String> mobs = new HashSet<>();
+        Set<String> sources = new LinkedHashSet<>();
         long dna = 0;
         for (var entry : inputs.entrySet()) {
             ItemStack input = entry.getKey()
                 .getItemStack();
             var dimension = MineralRecipes.forMarker(input);
             if (dimension != null) {
+                sources.add("D" + dimension.dimensionName());
                 for (int circuit = 1; circuit <= 5; circuit++) {
                     var recipe = dimension.recipe(circuit);
                     if (recipe == null) continue;
@@ -59,8 +64,11 @@ final class InfiniteProducts {
                     }
                 }
             }
-            singularity.products(input)
-                .forEach(products::add);
+            var ecosystem = singularity.products(input);
+            if (!ecosystem.isEmpty()) {
+                sources.add("T" + input.getUnlocalizedName() + ".name");
+                ecosystem.forEach(products::add);
+            }
             var seed = CropsNHUtils.getSeedData(input, false, false);
             if (seed != null) {
                 var stats = seed.getStats();
@@ -73,6 +81,9 @@ final class InfiniteProducts {
                 var queen = root.getMember(input);
                 if (queen != null) {
                     var genome = queen.getGenome();
+                    sources.add(
+                        "B" + genome.getPrimary()
+                            .getName());
                     genome.getPrimary()
                         .getProductChances()
                         .keySet()
@@ -97,12 +108,17 @@ final class InfiniteProducts {
             entry.getKey()
                 .getDropTable()
                 .forEach((stack, chance) -> { if (chance > 0) products.add(stack); });
+            sources.add(
+                "T" + entry.getKey()
+                    .getUnlocalizedName());
             water += entry.getValue() * 1000L;
         }
         if (!mobs.isEmpty()) {
             for (var recipe : AdvancedSpawner.dropRecipes()
                 .getAllRecipes()) {
-                if (!recipe.mEnabled || recipe.mFakeRecipe || !mobs.remove(AdvancedSpawner.recipeMob(recipe))) continue;
+                String mob = AdvancedSpawner.recipeMob(recipe);
+                if (!recipe.mEnabled || recipe.mFakeRecipe || !mobs.remove(mob)) continue;
+                sources.add("E" + mob);
                 for (int i = 0; i < recipe.mOutputs.length; i++) {
                     ItemStack output = recipe.mOutputs[i];
                     if (output != null && recipe.getOutputChance(i) > 0 && !AdvancedSpawner.excludesDrop(output)) {
@@ -113,7 +129,7 @@ final class InfiniteProducts {
                 if (mobs.isEmpty()) break;
             }
         }
-        return new Plan(products, water, dna);
+        return new Plan(products, water, dna, new ArrayList<>(sources));
     }
 
     private void add(ItemStack stack) {
