@@ -69,6 +69,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         if (jointWirelessGridEnabled()) {
             mixins.add("gregtech.JointWirelessStructureRefreshMixin");
+            mixins.add("gregtech.JointHatchDirectPlacementMixin");
             if (loadedMods.contains("sciencenotleisure")) {
                 mixins.add("gtnl.JointWirelessVoltageMixin");
             }
