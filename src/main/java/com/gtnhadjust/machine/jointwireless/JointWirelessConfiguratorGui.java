@@ -27,11 +27,11 @@ final class JointWirelessConfiguratorGui {
         BooleanSyncValue syncVoltage = new BooleanSyncValue(
             () -> ConfiguratorSettings.read(data.getUsedItemStack())
                 .syncVoltage(),
-            sync -> edit(data, tag -> tag.setBoolean(ConfiguratorSettings.MANUAL_VOLTAGE, !sync))).allowC2S();
+            sync -> setSync(data, sync, true)).allowC2S();
         BooleanSyncValue syncAmperage = new BooleanSyncValue(
             () -> ConfiguratorSettings.read(data.getUsedItemStack())
                 .syncAmperage(),
-            sync -> edit(data, tag -> tag.setBoolean(ConfiguratorSettings.MANUAL_AMPERAGE, !sync))).allowC2S();
+            sync -> setSync(data, sync, false)).allowC2S();
         BooleanSyncValue autoConnect = new BooleanSyncValue(
             () -> ConfiguratorSettings.read(data.getUsedItemStack())
                 .autoConnect(),
@@ -113,10 +113,30 @@ final class JointWirelessConfiguratorGui {
         if (!(voltage ? preset.syncVoltage() : preset.syncAmperage())) {
             return Long.toString(voltage ? preset.voltage() : preset.amperage());
         }
+        long current = controllerLimit(data, voltage);
+        return current < 0 ? "—" : Long.toString(current);
+    }
+
+    private static long controllerLimit(PlayerInventoryGuiData data, boolean voltage) {
         JointWirelessWorldData grids = JointWirelessWorldData.get(data.getWorld());
-        var center = grids == null ? null : grids.find(JointWirelessConfigurator.getControllerId(stack));
-        if (!JointWirelessConfigurator.canUseGrid(data.getPlayer(), center)) return "—";
-        return Long.toString(voltage ? center.profile.voltage : center.profile.amperage);
+        var center = grids == null ? null
+            : grids.find(JointWirelessConfigurator.getControllerId(data.getUsedItemStack()));
+        if (!JointWirelessConfigurator.canUseGrid(data.getPlayer(), center)) return -1;
+        return voltage ? center.profile.voltage : center.profile.amperage;
+    }
+
+    private static void setSync(PlayerInventoryGuiData data, boolean sync, boolean voltage) {
+        edit(data, tag -> {
+            String mode = voltage ? ConfiguratorSettings.MANUAL_VOLTAGE : ConfiguratorSettings.MANUAL_AMPERAGE;
+            if (tag.getBoolean(mode) == !sync) return;
+            if (!sync) {
+                long current = controllerLimit(data, voltage);
+                if (current > 0) {
+                    tag.setLong(voltage ? ConfiguratorSettings.VOLTAGE : ConfiguratorSettings.AMPERAGE, current);
+                }
+            }
+            tag.setBoolean(mode, !sync);
+        });
     }
 
     private static ButtonWidget<?> scaleButton(PlayerInventoryGuiData data, BooleanSyncValue sync, boolean voltage,
