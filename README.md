@@ -74,6 +74,12 @@
 
 适配 GTNH 2.9.2 的 GregTech 5.09.54.277。开关 `advancedAssemblyLineHatchVoltage` 位于 `config/gtnhadjust-features.properties`，默认开启。联机时两端使用相同设置并重启。已有进装在重新检查结构时刷新电压，切换设置前可以先让在制批次跑完。
 
+### OmniOcular 提示卡顿修复
+
+OmniOcular 运行 XML 脚本前会将 Waila 提供的 NBT 转成字符串来计算缓存键。修复改用同一个缓冲区生成缓存键文本，避免大型集气室等方块的提示数据导致客户端反复复制长字符串。现有 XML 脚本继续接收原有的完整 NBT。
+
+适配 GTNH 2.9.2 客户端的 OmniOcular Unofficial v1.7.2 和 Waila 1.19.36。开关 `omniOcularTooltipFix` 位于 `config/gtnhadjust-features.properties`，默认开启，修改后重启客户端。
+
 ## 单方块机器覆盖板
 
 覆盖板装在使用 GregTech 基础超频计算的电动单方块机器上。装卸在机器下一次开工时生效，已开工的配方保持本轮参数。覆盖板允许机器原有的物品、流体、电力和红石交互。

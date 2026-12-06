@@ -83,6 +83,10 @@ public class LateMixinsLoader implements ILateMixinLoader {
         }
         boolean client = FMLLaunchHandler.side()
             .isClient();
+        if (client && loadedMods.contains("OmniOcularUnofficial")
+            && FeatureConfig.enabled("omniOcularTooltipFix", true)) {
+            mixins.add("omniocular.TooltipCacheKeyMixin");
+        }
         if (client && loadedMods.contains("betterquesting")
             && FeatureConfig.enabled("questSearchMissingEntryFix", true)) {
             mixins.add("quest.QuestSearchMixin");
