@@ -6,12 +6,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -45,7 +43,6 @@ import gregtech.api.recipe.RecipeMapBuilder;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTUtility.ItemId;
-import gregtech.common.items.CombType;
 import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 
 final class SingularityRecipes {
@@ -75,7 +72,6 @@ final class SingularityRecipes {
             ? GregtechItemList.AlgaeFarm_Controller.get(1)
             : null;
         register(ItemList.AlgaeFarm.get(1), add -> readOutputs(RecipeMaps.algaePondRecipes, add), legacyAlgaeFarm);
-        register(ItemList.Machine_IndustrialApiary.get(1), SingularityRecipes::collectCombs);
         register(ItemList.Machine_LV_Microwave.get(1), SingularityRecipes::collectFood);
         register(ItemList.TreeGrowSimulator.get(1), add -> readOutputs(RecipeMaps.treeGrowthSimulatorFakeRecipes, add));
     }
@@ -165,34 +161,6 @@ final class SingularityRecipes {
                 if (recipe.getOutputChance(i) > 0) add.accept(recipe.mOutputs[i]);
             }
         }
-    }
-
-    private static void collectCombs(Consumer<ItemStack> add) {
-        Item gregTechComb = GameRegistry.findItem(Mods.GregTech.ID, "gt.comb");
-        if (gregTechComb != null) {
-            for (CombType type : CombType.VALUES) {
-                if (type.showInList) add.accept(new ItemStack(gregTechComb, 1, type.getId()));
-            }
-        }
-        collectCatalog("combs", add);
-        List<ItemStack> oreCombs = OreDictionary.getOres("beeComb");
-        oreCombs.forEach(add);
-        for (var source : Arrays.asList(RecipeMaps.centrifugeRecipes, RecipeMaps.centrifugeNonCellRecipes)) {
-            for (GTRecipe recipe : source.getAllRecipes()) {
-                for (ItemStack input : recipe.mInputs) {
-                    if (isComb(input, oreCombs)) add.accept(input);
-                }
-            }
-        }
-    }
-
-    private static boolean isComb(ItemStack stack, List<ItemStack> oreCombs) {
-        if (stack == null || stack.getItem() == null) return false;
-        return oreCombs.stream()
-            .anyMatch(comb -> OreDictionary.itemMatches(comb, stack, false))
-            || stack.getUnlocalizedName()
-                .toLowerCase(Locale.ROOT)
-                .contains("comb");
     }
 
     private static void collectFood(Consumer<ItemStack> add) {

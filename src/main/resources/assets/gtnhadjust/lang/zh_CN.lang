@@ -42,7 +42,7 @@ gtnhadjust.machine.mineral_integrator.nei.dimension=所需维度：%s
 recipe.gtnhadjust.mineral_integrator.dimension=维度模式
 recipe.gtnhadjust.mineral_integrator.void=虚空模式
 gtnhadjust.machine.mineral_integrator.infinite=无限模式
-gt.blockmachines.gtnhadjust.hatch.mineral_me.name=矿产一体机 ME 接口舱室
+gt.blockmachines.gtnhadjust.hatch.mineral_me.name=无限交互ME接口
 gtnhadjust.hatch.mineral_me.tooltip=为无限模式提供物品和流体存储，需要一个 ME 频道。
 gtnhadjust.hatch.mineral_me.priority=ME 存储优先级
 
@@ -266,3 +266,11 @@ tooltip.gtnhadjust.jointwireless.card.settings=§7潜行右键空气：打开设
 gtnhadjust.jointwireless.card.mode.hidden=无线电网节点已隐藏
 gtnhadjust.jointwireless.card.mode.nodes=无线电网节点已显示
 gtnhadjust.jointwireless.card.auto_connect=放置联合能源仓时自动连接
+
+gtnhadjust.machine.infinite_divinity=无限神机
+gt.blockmachines.gtnhadjust.machine.infinite_divinity.name=无限神机
+gtnhadjust.machine.infinite_divinity.cost=每 128 刻预付无线电费，基础 1 MAX EU/t，每种无限产物另加 1 MAX EU/t。
+gtnhadjust.machine.infinite_divinity.front=球壳赤道的东、南、西或北面中心
+gtnhadjust.machine.infinite_divinity.shell=替换球壳上的宇宙素强化硼玻璃
+gtnhadjust.machine.infinite_divinity.fluids=可选，替换球壳玻璃，为温室和蜂箱提供水与液态 DNA
+GT5U.gui.text.recipe_result.infinite_divinity_fluid=整轮所需的水或液态 DNA 不足

@@ -12,6 +12,7 @@ import com.gtnhadjust.cover.MachineUpgradeCovers;
 import com.gtnhadjust.feeder.AutoFeeder;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.greenhouse.ExtremeGreenhouse;
+import com.gtnhadjust.machine.infinitedivinity.InfiniteDivinity;
 import com.gtnhadjust.machine.jointwireless.JointWirelessGrid;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
@@ -73,6 +74,7 @@ public class GTNHAdjust {
     private SubstanceReshapingDevice substanceReshapingDevice;
     private WindTurbine windTurbine;
     private Singularity singularity;
+    private InfiniteDivinity infiniteDivinity;
     private SolarEnergyArray solarEnergyArray;
 
     /** Initializes the features selected by the startup switches. */
@@ -108,6 +110,13 @@ public class GTNHAdjust {
             }
             if (FeatureConfig.enabled("singularity", true)) singularity = new Singularity();
             if (FeatureConfig.enabled("solarEnergyArray", true)) solarEnergyArray = new SolarEnergyArray();
+        }
+        if (mineralIntegrator && singularity != null
+            && extremeGreenhouse
+            && advancedSpawner
+            && Loader.isModLoaded("Forestry")
+            && FeatureConfig.enabled("infiniteDivinity", true)) {
+            infiniteDivinity = new InfiniteDivinity(singularity);
         }
         if (mineralIntegrator || singularity != null) MineralMEHatch.register();
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
@@ -175,6 +184,7 @@ public class GTNHAdjust {
         if (windTurbine != null) windTurbine.registerRecipe();
         if (solarEnergyArray != null) solarEnergyArray.registerRecipe();
         if (singularity != null) singularity.registerCraftingRecipe();
+        if (infiniteDivinity != null) infiniteDivinity.registerCraftingRecipe();
         if (substanceReshapingDevice != null) substanceReshapingDevice.registerRecipes();
     }
 

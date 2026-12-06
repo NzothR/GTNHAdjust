@@ -42,7 +42,7 @@ gtnhadjust.machine.mineral_integrator.nei.dimension=Required dimension: %s
 recipe.gtnhadjust.mineral_integrator.dimension=Dimension Mode
 recipe.gtnhadjust.mineral_integrator.void=Void Mode
 gtnhadjust.machine.mineral_integrator.infinite=Infinite Mode
-gt.blockmachines.gtnhadjust.hatch.mineral_me.name=Mineral Integrator ME Hatch
+gt.blockmachines.gtnhadjust.hatch.mineral_me.name=Infinite Interface ME Hatch
 gtnhadjust.hatch.mineral_me.tooltip=Exposes Infinite Mode items and fluids. Requires one ME channel.
 gtnhadjust.hatch.mineral_me.priority=ME Storage Priority
 
@@ -266,3 +266,11 @@ tooltip.gtnhadjust.jointwireless.card.settings=§7Sneak-right-click air to open 
 gtnhadjust.jointwireless.card.mode.hidden=Wireless grid nodes hidden
 gtnhadjust.jointwireless.card.mode.nodes=Wireless grid nodes visible
 gtnhadjust.jointwireless.card.auto_connect=Auto-connect placed Joint Energy Hatches
+
+gtnhadjust.machine.infinite_divinity=Infinite Divinity
+gt.blockmachines.gtnhadjust.machine.infinite_divinity.name=Infinite Divinity
+gtnhadjust.machine.infinite_divinity.cost=Prepays wireless energy every 128 ticks at 1 MAX EU/t plus 1 MAX EU/t per unlimited product.
+gtnhadjust.machine.infinite_divinity.front=Center of the shell on any horizontal side
+gtnhadjust.machine.infinite_divinity.shell=Replaces Universium Reinforced Borosilicate Glass on the shell
+gtnhadjust.machine.infinite_divinity.fluids=Optional shell positions for water and liquid DNA
+GT5U.gui.text.recipe_result.infinite_divinity_fluid=Insufficient water or liquid DNA for the full cycle

@@ -78,7 +78,7 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
         super(
             ID,
             NAME,
-            "Mineral Integrator ME Hatch",
+            "Infinite Interface ME Hatch",
             3,
             0,
             new String[] { StatCollector.translateToLocal(NAME + ".tooltip") });

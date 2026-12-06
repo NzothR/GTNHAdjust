@@ -4,7 +4,9 @@ dependencies {
         "ref/libs/BetterQuesting-3.8.94-GTNH.jar",
         "ref/libs/gregtech-5.09.54.277.jar",
         "ref/libs/Thaumcraft-1.7.10-4.2.3.5.jar",
-        "ref/libs/Waila-1.19.36.jar"
+        "ref/libs/Waila-1.19.36.jar",
+        "ref/libs/Forestry-4.11.42.jar",
+        "ref/libs/EnderIO-2.10.55.jar"
     )))
     compileOnly(files(
         "ref/libs/appliedenergistics2-rv3-beta-1104-GTNH.jar",

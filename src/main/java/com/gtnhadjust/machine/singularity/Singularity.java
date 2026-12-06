@@ -14,6 +14,7 @@ import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 import static gregtech.api.util.GTStructureUtility.ofHatchAdder;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.StringJoiner;
@@ -102,6 +103,11 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
                 | GTModHandler.RecipeBits.DISMANTLEABLE,
             new Object[] { "CBC", "FMF", "CBC", 'M', ItemList.Hull_MV, 'B', OrePrefixes.pipeLarge.get(Materials.Steel),
                 'C', OrePrefixes.circuit.get(Materials.HV), 'F', ItemList.Electric_Pump_HV });
+    }
+
+    public List<ItemStack> products(ItemStack selector) {
+        var pool = recipes.products(selector);
+        return pool == null ? Collections.emptyList() : pool.products();
     }
 
     public void loadEcosystem() {

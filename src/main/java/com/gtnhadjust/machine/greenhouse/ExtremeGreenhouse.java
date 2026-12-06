@@ -88,6 +88,10 @@ public final class ExtremeGreenhouse extends GTNRMultiBlockBase<ExtremeGreenhous
     }
 
     /** Registers the controller before GregTech closes MTE registration. */
+    public static ItemStack controllerStack() {
+        return controller.copy();
+    }
+
     public static void register() {
         controller = new ExtremeGreenhouse().getStackForm(1);
     }

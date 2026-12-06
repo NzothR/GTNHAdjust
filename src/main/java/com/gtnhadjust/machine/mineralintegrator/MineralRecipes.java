@@ -30,7 +30,7 @@ import gtneioreplugin.plugin.block.ModBlocks;
 import gtneioreplugin.util.DimensionHelper;
 
 /** Builds the runtime recipes and their paginated NEI views from the loaded GTNR maps. */
-final class MineralRecipes {
+public final class MineralRecipes {
 
     static final int DURATION = 200;
     static final int COLUMNS = 8;
@@ -75,7 +75,7 @@ final class MineralRecipes {
         return DIMENSIONS.get(dimension);
     }
 
-    static DimensionRecipes forMarker(ItemStack marker) {
+    public static DimensionRecipes forMarker(ItemStack marker) {
         return MARKERS.get(new StackKey(marker));
     }
 
@@ -401,13 +401,13 @@ final class MineralRecipes {
     record Page(String dimension, int number, int count) {}
 
     @Desugar
-    record DimensionRecipes(int stationBase, GTRecipe[] outputs) {
+    public record DimensionRecipes(int stationBase, GTRecipe[] outputs) {
 
         int station(int circuit) {
             return stationBase + circuit - 1;
         }
 
-        GTRecipe recipe(int circuit) {
+        public GTRecipe recipe(int circuit) {
             return outputs[circuit - 1];
         }
     }

@@ -87,6 +87,10 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
         super(name);
     }
 
+    public static ItemStack controllerStack() {
+        return controller.copy();
+    }
+
     public static void register() {
         controller = new AdvancedSpawner().getStackForm(1);
     }
@@ -157,7 +161,7 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
 
     @Override
     public List<RecipeMap<?>> getAvailableRecipeMaps() {
-        return Collections.singletonList(GTNLRecipeMaps.ExtremeExtremeEntityCrusherRecipes);
+        return Collections.singletonList(dropRecipes());
     }
 
     @Override
@@ -175,8 +179,12 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
         return new SpawnerProcessingLogic();
     }
 
+    public static RecipeMap<?> dropRecipes() {
+        return GTNLRecipeMaps.ExtremeExtremeEntityCrusherRecipes;
+    }
+
     /** Resolves a mob ID using the same tags as the item providers. */
-    private static String mobId(ItemStack stack) {
+    public static String mobId(ItemStack stack) {
         Item item = stack.getItem();
         if (item == Items.spawn_egg) return EntityList.getStringFromID(stack.getItemDamage());
         if (!stack.hasTagCompound()) return null;
@@ -235,7 +243,7 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
         return mob.hashCode() & Integer.MAX_VALUE;
     }
 
-    private static String recipeMob(GTRecipe recipe) {
+    public static String recipeMob(GTRecipe recipe) {
         if (recipe.mInputs.length == 0) return null;
         ItemStack marker = recipe.mInputs[0];
         return marker != null && marker.getItem() == poweredSpawner ? mobId(marker) : null;
@@ -279,7 +287,7 @@ public final class AdvancedSpawner extends CrossRecipeMultiblockBase<AdvancedSpa
     }
 
     /** Detects both vanilla/Forge durability and GT tool stats, plus applied or stored enchantments. */
-    private static boolean excludesDrop(ItemStack stack) {
+    public static boolean excludesDrop(ItemStack stack) {
         if (stack.getMaxDamage() > 0 || stack.getItem()
             .getMaxDamage() > 0 || stack.getItem() == Items.enchanted_book) return true;
         if (!stack.hasTagCompound()) return false;
