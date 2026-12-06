@@ -14,19 +14,22 @@ import cpw.mods.fml.relauncher.SideOnly;
 final class BlackHoleRenderer {
 
     private static final float TAU = (float) (Math.PI * 2);
-    private static final float HORIZON = 1.25F;
+    private static final float HORIZON = 2.05F;
+    // Keep the outer storm clear of the innermost corners of the stepped glass shell.
+    private static final float SHELL_SCALE = 0.92F;
     private static final int AMBER = 0xFFB166;
     private static final int GOLD = 0xFFF0BD;
     private static final int CYAN = 0x58E9FF;
     private static final int BLUE = 0x436DFF;
     private static final int VIOLET = 0xAA5BFF;
+    private static final int WHITE = 0xE6F8FF;
 
     private BlackHoleRenderer() {}
 
     static void render(double x, double y, double z, long worldTime, float partialTicks) {
         boolean near = x * x + y * y + z * z < 32 * 32;
-        float phase = TAU * ((worldTime % 4800 + partialTicks) / 4800);
-        int segments = near ? 64 : 32;
+        float phase = TAU * ((worldTime % 1200 + partialTicks) / 1200);
+        int segments = near ? 80 : 40;
 
         GL11.glPushMatrix();
         GL11.glPushAttrib(
@@ -37,6 +40,7 @@ final class BlackHoleRenderer {
                 | GL11.GL_LIGHTING_BIT);
         try {
             GL11.glTranslated(x, y, z);
+            GL11.glScalef(SHELL_SCALE, SHELL_SCALE, SHELL_SCALE);
             OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
@@ -64,6 +68,7 @@ final class BlackHoleRenderer {
             accretionDisk(tess, segments, phase);
             polarStorm(tess, segments / 2, phase);
             storm(tess, near, phase);
+            lightning(tess, near, phase);
             tess.draw();
         } finally {
             GL11.glPopAttrib();
@@ -99,10 +104,10 @@ final class BlackHoleRenderer {
         for (int i = 0; i < segments; i++) {
             float angle = TAU * i / segments;
             float next = angle + TAU / segments;
-            coronaStrip(tess, angle, next, 1.24F, 1.31F, GOLD, 0, 0.9F);
-            coronaStrip(tess, angle, next, 1.31F, 1.43F, AMBER, 0.9F, 0.24F);
-            float glow = 0.24F + 0.08F * MathHelper.sin(3 * angle + 9 * phase);
-            coronaStrip(tess, angle, next, 1.43F, 1.86F, VIOLET, glow, 0);
+            coronaStrip(tess, angle, next, 2.01F, 2.13F, GOLD, 0, 0.9F);
+            coronaStrip(tess, angle, next, 2.13F, 2.36F, AMBER, 0.9F, 0.24F);
+            float glow = 0.28F + 0.13F * MathHelper.sin(3 * angle + 9 * phase);
+            coronaStrip(tess, angle, next, 2.36F, 2.95F, VIOLET, glow, 0);
         }
     }
 
@@ -131,14 +136,14 @@ final class BlackHoleRenderer {
         for (int i = 0; i < segments; i++) {
             float angle = TAU * i / segments;
             float next = angle + TAU / segments;
-            diskBand(tess, angle, next, phase, 1.31F, 1.65F, GOLD, 0, 0.78F);
-            diskBand(tess, angle, next, phase, 1.65F, 2.18F, AMBER, 0.76F, 0.36F);
-            diskBand(tess, angle, next, phase, 2.18F, 3.25F, VIOLET, 0.42F, 0.04F);
-            diskBand(tess, angle, next, -phase, 3.27F, 3.65F, CYAN, 0.01F, 0.28F);
-            diskBand(tess, angle, next, -phase, 3.65F, 4.62F, BLUE, 0.28F, 0);
+            diskBand(tess, angle, next, phase, 2.13F, 2.64F, GOLD, 0, 0.95F);
+            diskBand(tess, angle, next, phase, 2.64F, 3.30F, AMBER, 0.9F, 0.46F);
+            diskBand(tess, angle, next, phase, 3.30F, 4.55F, VIOLET, 0.56F, 0.06F);
+            diskBand(tess, angle, next, -phase, 4.45F, 5.32F, CYAN, 0.02F, 0.53F);
+            diskBand(tess, angle, next, -phase, 5.32F, 6.26F, BLUE, 0.48F, 0);
         }
-        for (int arm = 0; arm < 4; arm++) {
-            float start = arm * TAU / 4 + phase * 7;
+        for (int arm = 0; arm < 6; arm++) {
+            float start = arm * TAU / 6 + phase * (arm % 2 == 0 ? 11 : -7);
             for (int segment = 0; segment < segments / 2; segment++) {
                 float progress = 2F * segment / segments;
                 float next = progress + 2F / segments;
@@ -157,35 +162,39 @@ final class BlackHoleRenderer {
 
     private static void diskVertex(Tessellator tess, float radius, float angle, float phase, int rgb, float glow) {
         float wave = angle * 3 - radius * 1.8F + phase * 11;
-        float height = 0.12F * MathHelper.sin(wave);
-        color(tess, rgb, glow * (0.65F + 0.35F * MathHelper.cos(wave)));
+        float height = 0.27F * MathHelper.sin(wave) + 0.12F * MathHelper.sin(7 * angle - 18 * phase);
+        color(tess, rgb, glow * (0.56F + 0.44F * MathHelper.cos(wave)));
         polar(tess, radius, height, angle);
     }
 
     private static void streak(Tessellator tess, float start, float progress, float next, int rgb) {
-        streakVertex(tess, start, progress, -0.15F, rgb, 0);
-        streakVertex(tess, start, next, -0.15F, rgb, 0);
-        streakVertex(tess, start, next, 0, rgb, 0.56F * MathHelper.sin(next * TAU / 2));
-        streakVertex(tess, start, progress, 0, rgb, 0.56F * MathHelper.sin(progress * TAU / 2));
+        streakVertex(tess, start, progress, -0.28F, rgb, 0);
+        streakVertex(tess, start, next, -0.28F, rgb, 0);
+        streakVertex(tess, start, next, 0, rgb, 0.82F * MathHelper.sin(next * TAU / 2));
+        streakVertex(tess, start, progress, 0, rgb, 0.82F * MathHelper.sin(progress * TAU / 2));
     }
 
     private static void streakVertex(Tessellator tess, float start, float progress, float offset, int rgb, float glow) {
         color(tess, rgb, glow);
-        polar(tess, 1.6F + 3.4F * progress + offset, 0.18F, start + 2.9F * progress);
+        polar(
+            tess,
+            2.45F + 3.79F * progress + offset,
+            0.68F * MathHelper.sin(start + progress * 8),
+            start + 4.4F * progress);
     }
 
     private static void polarStorm(Tessellator tess, int segments, float phase) {
         for (int pole = -1; pole <= 1; pole += 2) {
-            for (int strand = 0; strand < 2; strand++) {
-                float start = strand * TAU / 2 + 10 * pole * phase;
-                int rgb = strand == 0 ? CYAN : VIOLET;
+            for (int strand = 0; strand < 4; strand++) {
+                float start = strand * TAU / 4 + 13 * pole * phase;
+                int rgb = strand % 2 == 0 ? CYAN : VIOLET;
                 for (int i = 0; i < segments; i++) {
                     float progress = (float) i / segments;
                     float next = (float) (i + 1) / segments;
-                    jetVertex(tess, pole, start, progress, -0.15F, rgb, 0);
-                    jetVertex(tess, pole, start, next, -0.15F, rgb, 0);
-                    jetVertex(tess, pole, start, next, 0, rgb, 0.48F * MathHelper.sin(next * TAU / 2));
-                    jetVertex(tess, pole, start, progress, 0, rgb, 0.48F * MathHelper.sin(progress * TAU / 2));
+                    jetVertex(tess, pole, start, progress, -0.28F, rgb, 0);
+                    jetVertex(tess, pole, start, next, -0.28F, rgb, 0);
+                    jetVertex(tess, pole, start, next, 0, rgb, 0.68F * MathHelper.sin(next * TAU / 2));
+                    jetVertex(tess, pole, start, progress, 0, rgb, 0.68F * MathHelper.sin(progress * TAU / 2));
                 }
             }
         }
@@ -196,31 +205,59 @@ final class BlackHoleRenderer {
         color(tess, rgb, glow);
         polar(
             tess,
-            0.3F + 0.95F * progress + offset,
-            pole * (1.05F + 4.1F * progress),
-            start + pole * progress * 2 * TAU);
+            0.59F + 1.32F * progress + 0.85F * MathHelper.sin(progress * TAU / 2) + offset,
+            pole * (1.7F + 4.17F * progress),
+            start + pole * progress * 2.7F * TAU);
     }
 
     private static void storm(Tessellator tess, boolean near, float phase) {
-        int particles = near ? 144 : 48;
+        int particles = near ? 264 : 84;
         for (int i = 0; i < particles; i++) {
             float orbit = TAU * fraction(i * 0.618034F);
-            float progress = fraction(i * 0.381966F + phase / TAU * (3 + i % 4));
+            float progress = fraction(i * 0.381966F + phase / TAU * (5 + i % 7));
             boolean jet = i % 3 == 0;
             float direction = i % 2 == 0 ? 1 : -1;
-            float radius = jet ? 0.25F + 0.83F * progress : 1.75F + 3.35F * (1 - progress);
-            float height = jet ? direction * (1.15F + progress * 3.9F) : 0.52F * MathHelper.sin(orbit + progress * TAU);
-            float angle = orbit + (jet ? 9 : -5) * progress + phase * 13;
-            float size = 0.035F + (i % 7) * 0.012F;
+            float radius = jet ? 0.63F + 1.38F * progress : 2.25F + 3.84F * (1 - progress);
+            float height = jet ? direction * (1.7F + progress * 4.12F) : 0.85F * MathHelper.sin(orbit + progress * TAU);
+            float angle = orbit + (jet ? 14 : -8) * progress + phase * 13;
+            float size = 0.045F + (i % 7) * 0.015F;
             float glow = MathHelper.sin(progress * TAU / 2) * 0.85F;
             int rgb = jet ? (direction > 0 ? CYAN : VIOLET) : (i % 5 == 0 ? GOLD : BLUE);
             color(tess, rgb, 0);
-            polar(tess, radius + size, height - (jet ? direction * 0.31F : 0), angle - 0.16F);
-            polar(tess, radius - size, height - (jet ? direction * 0.31F : 0), angle - 0.16F);
+            polar(tess, radius + size, height - (jet ? direction * 0.62F : 0), angle - 0.36F);
+            polar(tess, radius - size, height - (jet ? direction * 0.62F : 0), angle - 0.36F);
             color(tess, rgb, glow);
             polar(tess, radius - size, height + size, angle);
             polar(tess, radius + size, height - size, angle);
         }
+    }
+
+    private static void lightning(Tessellator tess, boolean near, float phase) {
+        int bolts = near ? 10 : 5;
+        int segments = near ? 14 : 8;
+        for (int bolt = 0; bolt < bolts; bolt++) {
+            float age = fraction(phase / TAU * (21 + bolt % 6) + bolt * 0.618034F);
+            if (age >= 0.38F) continue;
+            float flash = MathHelper.sin(age / 0.38F * TAU / 2);
+            float start = bolt * TAU / bolts + phase * (bolt % 2 == 0 ? -9 : 12);
+            for (int i = 0; i < segments; i++) {
+                float p = (float) i / segments;
+                float next = (float) (i + 1) / segments;
+                boltVertex(tess, start, p, -0.22F, flash * 0.05F, CYAN);
+                boltVertex(tess, start, next, -0.22F, flash * 0.05F, CYAN);
+                boltVertex(tess, start, next, 0, flash, WHITE);
+                boltVertex(tess, start, p, 0, flash, WHITE);
+            }
+        }
+    }
+
+    private static void boltVertex(Tessellator tess, float start, float progress, float offset, float flash, int rgb) {
+        float angle = start + progress * 0.98F;
+        float envelope = MathHelper.sin(progress * TAU / 2);
+        float radius = 5.55F + 0.42F * MathHelper.sin(progress * 52 + start) * envelope;
+        float height = 0.7F * MathHelper.sin(progress * 15 + start);
+        color(tess, rgb, flash * envelope);
+        polar(tess, radius + offset, height, angle);
     }
 
     private static float fraction(float number) {

@@ -46,7 +46,7 @@
 
 主机状态页顶部以秒显示本轮进度，例如 `1.5s / 6.4s`，下方列出本轮生效的演算来源，例如「无限演算主世界中」。换料后，状态页随下一轮更新。
 
-开机后，球心出现黑洞和金色光环，倾斜的蓝紫吸积盘与双极螺旋风暴环绕球心。远处会降低粒子和曲面的密度。客户端可在 `config/gtnhadjust-features.properties` 将 `infiniteDivinityStormEffects` 设为 `false` 并重启客户端关闭效果。
+开机后，球心出现黑洞和金色光环，倾斜的蓝紫吸积盘延伸到球壳内侧附近，外缘掠过明暗交错的电弧，两极卷起高速螺旋风暴和粒子拖尾。远处会降低粒子和曲面的密度。客户端可在 `config/gtnhadjust-features.properties` 将 `infiniteDivinityStormEffects` 设为 `false` 并重启客户端关闭效果。
 
 适用于 GTNH 2.9.2。启用需要矿产一体机、奇点、极限温室和进阶神奇的刷怪笼均已注册，并装有 Forestry 4.11.42 与 EnderIO 2.10.55。蜂后产物直接读取 Forestry 基因表。构建所用 Forestry 和 EnderIO JAR 放在 `ref/libs/`。开关 `infiniteDivinity` 位于 `config/gtnhadjust-features.properties`，默认开启，联机两端使用相同设置并重启。
 
