@@ -23,7 +23,7 @@ final class FeatureConfig {
         "questSearchMissingEntryFix", "singleblockUpgradeCovers", "advancedAssemblyLineHatchVoltage",
         "tstNetherInterfaceRecipe", "extremeGreenhouse", "mineralSatelliteRecipes", "gtnrGuaranteedPatternOutputs",
         "fluidSatelliteRecipes", "assemblySatelliteRecipes", "assemblySatelliteThaumcraft", "autoFeeder", "singularity",
-        "infiniteDivinity", "simplificationAruReflection", "subnetOutputs" };
+        "infiniteDivinity", "infiniteDivinityStormEffects", "simplificationAruReflection", "subnetOutputs" };
     private static Properties switches;
 
     private FeatureConfig() {}

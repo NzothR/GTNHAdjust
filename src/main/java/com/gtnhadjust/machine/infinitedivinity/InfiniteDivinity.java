@@ -19,6 +19,7 @@ import javax.annotation.Nonnull;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
@@ -58,11 +59,12 @@ import gregtech.api.util.GTUtility.ItemId;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.common.misc.WirelessNetworkManager;
+import gregtech.common.render.IMTERenderer;
 import gregtech.common.tileentities.machines.MTEHatchInputME;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSolidifier;
 
 public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<InfiniteDivinity>
-    implements ISurvivalConstructable, MineralMEHatch.Owner {
+    implements ISurvivalConstructable, MineralMEHatch.Owner, IMTERenderer {
 
     private static final String NAME = "gtnhadjust.machine.infinite_divinity";
     private static final String MAIN = "main";
@@ -73,6 +75,7 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
     private static final long MAX_EUT = GTValues.V[14];
 
     private final Singularity singularity;
+    private final boolean stormEffects;
     private MineralMEHatch meHatch;
     private MineralMEHatch publishedHatch;
     private Map<ItemId, Long> cachedInputs = Collections.emptyMap();
@@ -82,14 +85,16 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
     private int ticksLeft;
     private long nextAttempt;
 
-    public InfiniteDivinity(Singularity singularity) {
+    public InfiniteDivinity(Singularity singularity, boolean stormEffects) {
         super(31011, NAME, "Infinite Divinity");
         this.singularity = singularity;
+        this.stormEffects = stormEffects;
     }
 
-    private InfiniteDivinity(Singularity singularity, String name) {
+    private InfiniteDivinity(Singularity singularity, boolean stormEffects, String name) {
         super(name);
         this.singularity = singularity;
+        this.stormEffects = stormEffects;
     }
 
     public void registerCraftingRecipe() {
@@ -102,7 +107,7 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
 
     @Override
     public IMetaTileEntity newMetaEntity(IGregTechTileEntity tile) {
-        return new InfiniteDivinity(singularity, mName);
+        return new InfiniteDivinity(singularity, stormEffects, mName);
     }
 
     @Override
@@ -206,6 +211,31 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
             .addIcon(active ? BlockIcons.OVERLAY_FRONT_ORE_FACTORY_ACTIVE : BlockIcons.OVERLAY_FRONT_ORE_FACTORY)
             .extFacing()
             .build() };
+    }
+
+    @Override
+    public void renderTESR(double x, double y, double z, float partialTicks) {
+        var tile = getBaseMetaTileEntity();
+        if (!stormEffects || !tile.isActive()) return;
+        var back = tile.getFrontFacing()
+            .getOpposite();
+        BlackHoleRenderer.render(
+            x + 0.5 + RADIUS * back.offsetX,
+            y + 0.5,
+            z + 0.5 + RADIUS * back.offsetZ,
+            tile.getWorld()
+                .getTotalWorldTime(),
+            partialTicks);
+    }
+
+    @Override
+    public AxisAlignedBB getRenderBoundingBox(int x, int y, int z) {
+        if (!stormEffects) return IMTERenderer.super.getRenderBoundingBox(x, y, z);
+        var back = getBaseMetaTileEntity().getFrontFacing()
+            .getOpposite();
+        int centerX = x + RADIUS * back.offsetX;
+        int centerZ = z + RADIUS * back.offsetZ;
+        return AxisAlignedBB.getBoundingBox(centerX - 6, y - 6, centerZ - 6, centerX + 7, y + 7, centerZ + 7);
     }
 
     @Override

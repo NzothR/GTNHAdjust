@@ -116,7 +116,9 @@ public class GTNHAdjust {
             && advancedSpawner
             && Loader.isModLoaded("Forestry")
             && FeatureConfig.enabled("infiniteDivinity", true)) {
-            infiniteDivinity = new InfiniteDivinity(singularity);
+            infiniteDivinity = new InfiniteDivinity(
+                singularity,
+                FeatureConfig.enabled("infiniteDivinityStormEffects", true));
         }
         if (mineralIntegrator || singularity != null) MineralMEHatch.register();
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();

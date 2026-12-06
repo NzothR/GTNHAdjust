@@ -44,6 +44,8 @@
 
 输入总线中的物品会保留，水和 DNA 由有实体储罐的流体输入仓供应。每轮开始按 ME 物品和流体身份合并重复产物，从主机所有者的 GT 无线电网预扣 `128 × (1 + 产物种数) × 2,147,483,640 EU` 和本轮所需的流体，随后立即供应 128 tick（6.4 秒）。任一资源不足时撤下全部产物，空产物合集进入待机。换料在下一轮开始时生效。输入不变时沿用产物缓存，续轮成功且产物合集相同时维持 ME 供应。区块重载后恢复存档中已支付轮次的剩余时间和产物。
 
+开机后，球心出现黑洞和金色光环，倾斜的蓝紫吸积盘与双极螺旋风暴环绕球心。远处会降低粒子和曲面的密度。客户端可在 `config/gtnhadjust-features.properties` 将 `infiniteDivinityStormEffects` 设为 `false` 并重启客户端关闭效果。
+
 适用于 GTNH 2.9.2。启用需要矿产一体机、奇点、极限温室和进阶神奇的刷怪笼均已注册，并装有 Forestry 4.11.42 与 EnderIO 2.10.55。蜂后产物直接读取 Forestry 基因表。构建所用 Forestry 和 EnderIO JAR 放在 `ref/libs/`。开关 `infiniteDivinity` 位于 `config/gtnhadjust-features.properties`，默认开启，联机两端使用相同设置并重启。
 
 ## 极限温室
