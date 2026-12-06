@@ -1,0 +1,7 @@
+The GTNH Adjust joint wireless grid code, client renderers, models, textures and
+translations are adapted from Libertas and modified by the GTNH Adjust
+contributors. The original work is by nimeng1299 and the Libertas contributors.
+
+Source: https://github.com/nimeng1299/libertas
+Upstream revision: dbe420a0a2275de30ef36bc97ce2852e0353160c
+License: GNU General Public License version 3 (LICENSE-Libertas.txt).

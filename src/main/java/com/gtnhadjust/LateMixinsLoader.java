@@ -67,28 +67,11 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && Launch.classLoader.getResource("shukaro/warptheory/util/FormatCodes.class") == null) {
             mixins.add("fix.WarpWardRingChatMixin");
         }
-        if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasWirelessTemplateStacking", true)) {
-            mixins.add("libertas.EnergyHatchTemplateMixin");
-            mixins.add("libertas.WirelessControlStatusMixin");
-            mixins.add("libertas.LinkedWirelessHatchStatusMixin");
-        }
-        if (loadedMods.contains("libertas") && wirelessCardDisplayEnabled()) {
-            mixins.add("libertas.WirelessConfigurationCardDisplayMixin");
-            mixins.add("libertas.LinkedWirelessHatchControllerAccessor");
-        }
-        if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasLinkedHatchBuffer", true)) {
-            mixins.add("libertas.LinkedWirelessHatchBufferMixin");
-        }
-        if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasLinkedHatchStructureRefresh", true)) {
-            mixins.add("libertas.LinkedWirelessHatchProfileAccessor");
-            mixins.add("libertas.LinkedWirelessStructureRefreshMixin");
-        }
-        if (loadedMods.contains("libertas") && FeatureConfig.enabled("libertasLinkedHatchSettings", true)) {
-            mixins.add("libertas.LinkedWirelessHatchSettingsMixin");
-        }
-        if (loadedMods.contains("libertas") && loadedMods.contains("sciencenotleisure")
-            && FeatureConfig.enabled("libertasGtnlLinkedHatchVoltage", true)) {
-            mixins.add("libertas.GtnlLinkedWirelessVoltageMixin");
+        if (jointWirelessGridEnabled()) {
+            mixins.add("gregtech.JointWirelessStructureRefreshMixin");
+            if (loadedMods.contains("sciencenotleisure")) {
+                mixins.add("gtnl.JointWirelessVoltageMixin");
+            }
         }
         if (thaumometerAeScanEnabled()) {
             mixins.add("thaumcraft.ThaumometerAeScanMixin");
@@ -268,8 +251,8 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && FeatureConfig.enabled("thaumometerAeScan", true);
     }
 
-    static boolean wirelessCardDisplayEnabled() {
-        return FeatureConfig.enabled("libertasWirelessCardDisplay", true);
+    static boolean jointWirelessGridEnabled() {
+        return FeatureConfig.enabled("jointWirelessGrid", true) && GTNHAdjust.hasVersion("gregtech", "5.09.54.277");
     }
 
     static boolean projectorEnabled() {

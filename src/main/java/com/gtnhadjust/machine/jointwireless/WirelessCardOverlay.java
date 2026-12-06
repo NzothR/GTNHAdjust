@@ -1,4 +1,4 @@
-package com.gtnhadjust.libertas;
+package com.gtnhadjust.machine.jointwireless;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.EntityLivingBase;
@@ -11,7 +11,6 @@ import net.minecraftforge.event.world.WorldEvent;
 import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import neuvillette.libertas.items.ItemWirelessConfigurationCard;
 
 public final class WirelessCardOverlay {
 
@@ -36,7 +35,7 @@ public final class WirelessCardOverlay {
         ItemStack card = mc.thePlayer.getHeldItem();
         int mode = WirelessCardDisplay.mode(card);
         if (mode == WirelessCardDisplay.OFF
-            || !snapshot.network.equals(ItemWirelessConfigurationCard.getControllerId(card))) return;
+            || !snapshot.network.equals(JointWirelessConfigurator.getControllerId(card))) return;
 
         double x = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * event.partialTicks;
         double y = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * event.partialTicks;

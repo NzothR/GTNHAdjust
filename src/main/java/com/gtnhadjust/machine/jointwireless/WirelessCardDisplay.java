@@ -1,4 +1,4 @@
-package com.gtnhadjust.libertas;
+package com.gtnhadjust.machine.jointwireless;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,8 +14,6 @@ import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.WorldServer;
 
-import com.gtnhadjust.mixins.libertas.LinkedWirelessHatchControllerAccessor;
-
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -28,8 +26,6 @@ import cpw.mods.fml.relauncher.Side;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.common.misc.spaceprojects.SpaceProjectManager;
 import io.netty.buffer.ByteBuf;
-import neuvillette.libertas.items.ItemWirelessConfigurationCard;
-import neuvillette.libertas.wireless.WirelessControlWorldData;
 
 public final class WirelessCardDisplay {
 
@@ -57,11 +53,11 @@ public final class WirelessCardDisplay {
             .setByte(MODE, (byte) next);
         player.inventory.markDirty();
         if (player instanceof EntityPlayerMP serverPlayer) serverPlayer.inventoryContainer.detectAndSendChanges();
-        player.addChatMessage(new ChatComponentTranslation("gtnhadjust.libertas.card.mode." + next));
+        player.addChatMessage(new ChatComponentTranslation("gtnhadjust.jointwireless.card.mode." + next));
     }
 
     static int mode(ItemStack stack) {
-        if (stack == null || !(stack.getItem() instanceof ItemWirelessConfigurationCard) || !stack.hasTagCompound())
+        if (stack == null || !(stack.getItem() instanceof JointWirelessConfigurator) || !stack.hasTagCompound())
             return OFF;
         int mode = stack.getTagCompound()
             .getByte(MODE);
@@ -74,10 +70,10 @@ public final class WirelessCardDisplay {
             || player.ticksExisted % 10 != 0) return;
         ItemStack card = player.getHeldItem();
         if (mode(card) == OFF) return;
-        UUID network = ItemWirelessConfigurationCard.getControllerId(card);
+        UUID network = JointWirelessConfigurator.getControllerId(card);
         if (network == null) return;
         WorldServer world = player.getServerForPlayer();
-        WirelessControlWorldData data = WirelessControlWorldData.get(world);
+        JointWirelessWorldData data = JointWirelessWorldData.get(world);
         var controller = data == null ? null : data.find(network);
         ChunkCoordinates center = null;
         List<ChunkCoordinates> nodes = new ArrayList<>();
@@ -101,8 +97,8 @@ public final class WirelessCardDisplay {
                 if (!chunks.chunkExists(cx, cz)) continue;
                 for (TileEntity tile : chunks.provideChunk(cx, cz).chunkTileEntityMap.values()) {
                     if (!tile.isInvalid() && tile instanceof IGregTechTileEntity gt
-                        && gt.getMetaTileEntity() instanceof LinkedWirelessHatchControllerAccessor hatch
-                        && network.equals(hatch.gtnhadjust$getControllerId())
+                        && gt.getMetaTileEntity() instanceof JointEnergyHatch hatch
+                        && network.equals(hatch.getControllerId())
                         && nearby(player, tile.xCoord, tile.yCoord, tile.zCoord)) {
                         nodes.add(new ChunkCoordinates(tile.xCoord, tile.yCoord, tile.zCoord));
                         if (nodes.size() == MAX_NODES) return;

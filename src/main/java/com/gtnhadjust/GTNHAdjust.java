@@ -10,9 +10,9 @@ import com.gtnhadjust.bracelet.BraceletNetwork;
 import com.gtnhadjust.compat.GtnrToolPatterns;
 import com.gtnhadjust.cover.MachineUpgradeCovers;
 import com.gtnhadjust.feeder.AutoFeeder;
-import com.gtnhadjust.libertas.WirelessCardDisplay;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.greenhouse.ExtremeGreenhouse;
+import com.gtnhadjust.machine.jointwireless.JointWirelessGrid;
 import com.gtnhadjust.machine.mineralintegrator.MineralIntegrator;
 import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
 import com.gtnhadjust.machine.singularity.Singularity;
@@ -69,6 +69,7 @@ public class GTNHAdjust {
     private boolean advancedSpawner;
     private boolean extremeGreenhouse;
     private boolean riftBracelet;
+    private boolean jointWirelessGrid;
     private SubstanceReshapingDevice substanceReshapingDevice;
     private WindTurbine windTurbine;
     private Singularity singularity;
@@ -77,8 +78,8 @@ public class GTNHAdjust {
     /** Initializes the features selected by the startup switches. */
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        if (Loader.isModLoaded("libertas") && LateMixinsLoader.wirelessCardDisplayEnabled())
-            WirelessCardDisplay.register();
+        jointWirelessGrid = LateMixinsLoader.jointWirelessGridEnabled();
+        if (jointWirelessGrid) JointWirelessGrid.register();
         MachineUpgradeCovers.registerItem();
         if (LateMixinsLoader.subnetOutputsEnabled()) SubnetOutputRegistration.register();
         if (FeatureConfig.enabled("autoFeeder", true) && Loader.isModLoaded("appliedenergistics2")
@@ -169,6 +170,7 @@ public class GTNHAdjust {
         }
         if (LateMixinsLoader.subnetOutputsEnabled()) SubnetOutputRegistration.registerRecipes();
         if (autoFeeder != null) autoFeeder.registerRecipes();
+        if (jointWirelessGrid) JointWirelessGrid.registerRecipes();
         if (advancedSpawner) AdvancedSpawner.registerRecipe();
         if (windTurbine != null) windTurbine.registerRecipe();
         if (solarEnergyArray != null) solarEnergyArray.registerRecipe();
