@@ -143,7 +143,6 @@ final class InfiniteProducts {
         }
         long water = 0;
         for (var entry : crops.entrySet()) {
-            if (entry.getValue() < 64) continue;
             pool.begin(rules, entry.getKey());
             entry.getKey()
                 .getDropTable()
