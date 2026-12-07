@@ -17,7 +17,22 @@ import appeng.api.storage.data.IAEStack;
 
 public final class PatternDuplicates {
 
+    private static final ThreadLocal<ItemStack> CHECKED_UPLOAD = new ThreadLocal<>();
+
     private PatternDuplicates() {}
+
+    /** Only bypasses the redundant scan while the index-checked stack is being placed by the terminal. */
+    public static void beginCheckedUpload(ItemStack pattern) {
+        CHECKED_UPLOAD.set(pattern);
+    }
+
+    public static boolean isCheckedUpload(ItemStack pattern) {
+        return CHECKED_UPLOAD.get() == pattern;
+    }
+
+    public static void endCheckedUpload() {
+        CHECKED_UPLOAD.remove();
+    }
 
     @Desugar
     public record Outputs(int slots, Set<NBTTagCompound> kinds) {}

@@ -47,7 +47,7 @@ public abstract class TerminalPatternDedupMixin {
         remap = false)
     private void gtnhadjust$checkAutomatic(InterfacePatternTarget target, ItemStack pattern, boolean preserveCursor,
         CallbackInfoReturnable<Boolean> ci) {
-        if (target == null || pattern == null) return;
+        if (target == null || pattern == null || PatternDuplicates.isCheckedUpload(pattern)) return;
         EntityPlayer player = ((QuickEncodingTerminalContainer) (Object) this).getPlayerInv().player;
         if (PatternDuplicates
             .contains(trackedPatterns(target.getEntryId()), target.getSlot(), pattern, player.worldObj)) {

@@ -1,10 +1,16 @@
 package com.gtnhadjust.mixins.terminal;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -24,16 +30,21 @@ import com.gtnhadjust.GTNHAdjust;
 import com.gtnhadjust.terminal.InterfaceNames;
 import com.gtnhadjust.terminal.PatternDuplicates;
 import com.gtnhadjust.terminal.PatternDuplicates.Outputs;
+import com.gtnhadjust.terminal.PatternUploadIndex;
+import com.gtnhadjust.terminal.PatternUploadIndex.Matches;
+import com.gtnhadjust.terminal.PatternUploadIndex.StoredPattern;
 import com.gtnhadjust.terminal.Reflection;
 import com.gtnhadjust.terminal.TerminalNotifications;
 import com.gtnhadjust.terminal.TransferMetadata;
 import com.xyp.gtneverreset.common.gui.container.QuickEncodingTerminalContainer;
 import com.xyp.gtneverreset.common.me.PatternRecipeMap;
-import com.xyp.gtneverreset.common.me.routing.ae2.Patterns;
+import com.xyp.gtneverreset.common.me.routing.ae2.GridAccess;
+import com.xyp.gtneverreset.common.me.routing.ae2.ProviderCompat;
 import com.xyp.gtneverreset.common.packet.InterfacePatternTarget;
 import com.xyp.gtneverreset.common.packet.RecipeTransferPayload;
 
-import appeng.api.implementations.ICraftingPatternItem;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNode;
 import appeng.api.util.IInterfaceViewable;
 import appeng.container.implementations.ContainerInterfaceTerminal;
 import appeng.container.slot.SlotRestrictedInput;
@@ -80,13 +91,14 @@ public abstract class QuickTerminalContainerMixin {
             gtnhadjust$report("编码失败：未生成新样板，请检查空白样板、配方和能源；原样板已保留。");
             return;
         }
-        EntityPlayer player = ((QuickEncodingTerminalContainer) (Object) this).getPlayerInv().player;
+        QuickEncodingTerminalContainer terminal = (QuickEncodingTerminalContainer) (Object) this;
+        EntityPlayerMP player = (EntityPlayerMP) terminal.getPlayerInv().player;
         Outputs outputs = gtnhadjust$singleOutput(pattern, player.worldObj);
         if (outputs == null) return;
         try {
             Map<?, ?> tracked = (Map<?, ?>) Reflection.field(interfaceDelegate, "trackedById");
-            List<Long> ids = new ArrayList<>();
-            for (long id : clientTargets) if (tracked.containsKey(id) && !ids.contains(id)) ids.add(id);
+            Set<Long> ids = new LinkedHashSet<>();
+            for (long id : clientTargets) if (tracked.containsKey(id)) ids.add(id);
             if (!query.isEmpty()) {
                 RecipeMap<?> recipeMap = PatternRecipeMap.resolve(payload.getRecipeMapName());
                 String recipeNameKey = recipeMap == null ? null : recipeMap.getDefaultRecipeCategory().unlocalizedName;
@@ -103,79 +115,80 @@ public abstract class QuickTerminalContainerMixin {
                         ids.add(id);
                 }
             }
-            if (ids.isEmpty()) {
-                gtnhadjust$report("未自动上传：没有找到匹配接口（" + query + "），请等待接口列表同步。");
-                return;
-            }
             if (player.inventory.getItemStack() != null) {
                 gtnhadjust$report("未自动上传：鼠标上正持有物品，请先放下；样板已保留。");
                 return;
             }
+            IGrid grid = GridAccess.gridOf(terminal);
+            if (!terminal.isValidContainer() || grid != Reflection.field(interfaceDelegate, "grid")
+                || !GridAccess.canBuild(grid, player)) {
+                gtnhadjust$report("未自动上传：终端未连接可用的 ME 网络；样板已保留。");
+                return;
+            }
+            long started = GTNHAdjust.terminalDebug ? System.nanoTime() : 0;
+            PatternUploadIndex index = PatternUploadIndex.get();
+            NBTTagCompound key = PatternUploadIndex.patternKey(pattern);
             NBTTagCompound output = outputs.kinds()
                 .iterator()
                 .next();
-            InterfacePatternTarget existing = null;
-            IInventory source = null;
-            for (Map.Entry<?, ?> entry : tracked.entrySet()) {
+            List<StoredPattern> singles = new ArrayList<>();
+            Map<IInventory, Integer> indexedSlots = new IdentityHashMap<>();
+            Map<Long, Object> eligible = new HashMap<>();
+            Set<IGrid> reachable = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (IGrid network : GridAccess.linkedGrids(grid))
+                if (GridAccess.canBuild(network, player)) reachable.add(network);
+            Map<?, ?> providers = (Map<?, ?>) Reflection.field(interfaceDelegate, "tracked");
+            boolean identical = false;
+            boolean multiOutput = false;
+            for (Map.Entry<?, ?> entry : providers.entrySet()) {
                 Object tracker = entry.getValue();
                 if (!gtnhadjust$isAvailable(tracker)) continue;
+                IInterfaceViewable provider = (IInterfaceViewable) entry.getKey();
+                IGridNode providerNode = ProviderCompat.node(provider);
+                if (providerNode == null || !providerNode.isActive()
+                    || !reachable.contains(providerNode.getGrid())
+                    || !ProviderCompat.isLoaded(provider)) continue;
+                long id = ((Number) Reflection.field(tracker, "id")).longValue();
+                eligible.put(id, tracker);
                 IInventory inventory = (IInventory) Reflection.field(tracker, "patterns");
+                int slots = gtnhadjust$slotCount(tracker, inventory);
+                if (indexedSlots.putIfAbsent(inventory, slots) != null) continue;
                 World world = (World) Reflection.field(tracker, "world");
-                int slots = gtnhadjust$slotCount(tracker, inventory);
-                for (int slot = 0; slot < slots; slot++) {
-                    ItemStack stored = inventory.getStackInSlot(slot);
-                    if (stored == null || !(stored.getItem() instanceof ICraftingPatternItem)) continue;
-                    if (Patterns.sameEncodedPattern(pattern, stored) || Platform.isSameItemPrecise(pattern, stored)) {
-                        gtnhadjust$report("未自动上传：网络中已有相同样板；新样板已保留。");
-                        return;
-                    }
-                    // AE decoding can mark invalid patterns, so inspect a copy of each stored stack.
-                    Outputs storedOutputs = PatternDuplicates.outputs(stored.copy(), world);
-                    if (storedOutputs == null || !storedOutputs.kinds()
-                        .contains(output)) continue;
-                    if (storedOutputs.slots() > 1) {
-                        gtnhadjust$report("未自动上传：已有多产物样板包含该产物；新旧样板已保留。");
-                        return;
-                    }
-                    if (existing != null) {
-                        if (source == inventory && existing.getSlot() == slot) continue;
-                        gtnhadjust$report("未自动上传：有多个同产物的旧样板；新旧样板已保留。");
-                        return;
-                    }
-                    existing = new InterfacePatternTarget(((Number) entry.getKey()).longValue(), slot);
-                    source = inventory;
-                }
+                Matches matches = index
+                    .match(grid, gtnhadjust$location(tracker, world), id, inventory, slots, world, key, output);
+                identical |= matches.identical();
+                multiOutput |= matches.multiOutput();
+                singles.addAll(matches.singles());
             }
-            if (existing != null && ids.remove(existing.getEntryId())) ids.add(0, existing.getEntryId());
-            int rejected = 0, available = 0;
-            for (long id : ids) {
-                Object tracker = tracked.get(id);
-                if (!gtnhadjust$isAvailable(tracker)) continue;
-                IInventory inventory = (IInventory) Reflection.field(tracker, "patterns");
-                available++;
-                int slots = gtnhadjust$slotCount(tracker, inventory);
-                int preferred = source == inventory ? existing.getSlot() : -1;
-                // Reuse the old slot first if the interface also matches the upload search.
-                for (int offset = 0; offset < slots; offset++) {
-                    int slot = (Math.max(0, preferred) + offset) % slots;
-                    if (slot != preferred && inventory.getStackInSlot(slot) != null) continue;
-                    if (!inventory.isItemValidForSlot(slot, pattern)) {
-                        rejected++;
-                        continue;
-                    }
-                    Object rawName = Reflection.field(tracker, "name");
-                    InterfacePatternTarget target = new InterfacePatternTarget(id, slot);
-                    if (gtnhadjust$placeOrUpdate(player, target, inventory, pattern, existing, source)) {
-                        pendingRecipeUpload = null;
-                        TerminalNotifications
-                            .reportUpload(player, id, rawName instanceof String ? (String) rawName : "", slot + 1);
-                        return;
-                    }
-                }
+            long indexedAt = started == 0 ? 0 : System.nanoTime();
+            if (started != 0) GTNHAdjust.LOG.info(
+                "Quick terminal: pattern lookup across {} inventories took {} µs",
+                indexedSlots.size(),
+                (indexedAt - started) / 1000);
+            if (!multiOutput && identical) {
+                gtnhadjust$report("未自动上传：网络中已有相同样板；新样板已保留。");
+                return;
             }
-            if (rejected > 0) gtnhadjust$report("未自动上传：接口拒绝接收样板（" + rejected + " 个槽位）；样板已保留。");
-            else if (available == 0) gtnhadjust$report("未自动上传：匹配的接口离线、隐藏或已失效；样板已保留。");
-            else gtnhadjust$report("未自动上传：匹配接口没有空样板槽，或写入失败；样板已保留。");
+            if (!multiOutput && ids.isEmpty()) {
+                gtnhadjust$report("未自动上传：没有找到匹配接口（" + query + "），请等待接口列表同步。");
+                return;
+            }
+            try {
+                gtnhadjust$updatePatterns(
+                    player,
+                    pattern,
+                    eligible,
+                    ids,
+                    singles,
+                    multiOutput,
+                    indexedSlots,
+                    index,
+                    grid);
+            } finally {
+                if (started != 0) GTNHAdjust.LOG.info(
+                    "Quick terminal: pattern write and native refresh took {} µs",
+                    (System.nanoTime() - indexedAt) / 1000);
+            }
         } catch (ReflectiveOperationException | RuntimeException failure) {
             GTNHAdjust.LOG.info("Quick terminal: upload failed", failure);
             gtnhadjust$report(
@@ -195,30 +208,159 @@ public abstract class QuickTerminalContainerMixin {
         return Math.min(((Number) Reflection.field(tracker, "numSlots")).intValue(), inventory.getSizeInventory());
     }
 
-    /** Hold the old stack until native placement commits, so a rejected write can restore the original slot. */
+    /** Terminal entry IDs are per session. The durable cache uses the provider's dimension, position and face. */
     @Unique
-    private boolean gtnhadjust$placeOrUpdate(EntityPlayer player, InterfacePatternTarget target, IInventory destination,
-        ItemStack pattern, InterfacePatternTarget existing, IInventory source) {
-        if (existing == null) return placeEncodedPattern(target, pattern);
-        int slot = existing.getSlot();
-        ItemStack previous = source.getStackInSlot(slot);
-        try {
-            source.setInventorySlotContents(slot, null);
-            return source.getStackInSlot(slot) == null && placeEncodedPattern(target, pattern);
-        } finally {
-            ItemStack placed = destination.getStackInSlot(target.getSlot());
-            if (Platform.isSameItemPrecise(pattern, placed)) {
-                pendingRecipeUpload = null;
-                if (!player.inventory.addItemStackToInventory(previous) && previous.stackSize > 0)
-                    player.dropPlayerItemWithRandomChoice(previous, false);
-                if (source != destination || slot != target.getSlot()) syncRecipePoolSlot(null, source, slot);
-                if (source != destination) refreshCraftingAvailability(existing);
-            } else if (source.getStackInSlot(slot) == null) {
-                source.setInventorySlotContents(slot, previous);
-                syncRecipePoolSlot(null, source, slot);
-                refreshCraftingAvailability(existing);
+    private static String gtnhadjust$location(Object tracker, World world) throws ReflectiveOperationException {
+        return world.provider.dimensionId + "/"
+            + Reflection.field(tracker, "x")
+            + "/"
+            + Reflection.field(tracker, "y")
+            + "/"
+            + Reflection.field(tracker, "z")
+            + "/"
+            + Reflection.field(tracker, "side");
+    }
+
+    /** Stage removals together and restore them if native placement never commits. */
+    @Unique
+    private void gtnhadjust$updatePatterns(EntityPlayer player, ItemStack pattern, Map<?, ?> tracked, Set<Long> ids,
+        List<StoredPattern> singles, boolean multiOutput, Map<IInventory, Integer> indexedSlots,
+        PatternUploadIndex index, IGrid grid) throws ReflectiveOperationException {
+        Map<IInventory, Integer> preferred = new IdentityHashMap<>();
+        List<StoredPattern> removed = new ArrayList<>(singles.size());
+        for (StoredPattern old : singles) {
+            if (!ItemStack.areItemStacksEqual(
+                old.stack(),
+                old.inventory()
+                    .getStackInSlot(
+                        old.target()
+                            .getSlot()))) {
+                gtnhadjust$report("未自动上传：接口样板已变更；请重新上传。");
+                return;
             }
+            preferred.merge(
+                old.inventory(),
+                old.target()
+                    .getSlot(),
+                Math::min);
         }
+
+        InterfacePatternTarget attempted = null;
+        IInventory destination = null;
+        boolean committed = false;
+        try {
+            for (StoredPattern old : singles) {
+                int slot = old.target()
+                    .getSlot();
+                if (!ItemStack.areItemStacksEqual(
+                    old.stack(),
+                    old.inventory()
+                        .getStackInSlot(slot))) {
+                    gtnhadjust$report("未自动上传：接口样板已变更；请重新上传。");
+                    return;
+                }
+                boolean cleared;
+                try {
+                    old.inventory()
+                        .setInventorySlotContents(slot, null);
+                } finally {
+                    cleared = old.inventory()
+                        .getStackInSlot(slot) == null;
+                    if (cleared) removed.add(old);
+                }
+                if (!cleared) {
+                    gtnhadjust$report("未自动上传：接口拒绝取出旧样板；样板已保留。");
+                    return;
+                }
+            }
+            if (multiOutput) {
+                committed = true;
+                gtnhadjust$report("未自动上传：已有多产物样板包含该产物，已取出 " + removed.size() + " 张同产物的单产物样板。");
+                return;
+            }
+            Set<Long> ordered = new LinkedHashSet<>();
+            for (StoredPattern old : singles) if (ids.contains(
+                old.target()
+                    .getEntryId()))
+                ordered.add(
+                    old.target()
+                        .getEntryId());
+            ordered.addAll(ids);
+            for (long id : ordered) {
+                Object tracker = tracked.get(id);
+                if (!gtnhadjust$isAvailable(tracker)) continue;
+                IInventory inventory = (IInventory) Reflection.field(tracker, "patterns");
+                int slots = gtnhadjust$slotCount(tracker, inventory);
+                int first = preferred.getOrDefault(inventory, 0);
+                for (int offset = 0; offset < slots; offset++) {
+                    int slot = (first + offset) % slots;
+                    if (inventory.getStackInSlot(slot) != null || !inventory.isItemValidForSlot(slot, pattern))
+                        continue;
+                    destination = inventory;
+                    attempted = new InterfacePatternTarget(id, slot);
+                    boolean indexed = indexedSlots.getOrDefault(inventory, 0) == inventory.getSizeInventory();
+                    if (indexed) PatternDuplicates.beginCheckedUpload(pattern);
+                    try {
+                        committed = placeEncodedPattern(attempted, pattern);
+                    } finally {
+                        if (indexed) PatternDuplicates.endCheckedUpload();
+                    }
+                    if (committed) {
+                        pendingRecipeUpload = null;
+                        String name = (String) Reflection.field(tracker, "name");
+                        TerminalNotifications.reportUpload(player, id, name, slot + 1);
+                        return;
+                    }
+                }
+            }
+            gtnhadjust$report("未自动上传：匹配接口没有可写样板槽；新样板已保留。");
+        } finally {
+            // Native placement can throw while refreshing the GUI after the real inventory write.
+            if (attempted != null
+                && Platform.isSameItemPrecise(pattern, destination.getStackInSlot(attempted.getSlot()))) {
+                committed = true;
+                pendingRecipeUpload = null;
+            }
+            Set<IInventory> refresh = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (StoredPattern old : removed) {
+                IInventory source = old.inventory();
+                int slot = old.target()
+                    .getSlot();
+                ItemStack stack = old.stack();
+                if (!committed) {
+                    ItemStack current = source.getStackInSlot(slot);
+                    if (current == null) {
+                        source.setInventorySlotContents(slot, stack);
+                        if (source.getStackInSlot(slot) != null) continue;
+                    } else if (ItemStack.areItemStacksEqual(current, stack)) {
+                        continue;
+                    }
+                }
+                if (!player.inventory.addItemStackToInventory(stack) && stack.stackSize > 0)
+                    player.dropPlayerItemWithRandomChoice(stack, false);
+            }
+            for (StoredPattern old : removed) {
+                IInventory source = old.inventory();
+                int slot = old.target()
+                    .getSlot();
+                if (!committed || source != destination || slot != attempted.getSlot())
+                    syncRecipePoolSlot(null, source, slot);
+                if ((!committed || source != destination) && refresh.add(source))
+                    refreshCraftingAvailability(old.target());
+                if (committed && (source != destination || slot != attempted.getSlot()))
+                    gtnhadjust$updateIndexSlot(index, grid, tracked, old.target(), source);
+            }
+            if (committed && attempted != null)
+                gtnhadjust$updateIndexSlot(index, grid, tracked, attempted, destination);
+        }
+    }
+
+    @Unique
+    private static void gtnhadjust$updateIndexSlot(PatternUploadIndex index, IGrid grid, Map<?, ?> tracked,
+        InterfacePatternTarget target, IInventory inventory) throws ReflectiveOperationException {
+        Object tracker = tracked.get(target.getEntryId());
+        World world = (World) Reflection.field(tracker, "world");
+        index.updateSlot(grid, gtnhadjust$location(tracker, world), inventory, target.getSlot(), world);
     }
 
     /** Also checks GTNR's direct encode-and-upload and legacy queued upload paths. */
@@ -229,7 +371,8 @@ public abstract class QuickTerminalContainerMixin {
         require = 1)
     private void gtnhadjust$checkNativeUpload(InterfacePatternTarget target, ItemStack pattern,
         CallbackInfoReturnable<Boolean> cir) {
-        if (pattern != null && encodedPatternSlot.getStack() == pattern
+        if (pattern != null && !PatternDuplicates.isCheckedUpload(pattern)
+            && encodedPatternSlot.getStack() == pattern
             && gtnhadjust$singleOutput(
                 pattern,
                 ((QuickEncodingTerminalContainer) (Object) this).getPlayerInv().player.worldObj) == null) {
