@@ -36,6 +36,9 @@ import com.gtnhadjust.terminal.PatternUploadIndex.StoredPattern;
 import com.gtnhadjust.terminal.Reflection;
 import com.gtnhadjust.terminal.TerminalNotifications;
 import com.gtnhadjust.terminal.TransferMetadata;
+import com.gtnhadjust.terminal.UploadTiming;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.xyp.gtneverreset.common.gui.container.QuickEncodingTerminalContainer;
 import com.xyp.gtneverreset.common.me.PatternRecipeMap;
 import com.xyp.gtneverreset.common.me.routing.ae2.GridAccess;
@@ -45,14 +48,20 @@ import com.xyp.gtneverreset.common.packet.RecipeTransferPayload;
 
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
+import appeng.api.networking.events.MENetworkEvent;
 import appeng.api.util.IInterfaceViewable;
 import appeng.container.implementations.ContainerInterfaceTerminal;
 import appeng.container.slot.SlotRestrictedInput;
+import appeng.helpers.DualityInterface;
+import appeng.helpers.InventoryAction;
 import appeng.util.Platform;
 import gregtech.api.recipe.RecipeMap;
 
 @Mixin(value = QuickEncodingTerminalContainer.class, remap = false)
 public abstract class QuickTerminalContainerMixin {
+
+    @Unique
+    private static final String PLACE = "placeEncodedPattern(Lcom/xyp/gtneverreset/common/packet/InterfacePatternTarget;Lnet/minecraft/item/ItemStack;Z)Z";
 
     @Shadow
     @Final
@@ -300,10 +309,12 @@ public abstract class QuickTerminalContainerMixin {
                     attempted = new InterfacePatternTarget(id, slot);
                     boolean indexed = indexedSlots.getOrDefault(inventory, 0) == inventory.getSizeInventory();
                     if (indexed) PatternDuplicates.beginCheckedUpload(pattern);
+                    UploadTiming timing = UploadTiming.begin();
                     try {
                         committed = placeEncodedPattern(attempted, pattern);
                     } finally {
                         if (indexed) PatternDuplicates.endCheckedUpload();
+                        if (timing != null) timing.finish(id, slot, inventory, committed);
                     }
                     if (committed) {
                         pendingRecipeUpload = null;
@@ -364,6 +375,137 @@ public abstract class QuickTerminalContainerMixin {
         Object tracker = tracked.get(target.getEntryId());
         World world = (World) Reflection.field(tracker, "world");
         index.updateSlot(grid, gtnhadjust$location(tracker, world), inventory, target.getSlot(), world);
+    }
+
+    // These probes are optional on GTNR versions that inline or reorganize native placement.
+    @WrapOperation(
+        method = PLACE,
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/xyp/gtneverreset/common/me/routing/ae2/Patterns;hasDuplicatePattern(Lnet/minecraft/inventory/IInventory;Lnet/minecraft/item/ItemStack;)Z"),
+        require = 0)
+    private boolean gtnhadjust$timeNativeDuplicateCheck(IInventory inventory, ItemStack pattern,
+        Operation<Boolean> original) {
+        long started = UploadTiming.startPhase();
+        try {
+            return original.call(inventory, pattern);
+        } finally {
+            UploadTiming.endPhase("duplicateCheck", started);
+        }
+    }
+
+    @WrapOperation(
+        method = PLACE,
+        at = @At(
+            value = "INVOKE",
+            target = "Lappeng/container/implementations/ContainerInterfaceTerminal;doAction(Lnet/minecraft/entity/player/EntityPlayerMP;Lappeng/helpers/InventoryAction;IJ)V"),
+        require = 0)
+    private void gtnhadjust$timeWriteInterfaceSlot(ContainerInterfaceTerminal terminal, EntityPlayerMP player,
+        InventoryAction action, int slot, long id, Operation<Void> original) {
+        long started = UploadTiming.startPhase();
+        try {
+            original.call(terminal, player, action, slot, id);
+        } finally {
+            UploadTiming.endPhase("interfaceAction", started);
+        }
+    }
+
+    @WrapOperation(
+        method = PLACE,
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/xyp/gtneverreset/common/gui/container/QuickEncodingTerminalContainer;queuePatternOutputs(Lnet/minecraft/item/ItemStack;)V"),
+        require = 0)
+    private void gtnhadjust$timeQueueOutputs(QuickEncodingTerminalContainer terminal, ItemStack pattern,
+        Operation<Void> original) {
+        long started = UploadTiming.startPhase();
+        try {
+            original.call(terminal, pattern);
+        } finally {
+            UploadTiming.endPhase("queueOutputs", started);
+        }
+    }
+
+    @WrapOperation(
+        method = PLACE,
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/xyp/gtneverreset/common/gui/container/QuickEncodingTerminalContainer;refreshCraftingAvailability(Lcom/xyp/gtneverreset/common/packet/InterfacePatternTarget;)V"),
+        require = 0)
+    private void gtnhadjust$timeRefreshAvailability(QuickEncodingTerminalContainer terminal,
+        InterfacePatternTarget target, Operation<Void> original) {
+        long started = UploadTiming.startPhase();
+        try {
+            original.call(terminal, target);
+        } finally {
+            UploadTiming.endPhase("craftingRefresh", started);
+        }
+    }
+
+    @WrapOperation(
+        method = "refreshCraftingAvailability",
+        at = @At(value = "INVOKE", target = "Lappeng/helpers/DualityInterface;updateCraftingList()V"),
+        require = 0)
+    private void gtnhadjust$timeUpdateCraftingList(DualityInterface duality, Operation<Void> original) {
+        long started = UploadTiming.startPhase();
+        try {
+            original.call(duality);
+        } finally {
+            UploadTiming.endPhase("providerCraftingList", started);
+        }
+    }
+
+    @WrapOperation(
+        method = "refreshCraftingAvailability",
+        at = @At(
+            value = "INVOKE",
+            target = "Lappeng/api/networking/IGrid;postEvent(Lappeng/api/networking/events/MENetworkEvent;)Lappeng/api/networking/events/MENetworkEvent;"),
+        require = 0)
+    private MENetworkEvent gtnhadjust$timePostCraftingEvent(IGrid grid, MENetworkEvent event,
+        Operation<MENetworkEvent> original) {
+        long started = UploadTiming.startPhase();
+        try {
+            return original.call(grid, event);
+        } finally {
+            UploadTiming.endPhase("craftingGridEvent", started);
+        }
+    }
+
+    @WrapOperation(
+        method = PLACE,
+        at = { @At(
+            value = "INVOKE",
+            target = "Lcom/xyp/gtneverreset/common/gui/container/QuickEncodingTerminalContainer;detectAndSendChanges()V"),
+            @At(
+                value = "INVOKE",
+                target = "Lcom/xyp/gtneverreset/common/gui/container/QuickEncodingTerminalContainer;func_75142_b()V") },
+        require = 0)
+    private void gtnhadjust$timeSyncClient(QuickEncodingTerminalContainer terminal, Operation<Void> original) {
+        long started = UploadTiming.startPhase();
+        try {
+            original.call(terminal);
+        } finally {
+            UploadTiming.endPhase("clientSync", started);
+        }
+    }
+
+    @WrapOperation(
+        method = { "detectAndSendChanges", "func_75142_b" },
+        at = {
+            @At(
+                value = "INVOKE",
+                target = "Lappeng/container/implementations/ContainerInterfaceTerminal;detectAndSendChanges()V"),
+            @At(
+                value = "INVOKE",
+                target = "Lappeng/container/implementations/ContainerInterfaceTerminal;func_75142_b()V") },
+        require = 0)
+    private void gtnhadjust$timeSyncInterface(ContainerInterfaceTerminal terminal, Operation<Void> original) {
+        long started = UploadTiming.startPhase();
+        try {
+            original.call(terminal);
+        } finally {
+            UploadTiming.endPhase("interfaceSync", started);
+        }
     }
 
     /** Also checks GTNR's direct encode-and-upload and legacy queued upload paths. */

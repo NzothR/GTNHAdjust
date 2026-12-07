@@ -103,13 +103,17 @@ public abstract class QuickTerminalCraftingRefreshMixin {
         for (Refresh change : pending) {
             if (trackedPatterns(change.target.getEntryId()) != change.inventory) continue;
             try {
+                long started = GTNHAdjust.terminalDebug ? System.nanoTime() : 0;
                 refreshCraftingAvailability(change.target);
+                long refreshed = started == 0 ? 0 : System.nanoTime();
                 queuePatternOutputs(change.previous);
                 queuePatternOutputs(change.current);
-                if (GTNHAdjust.terminalDebug) GTNHAdjust.LOG.info(
-                    "Deferred crafting refresh for interface {} slot {}",
+                if (started != 0) GTNHAdjust.LOG.info(
+                    "Deferred crafting refresh for interface {} slot {}: craftingRefresh={} µs, queueOutputs={} µs",
                     change.target.getEntryId(),
-                    change.target.getSlot());
+                    change.target.getSlot() + 1,
+                    (refreshed - started) / 1000,
+                    (System.nanoTime() - refreshed) / 1000);
             } catch (RuntimeException failure) {
                 GTNHAdjust.LOG.warn(
                     "Deferred crafting refresh failed for interface {} slot {}",
