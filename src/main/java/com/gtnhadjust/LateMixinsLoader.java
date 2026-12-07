@@ -137,6 +137,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && loadedMods.contains("gtneverreset")
             && FeatureConfig.enabled("terminalNeiCraftShortcut", true)) {
             mixins.add("terminal.GtnlWirelessCraftSlotMixin");
+            if (client && nei) mixins.add("terminal.GtnlNeiFluidCraftMixin");
         }
         if (client && Loader.isModLoaded("gtneverreset")
             && Loader.isModLoaded("appliedenergistics2")
