@@ -16,12 +16,15 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.gtnewhorizons.modularui.api.UIInfos;
 import com.gtnewhorizons.modularui.api.drawable.Text;
+import com.gtnewhorizons.modularui.api.drawable.UITexture;
 import com.gtnewhorizons.modularui.api.forge.ItemStackHandler;
 import com.gtnewhorizons.modularui.api.screen.IItemWithModularUI;
 import com.gtnewhorizons.modularui.api.screen.ModularWindow;
 import com.gtnewhorizons.modularui.api.screen.UIBuildContext;
+import com.gtnewhorizons.modularui.common.internal.network.NetworkUtils;
 import com.gtnewhorizons.modularui.common.internal.wrapper.BaseSlot;
 import com.gtnewhorizons.modularui.common.widget.CycleButtonWidget;
+import com.gtnewhorizons.modularui.common.widget.DrawableWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.gtnewhorizons.modularui.common.widget.textfield.TextFieldWidget;
@@ -42,6 +45,10 @@ public final class InfiniteFilterCard extends Item implements IItemWithModularUI
     public static final int HATCH_SLOTS = 81;
     private static final int MARKS = 63;
     private static final String NAME = "gtnhadjust.infinite_filter_card";
+    private static final String WORKBENCH = "appliedenergistics2:textures/guis/cellworkbench.png";
+    private static final UITexture WORKBENCH_BACKGROUND = UITexture.partly(WORKBENCH, 256, 256, 0, 0, 177, 251);
+    private static final UITexture WORKBENCH_SLOTS = UITexture.partly(WORKBENCH, 256, 256, 7, 28, 169, 46);
+    private static final UITexture WORKBENCH_BLANK = UITexture.partly(WORKBENCH, 256, 256, 7, 46, 169, 64);
     private static InfiniteFilterCard item;
 
     public static void register() {
@@ -81,9 +88,11 @@ public final class InfiniteFilterCard extends Item implements IItemWithModularUI
             .copy() : new NBTTagCompound();
         int heldSlot = player.inventory.currentItem;
         Runnable save = () -> {
-            if (player.worldObj.isRemote || player.inventory.currentItem != heldSlot || player.getHeldItem() != stack)
-                return;
-            stack.setTagCompound((NBTTagCompound) data.copy());
+            if (player.worldObj.isRemote || player.inventory.currentItem != heldSlot) return;
+            // The held-item container locks this hotbar slot; vanilla may replace its stack with a copy.
+            ItemStack current = player.inventory.getStackInSlot(heldSlot);
+            if (!isCard(current)) return;
+            current.setTagCompound((NBTTagCompound) data.copy());
             player.inventory.markDirty();
         };
         var marks = new ItemStackHandler(MARKS + 1) {
@@ -95,8 +104,16 @@ public final class InfiniteFilterCard extends Item implements IItemWithModularUI
             }
         };
         if (data.hasKey("marks", 10)) marks.deserializeNBT(data.getCompoundTag("marks"));
-        var builder = ModularWindow.builder(176, 248)
-            .bindPlayerInventory(player);
+        var builder = ModularWindow.builder(177, 251)
+            .setBackground(WORKBENCH_BACKGROUND)
+            .bindPlayerInventory(player)
+            .addPlayerInventoryLabel(8, 158);
+        for (int row = 0; row < MARKS / 9; row++) {
+            builder.widget(
+                new DrawableWidget().setDrawable(() -> data.getBoolean("ore") ? WORKBENCH_BLANK : WORKBENCH_SLOTS)
+                    .setPos(7, 28 + row * 18)
+                    .setSize(162, 18));
+        }
         builder.widget(
             TextWidget.localised("item." + NAME + ".name")
                 .setPos(8, 9));
@@ -115,16 +132,29 @@ public final class InfiniteFilterCard extends Item implements IItemWithModularUI
             TextWidget.localised(NAME + ".expression")
                 .setPos(8, 32)
                 .setEnabled(widget -> data.getBoolean("ore")));
-        builder.widget(
-            new TextFieldWidget().setGetter(() -> data.getString("expression"))
-                .setSetter(value -> {
-                    data.setString("expression", value.substring(0, Math.min(value.length(), 512)));
-                    save.run();
-                })
-                .setBackground(GTUITextures.BACKGROUND_TEXT_FIELD)
-                .setPos(8, 46)
-                .setSize(160, 18)
-                .setEnabled(widget -> data.getBoolean("ore")));
+        builder.widget(new TextFieldWidget() {
+
+            @Override
+            public boolean onKeyPressed(char character, int key) {
+                String previous = getText();
+                boolean handled = super.onKeyPressed(character, key);
+                String next = getText();
+                if (!previous.equals(next)) {
+                    // Send edits while focused as well as when the field loses focus.
+                    syncToServer(1, buffer -> NetworkUtils.writeStringSafe(buffer, next));
+                }
+                return handled;
+            }
+        }.setMaxLength(512)
+            .setGetter(() -> data.getString("expression"))
+            .setSetter(value -> {
+                data.setString("expression", value.substring(0, Math.min(value.length(), 512)));
+                save.run();
+            })
+            .setBackground(GTUITextures.BACKGROUND_TEXT_FIELD)
+            .setPos(8, 46)
+            .setSize(160, 18)
+            .setEnabled(widget -> data.getBoolean("ore")));
         return builder.build();
     }
 
@@ -142,6 +172,7 @@ public final class InfiniteFilterCard extends Item implements IItemWithModularUI
                 if (dragged != null && isEnabled()) inventory.setStackInSlot(index, single(dragged));
             }
         };
+        widget.setBackground();
         return widget.setControlsAmount(false)
             .setRenderStackSize(false);
     }

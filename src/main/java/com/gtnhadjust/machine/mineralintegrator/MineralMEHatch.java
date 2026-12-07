@@ -65,6 +65,10 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
     public static final long INFINITE_STOCK = (1L << 52) - 1;
     public static final String NAME_KEY = "gt.blockmachines." + NAME + ".name";
     private static final int ID = 31005;
+    private static final int FILTER_TOP = 44;
+    private static final int SLOT_SIZE = 18;
+    private static final int INVENTORY_HEIGHT = 83;
+    private static final int GAP = 7;
     private static ItemStack registeredStack;
     private static boolean filteringEnabled;
 
@@ -309,7 +313,7 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
 
     @Override
     public int getGUIHeight() {
-        return 282;
+        return FILTER_TOP + (InfiniteFilterCard.HATCH_SLOTS / 9) * SLOT_SIZE + GAP + INVENTORY_HEIGHT;
     }
 
     @Override
@@ -360,7 +364,7 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
         for (int slot = 0; slot < filterOrder.length; slot++) {
             builder.widget(
                 new SlotWidget(getInventoryHandler(), slot).setFilter(InfiniteFilterCard::isCard)
-                    .setPos(7 + slot % 9 * 18, 44 + slot / 9 * 18));
+                    .setPos(7 + slot % 9 * SLOT_SIZE, FILTER_TOP + slot / 9 * SLOT_SIZE));
         }
     }
 
