@@ -286,7 +286,7 @@ public abstract class QuickTerminalContainerMixin {
                     old.target()
                         .getEntryId());
             ordered.addAll(ids);
-            for (long id : ordered) {
+            placement: for (long id : ordered) {
                 Object tracker = tracked.get(id);
                 if (!gtnhadjust$isAvailable(tracker)) continue;
                 IInventory inventory = (IInventory) Reflection.field(tracker, "patterns");
@@ -307,13 +307,11 @@ public abstract class QuickTerminalContainerMixin {
                     }
                     if (committed) {
                         pendingRecipeUpload = null;
-                        String name = (String) Reflection.field(tracker, "name");
-                        TerminalNotifications.reportUpload(player, id, name, slot + 1);
-                        return;
+                        break placement;
                     }
                 }
             }
-            gtnhadjust$report("未自动上传：匹配接口没有可写样板槽；新样板已保留。");
+            if (!committed) gtnhadjust$report("未自动上传：匹配接口没有可写样板槽；新样板已保留。");
         } finally {
             // Native placement can throw while refreshing the GUI after the real inventory write.
             if (attempted != null
@@ -352,6 +350,11 @@ public abstract class QuickTerminalContainerMixin {
             }
             if (committed && attempted != null)
                 gtnhadjust$updateIndexSlot(index, grid, tracked, attempted, destination);
+        }
+        if (committed && attempted != null) {
+            long id = attempted.getEntryId();
+            String name = (String) Reflection.field(tracked.get(id), "name");
+            TerminalNotifications.reportUpload(player, id, name, attempted.getSlot() + 1, removed.size());
         }
     }
 

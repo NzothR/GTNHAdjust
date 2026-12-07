@@ -38,15 +38,16 @@ public final class TerminalNotifications {
     }
 
     /** The client resolves the synchronized interface display name in its own language. */
-    public static void reportUpload(EntityPlayer player, long id, String rawName, int slot) {
+    public static void reportUpload(EntityPlayer player, long id, String rawName, int slot, int replaced) {
         String fallback = rawName == null || rawName.trim()
             .isEmpty() ? "接口 " + id : rawName;
-        String message = "自动上传成功：" + fallback + "，样板槽 " + slot + "。";
+        String slotAndResult = slot + (replaced == 0 ? "，未替换旧样板" : "，已取回 " + replaced + " 张旧样板");
+        String message = "自动上传成功：" + fallback + "，样板槽 " + slotAndResult + "。";
         GTNHAdjust.LOG.info("Quick terminal: {} (interface id {})", message, id);
         if (!(player instanceof EntityPlayerMP)) return;
         EntityPlayerMP recipient = (EntityPlayerMP) player;
         recipient.addChatMessage(new ChatComponentText(format(message)));
-        CHANNEL.sendTo(new Message("\u0001" + id + "\u0002" + fallback + "\u0003" + slot), recipient);
+        CHANNEL.sendTo(new Message("\u0001" + id + "\u0002" + fallback + "\u0003" + slotAndResult), recipient);
     }
 
     public static String format(String message) {
