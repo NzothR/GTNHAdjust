@@ -8,6 +8,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
+import com.github.bsideup.jabel.Desugar;
 import com.gtnhadjust.GTNHAdjust;
 
 import appeng.api.implementations.ICraftingPatternItem;
@@ -18,22 +19,28 @@ public final class PatternDuplicates {
 
     private PatternDuplicates() {}
 
-    /** Returns null when a pattern cannot be decoded; empty output sets are never considered duplicates. */
-    public static Set<NBTTagCompound> outputKinds(ItemStack pattern, World world) {
+    @Desugar
+    public record Outputs(int slots, Set<NBTTagCompound> kinds) {}
+
+    /** Counts populated slots separately from distinct output identities. */
+    public static Outputs outputs(ItemStack pattern, World world) {
         if (pattern == null || world == null || !(pattern.getItem() instanceof ICraftingPatternItem)) return null;
         try {
             ICraftingPatternDetails details = ((ICraftingPatternItem) pattern.getItem())
                 .getPatternForItem(pattern, world);
-            if (details == null || details.getAEOutputs() == null) return null;
+            IAEStack<?>[] outputs = details == null ? null : details.getAEOutputs();
+            if (outputs == null) return null;
             Set<NBTTagCompound> kinds = new HashSet<>();
-            for (IAEStack<?> output : details.getAEOutputs()) {
+            int slots = 0;
+            for (IAEStack<?> output : outputs) {
                 if (output == null || output.getStackSize() <= 0) continue;
+                slots++;
                 IAEStack<?> normalized = output.copy()
                     .reset()
                     .setStackSize(1);
                 kinds.add(normalized.toNBTGeneric());
             }
-            return kinds.isEmpty() ? null : kinds;
+            return new Outputs(slots, kinds);
         } catch (RuntimeException failure) {
             if (GTNHAdjust.terminalDebug)
                 GTNHAdjust.LOG.info("Quick terminal: could not decode pattern outputs for duplicate check", failure);
@@ -43,12 +50,13 @@ public final class PatternDuplicates {
 
     public static boolean contains(IInventory inventory, int excludeSlot, ItemStack candidate, World world) {
         if (inventory == null) return false;
-        Set<NBTTagCompound> wanted = outputKinds(candidate, world);
-        if (wanted == null) return false;
+        Outputs wanted = outputs(candidate, world);
+        if (wanted == null || wanted.slots() == 0) return false;
         for (int i = 0; i < inventory.getSizeInventory(); i++) {
             if (i == excludeSlot) continue;
-            Set<NBTTagCompound> existing = outputKinds(inventory.getStackInSlot(i), world);
-            if (wanted.equals(existing)) return true;
+            Outputs existing = outputs(inventory.getStackInSlot(i), world);
+            if (existing != null && wanted.kinds()
+                .equals(existing.kinds())) return true;
         }
         return false;
     }

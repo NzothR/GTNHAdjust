@@ -172,6 +172,8 @@ GTNRLib 的第一人称动画进入手臂渲染时，GTNH Adjust 优先使用 YS
 
 `quickTerminal` 在 NEI 使用 GTNR 的 Shift 或 Alt 编码快捷操作时自动编码并上传，按去除颜色与样式代码的接口名匹配。需要开启 GTNR 的 NEI 自动填入接口搜索。只有实际编码结果恰好有一个非空产出槽时才会自动上传。多产物样板仍会编码并留在终端，找不到可写目标时也会保留样板。导入和编辑时保留加工样板的配方池，同时保存接口面板的本地偏好，刷新 NEI 背后的库存与可合成状态。
 
+`quickTerminal` 自动上传前会检查终端中在线且可见的接口。已有同一张样板、与多产物样板重叠，或有多张同产物的旧样板时，保留新旧样板。恰好有一张同产物的单产物旧样板时，优先复用符合搜索条件的旧槽位，也可上传到符合搜索条件的其他空槽。上传成功后旧样板退回玩家背包，背包放不下时掉在玩家身边。写入失败时旧样板退回原槽。
+
 `patternDeduplication` 按产物种类和 NBT 的集合检查重复样板，忽略产物顺序与数量。它随 `quickTerminal` 使用。兼容 GTNR 0.1.62 及以上版本、AE2 rv3-beta-1104-GTNH、GregTech 5.09.54.277 和 NEI 2.8.176-GTNH。
 
 GTNR 0.1.64 已修复直接打开无线二合一接口终端时的崩溃。
@@ -184,7 +186,9 @@ NEI 常驻状态和配方悬浮提示使用二合一终端同步的 ME 库存。
 
 ## NEI 材料查看与机器书签
 
-`terminalNeiAlwaysShowPresence` 在通过 GTNR 终端查看配方时，把库存和缺失标记常显在材料右上角，给底部数量留出空间。可合成样板图标由 GTNR 0.1.65 起的原生配方页绘制，常显开启时移到材料左上角。常显功能需要 NEI 2.8.176-GTNH 和 NotEnoughEnergistics 1.8.0。`terminalSmartIngredients` 在启用 `quickTerminal` 后按收藏、电路和 AE 网络可用状态优先选择实际可用的配方材料。
+`terminalNeiAlwaysShowPresence` 在通过 GTNR 终端查看配方时，把库存和缺失标记常显在材料右上角，给底部数量留出空间。可合成样板图标由 GTNR 0.1.65 起的原生配方页绘制，常显开启时移到材料左上角。常显功能需要 NEI 2.8.176-GTNH 和 NotEnoughEnergistics 1.8.0。
+
+`terminalSmartIngredients` 在启用 `quickTerminal` 后，优先使用收藏页中对应配方保存的材料，其次使用在 NEI 中通过 Shift+F 收藏的具体物品。一个矿辞槽有多个 Shift+F 收藏时，选 NEI 候选顺序中第一项。没有命中时沿用收藏栏物品、电路、AE 可合成、库存和当前显示项的优先级。新版自动上传和材料优选适用于 GTNH 2.9.2，本次基于 GTNR 0.1.64、AE2 rv3-beta-1104-GTNH 和 NEI 2.8.176-GTNH 构建。
 
 `bookmarkMachineGroups` 在 NEI 书签组左侧竖线上按 **V**，按实际结构的水平短边、长边、高度和名称排序，无法测量的主机单独成组。按 **Shift+V** 按共同配方池建组，同一主机可进入多个组。需要 NEI 2.8.176-GTNH 和 GregTech 5.09.54.277。
 

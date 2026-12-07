@@ -16,6 +16,7 @@ import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
+import codechicken.nei.FavoriteRecipes;
 import codechicken.nei.ItemPanels;
 import codechicken.nei.PositionedStack;
 import codechicken.nei.Widget;
@@ -34,6 +35,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 public final class SmartIngredients {
 
     private static final ThreadLocal<Context> ACTIVE = new ThreadLocal<>();
+    private static final int MANUAL_FAVORITE = 5;
     private static final String[] TIERS = { "ULV", "LV", "MV", "HV", "EV", "IV", "LuV", "ZPM", "UV", "UHV", "UEV",
         "UIV", "UMV", "UXV", "MAX" };
 
@@ -44,8 +46,8 @@ public final class SmartIngredients {
         if (!(gui instanceof QuickEncodingTerminalGui)) return index;
         try {
             Context context = new Context((QuickEncodingTerminalGui) gui);
-            if (hasFullRecipe(handler, index, context.bookmarks)) return index;
             ACTIVE.set(context);
+            if (hasFullRecipe(handler, index, context.bookmarks)) return index;
             int chosen = chooseRecipe(handler, index, context);
             if (GTNHAdjust.terminalDebug && chosen != index)
                 GTNHAdjust.LOG.info("Quick terminal: selected grouped recipe {} instead of {}", chosen, index);
@@ -71,24 +73,32 @@ public final class SmartIngredients {
                 result.add(slot);
                 continue;
             }
-            Choice choice = choose(slot, context);
-            if (choice.rank == 0) {
-                result.add(slot);
-                continue;
-            }
-            PositionedStack copy = slot.copy();
-            copy.item = choice.item.copy();
-            result.add(copy);
+            result.add(select(slot, context));
         }
         return result;
+    }
+
+    /** Fills a slot that had no matching ingredient in the bookmarked recipe. */
+    static PositionedStack selectUnmatched(PositionedStack slot) {
+        Context context = ACTIVE.get();
+        return context == null || slot.items.length < 2 ? slot : select(slot, context);
+    }
+
+    private static PositionedStack select(PositionedStack slot, Context context) {
+        Choice choice = choose(slot, context);
+        if (choice.rank == 0) return slot;
+        PositionedStack copy = slot.copy();
+        copy.item = choice.item.copy();
+        return copy;
     }
 
     private static boolean hasFullRecipe(IRecipeHandler handler, int index, List<BookmarkItem> bookmarks) {
         RecipeId id = RecipeId.of(handler, index);
         for (BookmarkItem item : bookmarks)
-            if (item.type == BookmarkItemType.RESULT && id.equals(item.recipeId)) for (BookmarkItem input : bookmarks)
-                if (input.type == BookmarkItemType.INGREDIENT && input.groupId == item.groupId
-                    && id.equals(input.recipeId)) return true;
+            if (item.type == BookmarkItemType.RESULT && BookmarkIngredients.sameRecipe(id, item.recipeId))
+                for (BookmarkItem input : bookmarks)
+                    if (input.type == BookmarkItemType.INGREDIENT && input.groupId == item.groupId
+                        && BookmarkIngredients.sameRecipe(id, input.recipeId)) return true;
         return false;
     }
 
@@ -104,9 +114,8 @@ public final class SmartIngredients {
                 if (bookmark.type != BookmarkItemType.RESULT || bookmark.recipeId == null) continue;
                 for (int member = 0; member < group.size(); member++) {
                     int recipeIndex = group.getRecipeIndex(member);
-                    if (bookmark.recipeId.equals(RecipeId.of(handler, recipeIndex))
+                    if (BookmarkIngredients.sameRecipe(RecipeId.of(handler, recipeIndex), bookmark.recipeId)
                         && hasFullRecipe(handler, recipeIndex, context.bookmarks)) {
-                        ACTIVE.remove();
                         return recipeIndex;
                     }
                 }
@@ -115,7 +124,8 @@ public final class SmartIngredients {
             Score best = score(group, group.indexOf(index), context);
             for (int member = 0; member < group.size(); member++) {
                 Score candidate = score(group, member, context);
-                if (candidate.betterThan(best) || candidate.sameAs(best) && candidate.hasPreference()) {
+                if (candidate.betterThan(best) || candidate.sameAs(best) && candidate.hasPreference()
+                    && (candidate.counts[MANUAL_FAVORITE] == 0 || member < group.indexOf(selected))) {
                     selected = group.getRecipeIndex(member);
                     best = candidate;
                 }
@@ -151,8 +161,14 @@ public final class SmartIngredients {
         return false;
     }
 
+    /** Checks concrete Shift+F favorites in the same order as the NEI slot alternatives. */
     private static Choice choose(PositionedStack slot, Context context) {
         int n = slot.items.length;
+        for (ItemStack candidate : slot.items) {
+            RecipeId favorite = FavoriteRecipes.getManualFavorite(candidate);
+            if (favorite != null && FavoriteRecipes.FAVORITE_ITEM.equals(favorite.getHandlerName()))
+                return new Choice(candidate, MANUAL_FAVORITE, 0);
+        }
         int[] favorites = new int[n];
         java.util.Arrays.fill(favorites, -1);
         boolean[] circuits = new boolean[n], craftable = new boolean[n], stored = new boolean[n];
@@ -189,7 +205,7 @@ public final class SmartIngredients {
         return new Choice(slot.items[index], rank, Math.max(0, favorites[index]));
     }
 
-    private static boolean same(ItemStack candidate, ItemStack favorite) {
+    static boolean same(ItemStack candidate, ItemStack favorite) {
         if (candidate == null || favorite == null) return false;
         FluidStack a = StackInfo.isFluidDisplayItem(candidate) ? StackInfo.getFluid(candidate) : null;
         FluidStack b = StackInfo.isFluidDisplayItem(favorite) ? StackInfo.getFluid(favorite) : null;
@@ -212,11 +228,12 @@ public final class SmartIngredients {
 
     private static final class Score {
 
-        final int[] counts = new int[5];
+        final int[] counts = new int[MANUAL_FAVORITE + 1];
         int bookmarkOrder;
 
         boolean betterThan(Score other) {
-            for (int i = 4; i >= 1; i--) if (counts[i] != other.counts[i]) return counts[i] > other.counts[i];
+            for (int i = MANUAL_FAVORITE; i >= 1; i--)
+                if (counts[i] != other.counts[i]) return counts[i] > other.counts[i];
             return bookmarkOrder < other.bookmarkOrder;
         }
 

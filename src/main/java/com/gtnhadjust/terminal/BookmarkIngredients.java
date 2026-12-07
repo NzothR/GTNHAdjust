@@ -46,25 +46,28 @@ public final class BookmarkIngredients {
                     result.add(position);
                     continue;
                 }
-                PositionedStack copy = position.copy();
-                boolean matched = false;
-                for (int pass = 0; pass < 2 && !matched; pass++) {
-                    for (int i = 0; i < choices.size() && !matched; i++) {
+                ItemStack bookmarked = null;
+                for (int pass = 0; pass < 2 && bookmarked == null; pass++) {
+                    for (int i = 0; i < choices.size() && bookmarked == null; i++) {
                         if (pass == 0 && used[i]) continue;
                         BookmarkItem choice = choices.get(i);
                         for (ItemStack candidate : position.items) {
-                            if (candidate != null && choice.itemStack != null
-                                && StackInfo.equalItemAndNBT(candidate, choice.itemStack, true)) {
-                                copy.item = candidate.copy();
+                            if (SmartIngredients.same(candidate, choice.itemStack)) {
+                                bookmarked = candidate;
                                 used[i] = true;
                                 selected++;
-                                matched = true;
                                 break;
                             }
                         }
                     }
                 }
-                result.add(copy);
+                if (bookmarked != null) {
+                    PositionedStack copy = position.copy();
+                    copy.item = bookmarked.copy();
+                    result.add(copy);
+                } else {
+                    result.add(SmartIngredients.selectUnmatched(position));
+                }
             }
             if (GTNHAdjust.terminalDebug)
                 GTNHAdjust.LOG.info("Quick terminal: selected {} bookmarked ingredient slots", selected);
@@ -124,10 +127,7 @@ public final class BookmarkIngredients {
         Integer group = null;
         for (Object value : items) {
             BookmarkItem item = (BookmarkItem) value;
-            if (item.type != BookmarkItemType.RESULT || item.recipeId == null || !id.equals(item.recipeId)) continue;
-            ItemStack expected = id.getResult();
-            ItemStack actual = item.recipeId.getResult();
-            if (expected == null || actual == null || !StackInfo.equalItemAndNBT(expected, actual, true)) continue;
+            if (item.type != BookmarkItemType.RESULT || !sameRecipe(id, item.recipeId)) continue;
             group = item.groupId;
             break;
         }
@@ -135,8 +135,13 @@ public final class BookmarkIngredients {
         List<BookmarkItem> selected = new ArrayList<>();
         for (Object value : items) {
             BookmarkItem item = (BookmarkItem) value;
-            if (item.groupId == group && item.type == type && id.equals(item.recipeId)) selected.add(item);
+            if (item.groupId == group && item.type == type && sameRecipe(id, item.recipeId)) selected.add(item);
         }
         return selected;
+    }
+
+    /** NEI recipe equality can ignore the output for processing recipes. */
+    static boolean sameRecipe(RecipeId expected, RecipeId bookmarked) {
+        return expected.equals(bookmarked) && SmartIngredients.same(expected.getResult(), bookmarked.getResult());
     }
 }
