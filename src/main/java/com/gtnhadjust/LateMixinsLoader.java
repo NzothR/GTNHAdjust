@@ -242,6 +242,7 @@ public class LateMixinsLoader implements ILateMixinLoader {
             mixins.add("projector.ProjectorHatchTextureMixin");
             mixins.add("projector.ProjectorWrapperCaptureMixin");
             mixins.add("projector.ProjectorHintCaptureMixin");
+            mixins.add("projector.ProjectorBlockAdderPlacementMixin");
             mixins.add("projector.ProjectorPlacementEnvironment");
             mixins.add("structurelib.HologramConstructMixin");
             mixins.add("structurelib.HologramWalkerMixin");
