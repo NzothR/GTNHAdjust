@@ -24,7 +24,7 @@ final class FeatureConfig {
         "tstNetherInterfaceRecipe", "extremeGreenhouse", "mineralSatelliteRecipes", "gtnrGuaranteedPatternOutputs",
         "fluidSatelliteRecipes", "assemblySatelliteRecipes", "assemblySatelliteThaumcraft", "autoFeeder", "singularity",
         "infiniteDivinity", "infiniteInterfaceFiltering", "infiniteDivinityStormEffects", "simplificationAruReflection",
-        "subnetOutputs", "omniOcularTooltipFix" };
+        "subnetOutputs", "omniOcularTooltipFix", "gtnrOfflinePatterns" };
     private static Properties switches;
 
     private FeatureConfig() {}

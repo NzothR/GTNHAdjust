@@ -10,10 +10,15 @@ import com.gtnewhorizon.gtnhmixins.ILateMixinLoader;
 import com.gtnewhorizon.gtnhmixins.LateMixin;
 
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.versioning.VersionParser;
+import cpw.mods.fml.common.versioning.VersionRange;
 import cpw.mods.fml.relauncher.FMLLaunchHandler;
 
 @LateMixin
 public class LateMixinsLoader implements ILateMixinLoader {
+
+    // GTNR 0.1.57 splits ordinary input lookup out of the buffered-order scheduler.
+    private static final VersionRange OFFLINE_PATTERN_GTNR_VERSIONS = VersionParser.parseRange("[0.1.57,)");
 
     @Override
     public String getMixinConfig() {
@@ -177,6 +182,18 @@ public class LateMixinsLoader implements ILateMixinLoader {
             if (Loader.isModLoaded("appliedenergistics2")
                 && FeatureConfig.enabled("gtnrGuaranteedPatternOutputs", true)) {
                 mixins.add("gtnr.CrossRecipeGuaranteedOutputsMixin");
+            }
+            if (Loader.isModLoaded("appliedenergistics2") && FeatureConfig.enabled("gtnrOfflinePatterns", true)
+                && OFFLINE_PATTERN_GTNR_VERSIONS.containsVersion(
+                    Loader.instance()
+                        .getIndexedModList()
+                        .get("gtneverreset")
+                        .getProcessedVersion())) {
+                mixins.add("gtnr.OfflinePatternLogicMixin");
+                mixins.add("gtnr.OfflinePatternMapAccessor");
+                mixins.add("gtnr.OfflinePatternSchedulingMixin");
+                mixins.add("gtnr.OfflinePatternInputsMixin");
+                mixins.add("gtnr.OfflinePatternTaskMixin");
             }
             boolean factoryThaumcraft = jointFactoryThaumcraftEnabled();
             boolean satelliteThaumcraft = assemblySatelliteThaumcraftEnabled();
