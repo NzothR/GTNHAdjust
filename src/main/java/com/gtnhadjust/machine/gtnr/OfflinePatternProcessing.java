@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +56,9 @@ public final class OfflinePatternProcessing extends CrossRecipeProcessingLogic {
     private Candidate selected;
     private long recipePower;
     private boolean probing;
-    private boolean singleOperation;
+    private final Map<Object, Long> otherDemand = new IdentityHashMap<>();
+    private ItemStack[] sourceItems;
+    private FluidStack[] sourceFluids;
     private boolean ordinaryInputs;
     private String startedRecipe;
 
@@ -103,14 +106,21 @@ public final class OfflinePatternProcessing extends CrossRecipeProcessingLogic {
                     reserved += candidate.power;
                     count++;
                 }
-                for (Candidate candidate : candidates) {
-                    if (count > 0) {
-                        reserved -= candidate.power;
-                        count--;
-                    }
+                for (int i = 0; i < candidates.size(); i++) {
+                    Candidate candidate = candidates.get(i);
                     selected = candidate;
-                    recipePower = remainingPower - reserved;
-                    singleOperation = count > 0;
+                    if (i < count) {
+                        long spare = (remainingPower - reserved) / (count - i);
+                        recipePower = candidate.power + spare;
+                        reserved -= candidate.power;
+                    } else {
+                        recipePower = remainingPower;
+                    }
+                    otherDemand.clear();
+                    for (int j = i + 1; j < count; j++) {
+                        candidates.get(j).demand
+                            .forEach((stack, amount) -> otherDemand.merge(stack, amount, Long::sum));
+                    }
                     CheckRecipeResult found = check.get();
                     if (found.wasSuccessful()) return found;
                     if (found != CheckRecipeResultRegistry.NO_RECIPE) result = found;
@@ -121,7 +131,7 @@ public final class OfflinePatternProcessing extends CrossRecipeProcessingLogic {
             return fallback == CheckRecipeResultRegistry.NO_RECIPE ? result : fallback;
         } finally {
             probing = false;
-            singleOperation = false;
+            otherDemand.clear();
             selected = null;
             patterns = Collections.emptyList();
             ready.clear();
@@ -216,11 +226,85 @@ public final class OfflinePatternProcessing extends CrossRecipeProcessingLogic {
         // Use GTNR's map selection and machine validation with the full offline pattern matcher below.
         ((OfflinePatternMapAccessor) (Object) this).gtnhadjust$setPatternRecipeMap(map);
         checkingPattern = pattern;
+        sourceItems = inputItems;
+        sourceFluids = inputFluids;
         try {
             return process.get();
         } finally {
             checkingPattern = null;
+            sourceItems = null;
+            sourceFluids = null;
         }
+    }
+
+    /** Give competing recipes a share of the same physical stacks, then exclude that share from the debit. */
+    @Override
+    @Nonnull
+    protected CheckRecipeResult processRecipe() {
+        if (otherDemand.isEmpty() || checkingPattern == null) return super.processRecipe();
+        Map<ItemStack, Integer> heldItems = new IdentityHashMap<>();
+        Map<FluidStack, Integer> heldFluids = new IdentityHashMap<>();
+        if (sourceItems != null) for (int i = 0; i < sourceItems.length; i++) {
+            ItemStack copy = inputItems[i];
+            if (copy == null || heldItems.containsKey(copy)) continue;
+            int amount = (int) sharedReserve(sourceItems[i], copy.stackSize);
+            if (amount > 0) {
+                heldItems.put(copy, amount);
+                copy.stackSize -= amount;
+            }
+        }
+        if (sourceFluids != null) for (int i = 0; i < sourceFluids.length; i++) {
+            FluidStack copy = inputFluids[i];
+            if (copy == null || heldFluids.containsKey(copy)) continue;
+            int amount = (int) sharedReserve(sourceFluids[i], copy.amount);
+            if (amount > 0) {
+                heldFluids.put(copy, amount);
+                copy.amount -= amount;
+            }
+        }
+        try {
+            return super.processRecipe();
+        } finally {
+            heldItems.forEach((stack, amount) -> stack.stackSize += amount);
+            // Restore the hold in the Forge int view before GTNR computes the actual fluid debit.
+            heldFluids.forEach((stack, amount) -> stack.amount += amount);
+        }
+    }
+
+    private long sharedReserve(Object stack, long available) {
+        long own = selected.demand.getOrDefault(stack, 0L);
+        long others = otherDemand.getOrDefault(stack, 0L);
+        if (own == 0 || others == 0 || available <= own) return 0;
+        long operations = Math.max(1, available / (own + others));
+        return operations == 1 ? Math.min(available - own, others) : operations * others;
+    }
+
+    /** Snapshot one guaranteed operation on disposable copies to identify overlapping inputs. */
+    private Map<Object, Long> oneOperation(GTRecipe recipe) {
+        GTRecipe deterministic = recipe.copy();
+        deterministic.mAltFluidInputs = recipe.mAltFluidInputs;
+        deterministic.mInputChances = null;
+        deterministic.mFluidInputChances = null;
+        ItemStack[] items = Arrays.stream(inputItems)
+            .map(stack -> stack == null ? null : stack.copy())
+            .toArray(ItemStack[]::new);
+        FluidStack[] fluids = Arrays.stream(inputFluids)
+            .map(stack -> stack == null ? null : stack.copy())
+            .toArray(FluidStack[]::new);
+        deterministic.consumeInput(1, fluids, items);
+
+        Map<Object, Long> demand = new IdentityHashMap<>();
+        if (sourceItems != null) for (int i = 0; i < sourceItems.length; i++) {
+            if (items[i] == null) continue;
+            long amount = (long) inputItems[i].stackSize - items[i].stackSize;
+            if (amount > 0) demand.merge(sourceItems[i], amount, Long::sum);
+        }
+        if (sourceFluids != null) for (int i = 0; i < sourceFluids.length; i++) {
+            if (fluids[i] == null) continue;
+            long amount = (long) inputFluids[i].amount - fluids[i].amount;
+            if (amount > 0) demand.merge(sourceFluids[i], amount, Long::sum);
+        }
+        return demand;
     }
 
     @Override
@@ -232,8 +316,7 @@ public final class OfflinePatternProcessing extends CrossRecipeProcessingLogic {
         if (probing) helper.setRecipeLocked(recipeLockableMachine, false)
             .setOutputCalculation(false)
             .setInputConsumer((match, parallels, fluids, items) -> {});
-        // Preserve shared ingredients for the other admitted recipes before increasing parallel or batch size.
-        if (probing || singleOperation) helper.setMaxParallel(1)
+        if (probing) helper.setMaxParallel(1)
             .enableBatchMode(1)
             .setMaxParallelCalculator(
                 (match, limit, fluids, items) -> match
@@ -276,7 +359,8 @@ public final class OfflinePatternProcessing extends CrossRecipeProcessingLogic {
             long power = calculator.getConsumption();
             if (power >= 0 && power <= recipePower && calculator.getDuration() < Integer.MAX_VALUE) {
                 String key = recipeKey(recipe);
-                ready.putIfAbsent(key, new Candidate(key, checkingPattern, power));
+                if (!ready.containsKey(key))
+                    ready.put(key, new Candidate(key, checkingPattern, power, oneOperation(recipe)));
             }
             return result;
         }
@@ -326,7 +410,7 @@ public final class OfflinePatternProcessing extends CrossRecipeProcessingLogic {
     private record Pattern(String mapName, ICraftingPatternDetails details) {}
 
     @Desugar
-    private record Candidate(String key, Pattern pattern, long power) {}
+    private record Candidate(String key, Pattern pattern, long power, Map<Object, Long> demand) {}
 
     public interface TaskRecipe {
 

@@ -17,6 +17,8 @@ import cpw.mods.fml.relauncher.FMLLaunchHandler;
 @LateMixin
 public class LateMixinsLoader implements ILateMixinLoader {
 
+    private static final VersionRange GTNR_OUTPUT_LEDGER_VERSIONS = VersionParser.parseRange("[0.1.51,)");
+    private static final VersionRange GTNR_WIDE_ITEM_PREVIEW_VERSIONS = VersionParser.parseRange("[0.1.67,)");
     // GTNR 0.1.57 splits ordinary input lookup out of the buffered-order scheduler.
     private static final VersionRange OFFLINE_PATTERN_GTNR_VERSIONS = VersionParser.parseRange("[0.1.57,)");
 
@@ -37,6 +39,15 @@ public class LateMixinsLoader implements ILateMixinLoader {
             && Loader.isModLoaded("sciencenotleisure")
             && Loader.isModLoaded("cropsnh")
             && Loader.isModLoaded("kubatech");
+    }
+
+    /** Older GTNR GUI packets serialize item counts as signed bytes. */
+    public static int gtnrItemPreviewLimit() {
+        return GTNR_WIDE_ITEM_PREVIEW_VERSIONS.containsVersion(
+            Loader.instance()
+                .getIndexedModList()
+                .get("gtneverreset")
+                .getProcessedVersion()) ? Integer.MAX_VALUE : Byte.MAX_VALUE;
     }
 
     static boolean subnetOutputsEnabled() {
@@ -194,6 +205,14 @@ public class LateMixinsLoader implements ILateMixinLoader {
                 mixins.add("gtnr.OfflinePatternSchedulingMixin");
                 mixins.add("gtnr.OfflinePatternInputsMixin");
                 mixins.add("gtnr.OfflinePatternTaskMixin");
+            }
+            if (FeatureConfig.enabled("gtnrCompactOutputPreview", true) && GTNR_OUTPUT_LEDGER_VERSIONS.containsVersion(
+                Loader.instance()
+                    .getIndexedModList()
+                    .get("gtneverreset")
+                    .getProcessedVersion())) {
+                mixins.add("gtnr.RecipeOutputPreviewAccessor");
+                mixins.add("gtnr.RecipeOutputPreviewMixin");
             }
             boolean factoryThaumcraft = jointFactoryThaumcraftEnabled();
             boolean satelliteThaumcraft = assemblySatelliteThaumcraftEnabled();
