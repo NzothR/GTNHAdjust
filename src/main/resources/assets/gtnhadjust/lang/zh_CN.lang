@@ -276,3 +276,13 @@ gtnhadjust.machine.infinite_divinity.fluids=可选，替换球壳玻璃，为温
 GT5U.gui.text.recipe_result.infinite_divinity_fluid=整轮所需的水或液态 DNA 不足
 
 gtnhadjust.machine.infinite_divinity.computing=无限演算%s中
+
+item.gtnhadjust.infinite_filter_card.name=无限交互过滤卡
+gtnhadjust.infinite_filter_card.source=配方原料标记。留空应用于所有配方。
+gtnhadjust.infinite_filter_card.blacklist.off=白名单
+gtnhadjust.infinite_filter_card.blacklist.on=黑名单
+gtnhadjust.infinite_filter_card.fuzzy.off=模糊匹配关闭
+gtnhadjust.infinite_filter_card.fuzzy.on=模糊匹配开启（忽略 NBT）
+gtnhadjust.infinite_filter_card.ore.off=矿辞匹配关闭
+gtnhadjust.infinite_filter_card.ore.on=矿辞匹配开启
+gtnhadjust.infinite_filter_card.expression=AE 矿辞表达式

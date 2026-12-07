@@ -15,6 +15,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizon.cropsnh.api.ICropCard;
+import com.gtnewhorizon.cropsnh.farming.registries.CropRegistry;
 import com.gtnewhorizon.cropsnh.utility.CropsNHUtils;
 import com.gtnhadjust.machine.advancedspawner.AdvancedSpawner;
 import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
@@ -27,6 +28,7 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
+import cpw.mods.fml.common.Loader;
 import crazypants.enderio.EnderIO;
 import forestry.api.apiculture.BeeManager;
 import forestry.api.apiculture.EnumBeeType;
@@ -41,33 +43,67 @@ final class InfiniteProducts {
     @Desugar
     record Plan(InfiniteProducts products, long water, long dna, List<String> sources) {}
 
-    static Plan collect(Map<ItemId, Long> inputs, Singularity singularity) {
+    static Object sourceKey(ItemStack input) {
+        if (input == null) return null;
+        if (Loader.isModLoaded("gtneverreset")) {
+            var dimension = MineralRecipes.forMarker(input);
+            if (dimension != null) return dimension;
+        }
+        if (Loader.isModLoaded("cropsnh")) {
+            var crop = CropRegistry.instance.get(input, false);
+            if (crop != null) return crop;
+        }
+        String mob = Loader.isModLoaded("sciencenotleisure") && Loader.isModLoaded("gtneverreset")
+            ? AdvancedSpawner.mobId(input)
+            : null;
+        if (mob != null && !mob.isEmpty()) return "mob:" + mob;
+        if (!Loader.isModLoaded("Forestry")) return ItemId.createWithoutNBT(input);
+        var root = BeeManager.beeRoot;
+        if (root != null && root.getType(input) == EnumBeeType.QUEEN) {
+            var queen = root.getMember(input);
+            if (queen != null) return beeKey(queen.getGenome());
+        }
+        return ItemId.createWithoutNBT(input);
+    }
+
+    private static String beeKey(forestry.api.apiculture.IBeeGenome genome) {
+        return "bee:" + genome.getPrimary()
+            .getUID()
+            + "/"
+            + genome.getSecondary()
+                .getUID();
+    }
+
+    static Plan collect(Map<ItemId, Long> inputs, Singularity singularity, List<InfiniteFilterCard.Rule> rules) {
         var products = new InfiniteProducts();
         Map<ICropCard, Long> crops = new LinkedHashMap<>();
         Set<String> mobs = new HashSet<>();
         Set<String> sources = new LinkedHashSet<>();
+        var pool = new PoolCollector(products);
         long dna = 0;
         for (var entry : inputs.entrySet()) {
             ItemStack input = entry.getKey()
                 .getItemStack();
             var dimension = MineralRecipes.forMarker(input);
             if (dimension != null) {
-                sources.add("D" + dimension.dimensionName());
+                pool.begin(rules, dimension);
                 for (int circuit = 1; circuit <= 5; circuit++) {
                     var recipe = dimension.recipe(circuit);
                     if (recipe == null) continue;
                     for (int i = 0; i < recipe.mOutputs.length; i++) {
-                        if (recipe.getOutputChance(i) > 0) products.add(recipe.mOutputs[i]);
+                        if (recipe.getOutputChance(i) > 0) pool.add(recipe.mOutputs[i]);
                     }
                     for (int i = 0; i < recipe.mFluidOutputs.length; i++) {
-                        if (recipe.getFluidOutputChance(i) > 0) products.add(recipe.mFluidOutputs[i]);
+                        if (recipe.getFluidOutputChance(i) > 0) pool.add(recipe.mFluidOutputs[i]);
                     }
                 }
+                if (pool.accepted) sources.add("D" + dimension.dimensionName());
             }
             var ecosystem = singularity.products(input);
             if (!ecosystem.isEmpty()) {
-                sources.add("T" + input.getUnlocalizedName() + ".name");
-                ecosystem.forEach(products::add);
+                pool.begin(rules, ItemId.createWithoutNBT(input));
+                ecosystem.forEach(pool::add);
+                if (pool.accepted) sources.add("T" + input.getUnlocalizedName() + ".name");
             }
             var seed = CropsNHUtils.getSeedData(input, false, false);
             if (seed != null) {
@@ -81,22 +117,25 @@ final class InfiniteProducts {
                 var queen = root.getMember(input);
                 if (queen != null) {
                     var genome = queen.getGenome();
-                    sources.add(
-                        "B" + genome.getPrimary()
-                            .getName());
+                    pool.begin(rules, beeKey(genome));
                     genome.getPrimary()
                         .getProductChances()
                         .keySet()
-                        .forEach(products::add);
+                        .forEach(pool::add);
                     genome.getSecondary()
                         .getProductChances()
                         .keySet()
-                        .forEach(products::add);
+                        .forEach(pool::add);
                     genome.getPrimary()
                         .getSpecialtyChances()
                         .keySet()
-                        .forEach(products::add);
-                    dna += entry.getValue() * 1000L;
+                        .forEach(pool::add);
+                    if (pool.accepted) {
+                        sources.add(
+                            "B" + genome.getPrimary()
+                                .getName());
+                        dna += entry.getValue() * 1000L;
+                    }
                 }
             }
             String mob = AdvancedSpawner.mobId(input);
@@ -105,9 +144,11 @@ final class InfiniteProducts {
         long water = 0;
         for (var entry : crops.entrySet()) {
             if (entry.getValue() < 64) continue;
+            pool.begin(rules, entry.getKey());
             entry.getKey()
                 .getDropTable()
-                .forEach((stack, chance) -> { if (chance > 0) products.add(stack); });
+                .forEach((stack, chance) -> { if (chance > 0) pool.add(stack); });
+            if (!pool.accepted) continue;
             sources.add(
                 "T" + entry.getKey()
                     .getUnlocalizedName());
@@ -118,18 +159,47 @@ final class InfiniteProducts {
                 .getAllRecipes()) {
                 String mob = AdvancedSpawner.recipeMob(recipe);
                 if (!recipe.mEnabled || recipe.mFakeRecipe || !mobs.remove(mob)) continue;
-                sources.add("E" + mob);
+                pool.begin(rules, "mob:" + mob);
                 for (int i = 0; i < recipe.mOutputs.length; i++) {
                     ItemStack output = recipe.mOutputs[i];
                     if (output != null && recipe.getOutputChance(i) > 0 && !AdvancedSpawner.excludesDrop(output)) {
-                        products.add(output);
+                        pool.add(output);
                     }
                 }
-                if (EnderIO.fluidXpJuice != null) products.add(new FluidStack(EnderIO.fluidXpJuice, 1));
+                if (EnderIO.fluidXpJuice != null) pool.add(new FluidStack(EnderIO.fluidXpJuice, 1));
+                if (pool.accepted) sources.add("E" + mob);
                 if (mobs.isEmpty()) break;
             }
         }
         return new Plan(products, water, dna, new ArrayList<>(sources));
+    }
+
+    private static final class PoolCollector {
+
+        private final InfiniteProducts products;
+        private InfiniteFilterCard.Rule rule;
+        private boolean accepted;
+
+        PoolCollector(InfiniteProducts products) {
+            this.products = products;
+        }
+
+        void begin(List<InfiniteFilterCard.Rule> rules, Object source) {
+            rule = InfiniteFilterCard.Rule.select(rules, source);
+            accepted = false;
+        }
+
+        void add(ItemStack stack) {
+            if (stack == null || rule != null && !rule.allows(stack)) return;
+            products.add(stack);
+            accepted = true;
+        }
+
+        void add(FluidStack stack) {
+            if (stack == null || rule != null && !rule.allows(stack)) return;
+            products.add(stack);
+            accepted = true;
+        }
     }
 
     private void add(ItemStack stack) {

@@ -39,6 +39,7 @@ import com.gtnewhorizons.modularui.common.widget.DynamicPositionedColumn;
 import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
+import com.gtnhadjust.machine.infinitedivinity.InfiniteFilterCard.Rule;
 import com.gtnhadjust.machine.mineralintegrator.MineralMEHatch;
 
 import gregtech.api.GregTechAPI;
@@ -62,6 +63,7 @@ import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrors;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTUtility;
+import gregtech.api.util.GTUtility.ItemId;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.common.misc.WirelessNetworkManager;
@@ -81,6 +83,8 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
     private MineralMEHatch meHatch;
     private MineralMEHatch publishedHatch;
     private SingularityRecipes.Pool cyclePool;
+    private SingularityRecipes.Pool filteredPool;
+    private List<Rule> cycleFilters;
     private int selectorCount;
     private int productKinds;
     private long requiredPower;
@@ -334,12 +338,22 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
 
         MineralMEHatch hatch = meHatch;
         int count = selector.stackSize;
+        List<Rule> filters = hatch == null ? Collections.emptyList() : hatch.filters();
         if (cyclePool != selected || selectorCount != count
+            || cycleFilters != filters
             || publishedHatch != null && (publishedHatch != hatch || !publishedHatch.isPublishedFor(this))) {
             resetSupply();
             cyclePool = selected;
             selectorCount = count;
-            productKinds = selected.size();
+            cycleFilters = filters;
+            Rule rule = Rule.select(filters, ItemId.createWithoutNBT(selector));
+            filteredPool = rule == null ? selected
+                : new SingularityRecipes.Pool(
+                    selected.products()
+                        .stream()
+                        .filter(rule::allows)
+                        .collect(java.util.stream.Collectors.toList()));
+            productKinds = filteredPool.size();
             requiredPower = euPerTick(productKinds, count);
         }
         if (hatch == null || !hatch.availableTo(this) || !hatch.isNetworkActive()) {
@@ -348,6 +362,10 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
             return;
         }
 
+        if (productKinds == 0) {
+            checkRecipeResult = CheckRecipeResultRegistry.NO_RECIPE;
+            return;
+        }
         if (!drawPower(tile)) {
             pauseSupply();
             checkRecipeResult = CheckRecipeResultRegistry.insufficientPower(requiredPower);
@@ -361,7 +379,7 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
             mProgresstime = 0;
             if (publishedHatch == null) {
                 publishedHatch = hatch;
-                hatch.publish(this, selected.createStock(), null);
+                hatch.publish(this, filteredPool.createStock(), null);
             }
         }
         checkRecipeResult = publishedHatch == null ? CheckRecipeResultRegistry.SUCCESSFUL : ME_SUPPLYING;
@@ -395,6 +413,8 @@ public final class Singularity extends MTEExtendedPowerMultiBlockBase<Singularit
     private void resetSupply() {
         pauseSupply();
         cyclePool = null;
+        filteredPool = null;
+        cycleFilters = null;
         selectorCount = 0;
         productKinds = 0;
         requiredPower = 0;

@@ -1,11 +1,14 @@
 package com.gtnhadjust.machine.mineralintegrator;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
+
+import com.gtnhadjust.machine.infinitedivinity.InfiniteFilterCard.Rule;
 
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEFluidStack;
@@ -22,10 +25,11 @@ final class MineralInfiniteProducts {
     final IItemList<IAEFluidStack> fluids = StorageChannel.FLUIDS.createPrimitiveList();
     final int chanceTypes;
 
-    MineralInfiniteProducts(Set<MineralRecipes.DimensionRecipes> markers, Set<Integer> circuits) {
+    MineralInfiniteProducts(Set<MineralRecipes.DimensionRecipes> markers, Set<Integer> circuits, List<Rule> filters) {
         var itemChances = new HashMap<IAEItemStack, Integer>();
         var fluidChances = new HashMap<IAEFluidStack, Integer>();
         for (var marker : markers) {
+            Rule rule = Rule.select(filters, marker);
             for (int circuit : circuits) {
                 var recipe = marker.recipe(circuit);
                 if (recipe == null) continue;
@@ -33,14 +37,14 @@ final class MineralInfiniteProducts {
                     ItemStack output = recipe.mOutputs[i];
                     addChance(
                         itemChances,
-                        output == null ? null : AEItemStack.create(output),
+                        output == null || rule != null && !rule.allows(output) ? null : AEItemStack.create(output),
                         recipe.getOutputChance(i));
                 }
                 for (int i = 0; i < recipe.mFluidOutputs.length; i++) {
                     FluidStack output = recipe.mFluidOutputs[i];
                     addChance(
                         fluidChances,
-                        output == null ? null : AEFluidStack.create(output),
+                        output == null || rule != null && !rule.allows(output) ? null : AEFluidStack.create(output),
                         recipe.getFluidOutputChance(i));
                 }
             }

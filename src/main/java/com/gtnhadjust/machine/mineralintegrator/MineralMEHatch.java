@@ -2,6 +2,7 @@ package com.gtnhadjust.machine.mineralintegrator;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -15,8 +16,10 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.gtnewhorizons.modularui.api.screen.ModularWindow;
 import com.gtnewhorizons.modularui.api.screen.UIBuildContext;
+import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.gtnewhorizons.modularui.common.widget.textfield.NumericWidget;
+import com.gtnhadjust.machine.infinitedivinity.InfiniteFilterCard;
 import com.xyp.gtneverreset.utils.enums.GTNRItemList;
 
 import appeng.api.config.AccessRestriction;
@@ -63,6 +66,7 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
     public static final String NAME_KEY = "gt.blockmachines." + NAME + ".name";
     private static final int ID = 31005;
     private static ItemStack registeredStack;
+    private static boolean filteringEnabled;
 
     private final BaseActionSource source = new MachineSource(this);
     private AENetworkProxy proxy;
@@ -72,6 +76,9 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
     private InfiniteInventory<?> items;
     private InfiniteInventory<?> fluids;
     private int priority;
+    private final long[] filterOrder = new long[InfiniteFilterCard.HATCH_SLOTS];
+    private long nextFilterOrder;
+    private List<InfiniteFilterCard.Rule> filters;
     private boolean refreshPending;
 
     private MineralMEHatch() {
@@ -80,21 +87,26 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
             NAME,
             "Infinite Interface ME Hatch",
             3,
-            0,
+            InfiniteFilterCard.HATCH_SLOTS,
             new String[] { StatCollector.translateToLocal(NAME + ".tooltip") });
     }
 
     private MineralMEHatch(String name, int tier, String[] description, ITexture[][][] textures) {
-        super(name, tier, 0, description, textures);
+        super(name, tier, InfiniteFilterCard.HATCH_SLOTS, description, textures);
     }
 
-    public static void register() {
-        if (registeredStack == null) registeredStack = new MineralMEHatch().getStackForm(1);
+    public static void register(boolean enableFiltering) {
+        filteringEnabled = enableFiltering;
+        if (registeredStack == null) {
+            registeredStack = new MineralMEHatch().getStackForm(1);
+            InfiniteFilterCard.register();
+        }
     }
 
     public static void registerRecipe(boolean useVaultPort) {
         ItemStack base = useVaultPort ? GTNRItemList.VaultPortHatch.get(1) : ItemList.Hatch_Output_Bus_ME.get(1);
         GTModHandler.addShapelessCraftingRecipe(stack(), new Object[] { base, GTUtility.getIntegratedCircuit(0) });
+        InfiniteFilterCard.registerRecipe();
     }
 
     public static ItemStack stack() {
@@ -291,6 +303,41 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
     }
 
     @Override
+    public boolean isItemValidForSlot(int slot, ItemStack stack) {
+        return InfiniteFilterCard.isCard(stack);
+    }
+
+    @Override
+    public int getGUIHeight() {
+        return 282;
+    }
+
+    @Override
+    public void onContentsChanged(int slot) {
+        super.onContentsChanged(slot);
+        if (slot < 0 || slot >= filterOrder.length
+            || getBaseMetaTileEntity() == null
+            || !getBaseMetaTileEntity().isServerSide()) return;
+        filterOrder[slot] = InfiniteFilterCard.isCard(getStackInSlot(slot)) ? ++nextFilterOrder : 0;
+        filters = null;
+    }
+
+    public List<InfiniteFilterCard.Rule> filters() {
+        if (!filteringEnabled) return Collections.emptyList();
+        if (filters == null) {
+            List<Integer> slots = new ArrayList<>();
+            for (int i = 0; i < filterOrder.length; i++) {
+                if (InfiniteFilterCard.isCard(getStackInSlot(i))) slots.add(i);
+            }
+            slots.sort(Comparator.comparingLong(slot -> filterOrder[slot]));
+            List<ItemStack> cards = new ArrayList<>();
+            for (int slot : slots) cards.add(getStackInSlot(slot));
+            filters = InfiniteFilterCard.rules(cards);
+        }
+        return filters;
+    }
+
+    @Override
     public void addUIWidgets(ModularWindow.Builder builder, UIBuildContext context) {
         builder.widget(
             TextWidget.localised(NAME + ".priority")
@@ -308,14 +355,23 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
                     })
                     .setBounds(Integer.MIN_VALUE, Integer.MAX_VALUE)
                     .setBackground(GTUITextures.BACKGROUND_TEXT_FIELD)
-                    .setPos(8, 28)
+                    .setPos(8, 23)
                     .setSize(100, 18));
+        for (int slot = 0; slot < filterOrder.length; slot++) {
+            builder.widget(
+                new SlotWidget(getInventoryHandler(), slot).setFilter(InfiniteFilterCard::isCard)
+                    .setPos(7 + slot % 9 * 18, 44 + slot / 9 * 18));
+        }
     }
 
     @Override
     public void saveNBTData(NBTTagCompound tag) {
         super.saveNBTData(tag);
         tag.setInteger("priority", priority);
+        tag.setLong("nextFilterOrder", nextFilterOrder);
+        for (int i = 0; i < filterOrder.length; i++) {
+            if (filterOrder[i] != 0) tag.setLong("filterOrder" + i, filterOrder[i]);
+        }
         if (getProxy() != null) getProxy().writeToNBT(tag);
     }
 
@@ -323,6 +379,9 @@ public final class MineralMEHatch extends MTEHatch implements ICellContainer, IG
     public void loadNBTData(NBTTagCompound tag) {
         super.loadNBTData(tag);
         priority = tag.getInteger("priority");
+        nextFilterOrder = tag.getLong("nextFilterOrder");
+        for (int i = 0; i < filterOrder.length; i++) filterOrder[i] = tag.getLong("filterOrder" + i);
+        filters = null;
         if (getProxy() != null) getProxy().readFromNBT(tag);
     }
 

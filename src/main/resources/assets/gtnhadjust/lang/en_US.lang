@@ -276,3 +276,13 @@ gtnhadjust.machine.infinite_divinity.fluids=Optional shell positions for water a
 GT5U.gui.text.recipe_result.infinite_divinity_fluid=Insufficient water or liquid DNA for the full cycle
 
 gtnhadjust.machine.infinite_divinity.computing=Computing unlimited %s
+
+item.gtnhadjust.infinite_filter_card.name=Infinite Interface Filter Card
+gtnhadjust.infinite_filter_card.source=Recipe marker. Leave empty to match all recipes.
+gtnhadjust.infinite_filter_card.blacklist.off=Allowlist
+gtnhadjust.infinite_filter_card.blacklist.on=Blocklist
+gtnhadjust.infinite_filter_card.fuzzy.off=Fuzzy matching off
+gtnhadjust.infinite_filter_card.fuzzy.on=Fuzzy matching on (ignore NBT)
+gtnhadjust.infinite_filter_card.ore.off=Ore Dictionary matching off
+gtnhadjust.infinite_filter_card.ore.on=Ore Dictionary matching on
+gtnhadjust.infinite_filter_card.expression=AE Ore Dictionary expression

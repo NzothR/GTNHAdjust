@@ -31,6 +31,7 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnhadjust.machine.ThreadOverclockCalculator;
+import com.gtnhadjust.machine.infinitedivinity.InfiniteFilterCard.Rule;
 import com.xyp.gtneverreset.common.machine.hatch.ParameterModuleHatch;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.CrossRecipeMultiblockBase;
 import com.xyp.gtneverreset.common.machine.multiMachineBase.processing.RecipeThreadProcessingLogic;
@@ -83,6 +84,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
     private MineralMEHatch publishedHatch;
     private InfiniteInputs infiniteInputs;
     private MineralInfiniteProducts infiniteProducts;
+    private List<Rule> infiniteFilters;
     private int infiniteProgress;
     private long infinitePower;
 
@@ -358,7 +360,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         // Retry invalid or underpowered configurations periodically. A running cycle only reads the inputs at its end.
         if (infiniteProgress == 0 && (infiniteInputs == null || infinitePower == 0)) {
             if (tick % 20 != 0 && !tile.hasWorkJustBeenEnabled() && !tile.hasInventoryBeenModified()) return;
-            prepareInfiniteCycle(readInfiniteInputs());
+            prepareInfiniteCycle(readInfiniteInputs(), meHatch.filters());
         }
         if (infinitePower == 0) return;
         if (!drawInfinitePower(tile)) {
@@ -374,13 +376,14 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         if (infiniteProgress == INFINITE_DURATION) {
             infiniteProgress = 0;
             InfiniteInputs current = readInfiniteInputs();
-            if (current.equals(infiniteInputs)) {
+            var filters = meHatch.filters();
+            if (current.equals(infiniteInputs) && filters == infiniteFilters) {
                 publishedHatch = meHatch;
                 publishedHatch.publish(this, infiniteProducts.items, infiniteProducts.fluids);
             } else {
                 withdrawInfiniteProducts();
             }
-            prepareInfiniteCycle(current);
+            prepareInfiniteCycle(current, filters);
             if (infinitePower == 0) return;
         }
 
@@ -417,9 +420,10 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         return new InfiniteInputs(markers, circuits);
     }
 
-    private void prepareInfiniteCycle(InfiniteInputs inputs) {
-        if (!inputs.equals(infiniteInputs)) {
-            infiniteProducts = new MineralInfiniteProducts(inputs.markers(), inputs.circuits());
+    private void prepareInfiniteCycle(InfiniteInputs inputs, List<Rule> filters) {
+        if (!inputs.equals(infiniteInputs) || filters != infiniteFilters) {
+            infiniteProducts = new MineralInfiniteProducts(inputs.markers(), inputs.circuits(), filters);
+            infiniteFilters = filters;
             infiniteInputs = inputs;
         }
         if (infiniteProducts.isEmpty()) {
@@ -466,6 +470,7 @@ public final class MineralIntegrator extends CrossRecipeMultiblockBase<MineralIn
         withdrawInfiniteProducts();
         infiniteInputs = null;
         infiniteProducts = null;
+        infiniteFilters = null;
         infiniteProgress = 0;
         infinitePower = 0;
     }

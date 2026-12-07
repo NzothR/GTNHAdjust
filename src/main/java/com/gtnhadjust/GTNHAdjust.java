@@ -120,7 +120,8 @@ public class GTNHAdjust {
                 singularity,
                 FeatureConfig.enabled("infiniteDivinityStormEffects", true));
         }
-        if (mineralIntegrator || singularity != null) MineralMEHatch.register();
+        if (mineralIntegrator || singularity != null)
+            MineralMEHatch.register(FeatureConfig.enabled("infiniteInterfaceFiltering", true));
         gtnrVirtualTools = LateMixinsLoader.virtualToolsEnabled();
         patternDeduplication = LateMixinsLoader.quickTerminalEnabled()
             && FeatureConfig.enabled("patternDeduplication", true);

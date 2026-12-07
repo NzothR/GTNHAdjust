@@ -87,6 +87,7 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
     private MineralMEHatch publishedHatch;
     private Map<ItemId, Long> cachedInputs = Collections.emptyMap();
     private InfiniteProducts.Plan cachedPlan;
+    private List<InfiniteFilterCard.Rule> cachedFilters;
     private InfiniteProducts paidProducts;
     private NBTTagCompound paidSnapshot;
     private int ticksLeft;
@@ -310,9 +311,11 @@ public final class InfiniteDivinity extends MTEExtendedPowerMultiBlockBase<Infin
         for (ItemStack stack : getStoredInputs()) {
             if (stack.stackSize > 0) counts.merge(ItemId.create(stack), (long) stack.stackSize, Long::sum);
         }
-        if (cachedPlan == null || !cachedInputs.equals(counts)) {
+        var filters = meHatch.filters();
+        if (cachedPlan == null || cachedFilters != filters || !cachedInputs.equals(counts)) {
             cachedInputs = counts;
-            cachedPlan = InfiniteProducts.collect(counts, singularity);
+            cachedFilters = filters;
+            cachedPlan = InfiniteProducts.collect(counts, singularity, filters);
         }
         var products = cachedPlan.products();
         if (products.size() == 0) {
